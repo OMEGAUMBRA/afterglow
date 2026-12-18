@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="night">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c0c0d" />
+  <title>Afterglow — Your chat, as a story</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=33" />
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
+  <script src="https://js.puter.com/v2/" defer></script>
+  <script type="module" src="src/app.js?v=33"></script>
+</head>
+<body>
+  <div class="shell" id="shell">
+    <aside class="sidebar hidden" id="sidebar" aria-label="Workspace navigation">
+      <div class="sb-head">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Afterglow</span>
+        </div>
+        <div class="sb-archive" id="sb-archive"></div>
+      </div>
+
+      <nav class="sb-nav" aria-label="Views">
+        <div class="sb-label">Views</div>
+        <button class="sb-item active" data-tab="timeline">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <span>Timeline</span>
+        </button>
+        <button class="sb-item" data-tab="days">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Calendar grid</span>
+        </button>
+        <button class="sb-item" data-tab="story">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+          <span>Story &amp; insights</span>
+        </button>
+        <button class="sb-item" data-tab="oracle">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Oracle</span>
+        </button>
+      </nav>
+
+      <div class="sb-section" id="sb-mode-wrap"></div>
+
+      <div class="sb-footer">
+        <div class="sb-label">Appearance</div>
+        <div class="theme-strip" role="group" aria-label="Theme">
+          <button class="th-btn active" data-th="night">Night</button>
+          <button class="th-btn" data-th="slate">Slate</button>
+          <button class="th-btn" data-th="paper">Paper</button>
+        </div>
+        <select class="select sb-select" id="sb-pet" aria-label="Companion skin">
+          <option value="classic">Cat: Classic</option>
+          <option value="tora">Cat: Tora</option>
+          <option value="maia">Cat: Maia</option>
+          <option value="dog">Dog</option>
+          <option value="vaporwave">Vaporwave</option>
+          <option value="off">Pet: Off</option>
+        </select>
+        <div class="sb-privacy" id="sb-privacy"></div>
+        <div class="sb-actions">
+          <button class="btn-ghost" id="sb-export" style="flex:1">Save HTML</button>
+          <button class="btn-ghost" id="sb-new" style="flex:1">New chat</button>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace-col">
+      <header class="topbar" id="topbar">
+        <div class="brand">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-name">Afterglow</span>
+          <span class="brand-meta" id="header-meta">On your device · Local</span>
+        </div>
+        <div class="topbar-actions">
+          <div class="theme-strip" id="theme-strip" role="group" aria-label="Theme">
+            <button class="th-btn active" data-th="night">Night</button>
+            <button class="th-btn" data-th="slate">Slate</button>
+            <button class="th-btn" data-th="paper">Paper</button>
+          </div>
+          <select class="select" id="sel-pet" style="width:auto;padding:4px 8px;font-size:12px" aria-label="Companion skin">
+            <option value="classic">Cat: Classic</option>
+            <option value="tora">Cat: Tora</option>
+            <option value="maia">Cat: Maia</option>
+            <option value="dog">Dog</option>
+            <option value="vaporwave">Vaporwave</option>
+            <option value="off">Pet: Off</option>
+          </select>
+          <button class="btn-ghost hidden" id="btn-export">Save HTML</button>
+          <button class="btn-ghost hidden" id="btn-new">New chat</button>
+        </div>
+      </header>
+
+      <main id="app" class="main"></main>
+    </div>
+
+    <nav class="tab-bar hidden" id="tab-bar" aria-label="Views">
+      <button class="tab-btn active" data-tab="timeline">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        <span>Timeline</span>
+      </button>
+      <button class="tab-btn" data-tab="days">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Calendar</span>
+      </button>
+      <button class="tab-btn" data-tab="story">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+        <span>Story</span>
+      </button>
+      <button class="tab-btn" data-tab="oracle">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Oracle</span>
+      </button>
+    </nav>
+  </div>
+
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true">
+    <img id="lb-img" src="" alt="" />
+    <div class="lb-cap" id="lb-cap"></div>
+  </div>
+</body>
+</html>

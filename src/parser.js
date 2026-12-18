@@ -1,0 +1,663 @@
+// Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
+import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=29';
+
+const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
+const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
+const MEDIA_ATTACH_RE = /(?:<attached:\s*([^>]+)>|([^\s]+\.(?:jpg|jpeg|png|webp|gif|mp4|mov))\s*\(file attached\))/i;
+
+export const isLateNightHour = (h) => h >= 0 && h <= 4;
+
+export function summarizePeakHour(hourCounts) {
+  if (!hourCounts?.length) return null;
+  const max = Math.max(...hourCounts);
+  if (max <= 0) return null;
+  const tied = [];
+  for (let h = 0; h < hourCounts.length; h++) {
+    if (hourCounts[h] === max) tied.push(`${String(h).padStart(2, '0')}:00`);
+  }
+  return { hour: Number(tied[0].slice(0, 2)), label: tied[0], count: max, tiedCount: tied.length, tiedLabels: tied };
+}
+
+const PHRASES = [
+  { label: 'love you / ily', re: /\b(?:(?:i\s+)?love\s+(?:you|u)|ily+)\b/i },
+  { label: 'miss you', re: /\b(?:miss\s+you|miss\s+u)\b/i },
+  { label: 'sorry', re: /\bsorry\b/i },
+  { label: 'promise', re: /\bpromise\b/i },
+  { label: 'trust', re: /\btrust\b/i },
+  { label: 'sleep / nighty', re: /\b(?:good\s*night|goodnight|nighty|gn|sleep\s+well)\b/i },
+];
+
+const EMOJI_RE = /[\p{Extended_Pictographic}]/gu;
+
+export function decodeMetaText(str) {
+  if (typeof str !== 'string') return '';
+  if (!/[\u00c2-\u00f4]/.test(str)) return str;
+  try {
+    const bytes = new Uint8Array([...str].map((c) => c.charCodeAt(0) & 0xff));
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return str;
+  }
+}
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+function toIsoDate(year, month, day) {
+  const y = year < 100 ? 2000 + year : year;
+  return `${y}-${pad2(month)}-${pad2(day)}`;
+}
+
+function parseTime12or24(timeStr, ampm) {
+  const parts = timeStr.split(':').map(Number);
+  let h = parts[0] || 0;
+  const m = parts[1] || 0;
+  if (ampm) {
+    const up = ampm.toUpperCase();
+    if (up === 'PM' && h < 12) h += 12;
+    if (up === 'AM' && h === 12) h = 0;
+  }
+  return { h, m, hhmm: `${pad2(h)}:${pad2(m)}` };
+}
+
+function parseWaDate(dStr, order = 'auto') {
+  const clean = dStr.trim();
+  const [p1, p2, p3] = clean.split(/[/-]/).map(Number);
+  if (!p1 || !p2 || !p3) return null;
+  if (p1 > 1900) return toIsoDate(p1, p2, p3);
+  if (order === 'MDY') return toIsoDate(p3, p1, p2);
+  if (order === 'DMY') return toIsoDate(p3, p2, p1);
+  if (p2 > 12) return toIsoDate(p3, p1, p2);
+  return toIsoDate(p3, p2, p1);
+}
+
+export function detectWaDateAmbiguity(text) {
+  const lines = String(text || '').replace(/\r\n/g, '\n').replace(/[\u200e\u200f\u202a-\u202e]/g, '').split('\n');
+  const lineRe = /^\[?(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+\d{1,2}:\d{2}/;
+  let sawP1Over12 = false;
+  let sawP2Over12 = false;
+  let sawYmd = false;
+  const samples = new Set();
+
+  for (let i = 0; i < lines.length && i < 600; i++) {
+    const m = lineRe.exec(lines[i]);
+    if (!m) continue;
+    const [p1, p2] = m[1].split(/[/-]/).map(Number);
+    if (!p1 || !p2) continue;
+    if (p1 > 1900) { sawYmd = true; break; }
+    if (p1 > 12) sawP1Over12 = true;
+    if (p2 > 12) sawP2Over12 = true;
+    if (p1 <= 12 && p2 <= 12 && p1 !== p2 && samples.size < 3) samples.add(m[1]);
+  }
+
+  if (sawYmd) return { ambiguous: false, inferred: 'YMD', samples: [] };
+  if (sawP2Over12 && !sawP1Over12) return { ambiguous: false, inferred: 'MDY', samples: [] };
+  if (sawP1Over12 && !sawP2Over12) return { ambiguous: false, inferred: 'DMY', samples: [] };
+  if (!sawP1Over12 && !sawP2Over12 && samples.size >= 1) {
+    return { ambiguous: true, inferred: 'DMY', samples: [...samples] };
+  }
+  return { ambiguous: false, inferred: 'DMY', samples: [] };
+}
+
+export function parseWhatsAppText(text, dateOrder = 'auto') {
+  const lines = text.replace(/\r\n/g, '\n').replace(/[\u200e\u200f\u202a-\u202e]/g, '').split('\n');
+  const resolvedOrder = dateOrder === 'auto' ? detectWaDateAmbiguity(text).inferred : dateOrder;
+  // Supports iOS "[DD/MM/YY, HH:MM:SS AM] Name: msg" and Android "DD/MM/YYYY, HH:MM am - Name: msg"
+  const iosRe = /^\[(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\]\s+([^:]+):\s*(.*)$/;
+  const andRe = /^(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\s+-\s+([^:]+):\s*(.*)$/;
+
+  const messages = [];
+  for (const raw of lines) {
+    const m = iosRe.exec(raw) || andRe.exec(raw);
+    if (m) {
+      const date = parseWaDate(m[1], resolvedOrder);
+      if (!date) continue;
+      const { h, hhmm } = parseTime12or24(m[2], m[3]);
+      const sender = m[4].trim();
+      const body = m[5].trim();
+      if (SYSTEM_RE.test(body)) continue;
+      if (OMITTED_MEDIA_RE.test(body)) {
+        const low = body.toLowerCase();
+        const mediaKind = low.includes('audio') ? 'audio' : low.includes('sticker') ? 'sticker' : low.includes('video') ? 'video' : 'omitted';
+        messages.push({ date, hour: h, time: hhmm, sender, text: body, mediaFile: null, mediaKind, isMediaOnly: true });
+        continue;
+      }
+      const att = MEDIA_ATTACH_RE.exec(body);
+      const mediaFile = att ? (att[1] || att[2]).trim() : null;
+      messages.push({ date, hour: h, time: hhmm, sender, text: body, mediaFile, mediaKind: mediaFile ? 'attachment' : null, isMediaOnly: false });
+    } else if (messages.length > 0 && raw.trim() && !SYSTEM_RE.test(raw.trim())) {
+      const prev = messages[messages.length - 1];
+      if (!prev.isMediaOnly) prev.text = `${prev.text}\n${raw.trim()}`;
+    }
+  }
+  return messages;
+}
+
+export function parseInstagramJson(jsonItems) {
+  const list = Array.isArray(jsonItems) ? jsonItems : [jsonItems];
+  const rawMsgs = [];
+  for (const data of list) {
+    if (!data || !Array.isArray(data.messages)) continue;
+    for (const item of data.messages) {
+      if (!item.timestamp_ms || !item.sender_name) continue;
+      const d = new Date(item.timestamp_ms);
+      const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const hour = d.getHours();
+      const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+      const sender = decodeMetaText(item.sender_name);
+      const text = decodeMetaText(item.content || '');
+      let mediaFile = null;
+      let mediaKind = null;
+      if (Array.isArray(item.photos) && item.photos[0]?.uri) {
+        mediaFile = String(item.photos[0].uri).replace(/^\/+/, '');
+        mediaKind = 'photo';
+      } else if (Array.isArray(item.audio_files) && item.audio_files.length) {
+        mediaKind = 'audio';
+      } else if (item.sticker?.uri) {
+        mediaKind = 'sticker';
+      } else if (Array.isArray(item.videos) && item.videos.length) {
+        mediaKind = 'video';
+      } else if (item.share?.link) {
+        mediaKind = 'shared_link';
+      }
+      if (!text && !mediaFile && !mediaKind) continue;
+      const fallbackLabel = mediaKind === 'audio' ? '[Voice note]' : mediaKind === 'sticker' ? '[Sticker]' : mediaKind === 'video' ? '[Video]' : mediaKind === 'shared_link' ? `[Shared post/reel: ${item.share.link}]` : '[Photo]';
+      rawMsgs.push({
+        ts: item.timestamp_ms,
+        date,
+        hour,
+        time,
+        sender,
+        text: text || fallbackLabel,
+        mediaFile,
+        mediaKind,
+        isMediaOnly: !text,
+      });
+    }
+  }
+  rawMsgs.sort((a, b) => a.ts - b.ts);
+  return rawMsgs.map(({ ts, ...rest }) => rest);
+}
+
+export function createLazyMediaIndex(zipEntries = {}, allowedPrefix = '') {
+  const norm = (p) => String(p || '').replace(/^\/+/, '').replace(/\\/g, '/').toLowerCase();
+  const scope = norm(allowedPrefix).replace(/\/+$/, '');
+  const byFull = new Map();
+  const byBase = new Map();
+  const urlCache = new Map();
+  const isMedia = (p) => /\.(jpg|jpeg|png|webp|gif|mp4|mov)$/i.test(p);
+
+  for (const [fullPath, entry] of Object.entries(zipEntries)) {
+    if (entry.dir) continue;
+    const fullNorm = norm(fullPath);
+    if (scope && !fullNorm.startsWith(`${scope}/`)) continue;
+    if (!isMedia(fullNorm)) continue;
+    byFull.set(fullNorm, entry);
+    const base = fullNorm.split('/').pop();
+    if (!byBase.has(base)) byBase.set(base, entry);
+  }
+
+  const resolveKey = (filename) => {
+    if (!filename) return null;
+    const k = norm(filename);
+    if (byFull.has(k)) return { cacheKey: k, entry: byFull.get(k) };
+    for (const [fullNorm, entry] of byFull.entries()) {
+      if (fullNorm.endsWith(`/${k}`)) return { cacheKey: fullNorm, entry };
+    }
+    const base = k.split('/').pop();
+    if (byBase.has(base)) return { cacheKey: base, entry: byBase.get(base) };
+    return null;
+  };
+
+  return {
+    count: byFull.size,
+    has(filename) {
+      return Boolean(resolveKey(filename));
+    },
+    async getUrl(filename) {
+      const resolved = resolveKey(filename);
+      if (!resolved) return null;
+      if (urlCache.has(resolved.cacheKey)) return urlCache.get(resolved.cacheKey);
+      const blob = await resolved.entry.async('blob');
+      const url = URL.createObjectURL(blob);
+      urlCache.set(resolved.cacheKey, url);
+      return url;
+    },
+    async exportBlobs(maxBytes = 45 * 1024 * 1024) {
+      const out = [];
+      let total = 0;
+      for (const [fullNorm, entry] of byFull.entries()) {
+        if (!/\.(jpg|jpeg|png|webp|gif)$/i.test(fullNorm)) continue;
+        const blob = await entry.async('blob');
+        if (total + (blob?.size || 0) > maxBytes) break;
+        total += blob?.size || 0;
+        out.push({ key: fullNorm, blob });
+      }
+      return out;
+    },
+    revokeAll() {
+      for (const url of urlCache.values()) URL.revokeObjectURL(url);
+      urlCache.clear();
+    },
+  };
+}
+
+export async function parseFromUrl(url, JSZipLib) {
+  const clean = String(url || '').trim();
+  if (!/^https?:\/\//i.test(clean)) throw new Error('Enter a valid http(s) link to a .txt, .json, or .zip export.');
+  // Convert GitHub blob URLs to raw.githubusercontent.com automatically
+  const rawUrl = clean.replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3');
+  const res = await fetch(rawUrl);
+  if (!res.ok) throw new Error(`Could not fetch link (HTTP ${res.status}).`);
+  const name = rawUrl.split('?')[0].split('/').pop() || 'chat.txt';
+  const blob = await res.blob();
+  const file = new File([blob], name, { type: blob.type || 'text/plain' });
+  return parseUploadedFiles([file], JSZipLib);
+}
+
+export async function parseUploadedFiles(fileList, JSZipLib) {
+  const files = Array.from(fileList || []);
+  if (!files.length) throw new Error('Select a WhatsApp or Instagram export file.');
+
+  const zipFile = files.find((f) => f.name.toLowerCase().endsWith('.zip'));
+  if (zipFile) {
+    if (!JSZipLib) throw new Error('JSZip is required to read .zip archives.');
+    const zip = await JSZipLib.loadAsync(zipFile);
+    const jsonEntries = Object.keys(zip.files)
+      .filter((p) => /message_\d+\.json$/i.test(p) && !zip.files[p].dir)
+      .sort();
+
+    if (jsonEntries.length) {
+      const threadsMap = new Map();
+      for (const p of jsonEntries) {
+        const dir = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+        if (!threadsMap.has(dir)) threadsMap.set(dir, []);
+        threadsMap.get(dir).push(p);
+      }
+
+      const loadThread = async (dir) => {
+        const paths = (threadsMap.get(dir) || []).slice().sort();
+        const parsed = await Promise.all(paths.map(async (p) => JSON.parse(await zip.files[p].async('string'))));
+        return {
+          source: 'instagram',
+          threadDir: dir,
+          messages: parseInstagramJson(parsed),
+          mediaIndex: createLazyMediaIndex(zip.files, dir),
+        };
+      };
+
+      if (threadsMap.size === 1) {
+        return loadThread([...threadsMap.keys()][0]);
+      }
+
+      const zipThreads = await Promise.all([...threadsMap.entries()].map(async ([dir, paths]) => {
+        const firstPath = paths.slice().sort()[0];
+        let title = dir.split('/').pop() || 'Conversation';
+        let latestTs = 0;
+        let sampleCount = 0;
+        try {
+          const head = JSON.parse(await zip.files[firstPath].async('string'));
+          if (head?.title) title = decodeMetaText(head.title);
+          sampleCount = head?.messages?.length || 0;
+          latestTs = head?.messages?.[0]?.timestamp_ms || 0;
+        } catch {}
+        const mediaIndex = createLazyMediaIndex(zip.files, dir);
+        return { dir, title, fileCount: paths.length, sampleCount, mediaCount: mediaIndex.count, latestTs };
+      }));
+      zipThreads.sort((a, b) => b.latestTs - a.latestTs || b.fileCount - a.fileCount);
+      return { source: 'instagram-multi', zipThreads, messages: [], selectThread: loadThread, mediaIndex: createLazyMediaIndex() };
+    }
+
+    const txtEntry = Object.keys(zip.files).find((p) => p.toLowerCase().endsWith('.txt') && !zip.files[p].dir);
+    if (!txtEntry) throw new Error('No chat .txt or message_*.json found inside the zip.');
+    const waDir = txtEntry.includes('/') ? txtEntry.slice(0, txtEntry.lastIndexOf('/')) : '';
+    const text = await zip.files[txtEntry].async('string');
+    const dateAmbiguity = detectWaDateAmbiguity(text);
+    return {
+      source: 'whatsapp',
+      messages: parseWhatsAppText(text),
+      dateAmbiguity,
+      rawWaText: dateAmbiguity.ambiguous ? text : null,
+      mediaIndex: createLazyMediaIndex(zip.files, waDir),
+    };
+  }
+
+  const jsonFiles = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
+  if (jsonFiles.length) {
+    const parsed = await Promise.all(jsonFiles.map(async (f) => JSON.parse(await f.text())));
+    return { source: 'instagram', messages: parseInstagramJson(parsed), mediaIndex: createLazyMediaIndex() };
+  }
+
+  const txtFile = files.find((f) => f.name.toLowerCase().endsWith('.txt'));
+  if (txtFile) {
+    const text = await txtFile.text();
+    const dateAmbiguity = detectWaDateAmbiguity(text);
+    return {
+      source: 'whatsapp',
+      messages: parseWhatsAppText(text),
+      dateAmbiguity,
+      rawWaText: dateAmbiguity.ambiguous ? text : null,
+      mediaIndex: createLazyMediaIndex(),
+    };
+  }
+
+  const htmlFile = files.find((f) => /\.html?$/i.test(f.name));
+  if (htmlFile) {
+    const imported = parseAfterglowHtml(await htmlFile.text());
+    if (imported) return { source: 'afterglow-html', importedSkeleton: imported, messages: [], mediaIndex: createLazyMediaIndex() };
+  }
+
+  throw new Error('Unsupported file format. Drop a .zip, .txt, .json, or Afterglow .html export.');
+}
+
+export function parseAfterglowHtml(html) {
+  const daysMatch = /const\s+DAYS\s*=\s*(\[[\s\S]*?\]);\s*\nconst\s+STORY\s*=/.exec(html);
+  const storyMatch = /const\s+STORY\s*=\s*(\{[\s\S]*?\});/.exec(html);
+  if (!daysMatch || !storyMatch) return null;
+  try {
+    const rawDays = JSON.parse(daysMatch[1]);
+    const rawStory = JSON.parse(storyMatch[1]);
+    const titleMatch = /<title>([^<]+)<\/title>/i.exec(html);
+    const partnerKey = Object.keys(rawStory).find((k) => k.endsWith('_total') && k !== 'you_total') || 'partner_total';
+    const partnerName = partnerKey === 'samah_total' ? 'Samah' : partnerKey.replace(/_total$/, '');
+    const days = rawDays.map((d) => ({
+      ...d,
+      partner: d.partner ?? d.samah ?? 0,
+      partner_text: d.partner_text ?? d.samah_text ?? '',
+      aiEnriched: true,
+    }));
+    const totalMsgs = (rawStory.you_total || 0) + (rawStory[partnerKey] || 0);
+    return {
+      meta: {
+        youName: 'You',
+        partnerName: partnerName.charAt(0).toUpperCase() + partnerName.slice(1),
+        title: titleMatch?.[1] || '',
+        startDate: days[0]?.date || '',
+        endDate: days[days.length - 1]?.date || '',
+        dayCount: days.length,
+        messageCount: totalMsgs,
+      },
+      days,
+      story: {
+        you_total: rawStory.you_total || 0,
+        partner_total: rawStory[partnerKey] || 0,
+        hourly: (rawStory.hourly || []).map((h) => ({ ...h, partner: h.partner ?? h.samah ?? 0 })),
+        phrases: (rawStory.phrases || []).map((p) => ({ ...p, partner: p.partner ?? p.samah ?? 0 })),
+        top_emojis_you: rawStory.top_emojis_you || [],
+        top_emojis_partner: rawStory.top_emojis_partner || rawStory.top_emojis_samah || [],
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function detectParticipants(messages) {
+  const counts = new Map();
+  for (const m of messages) {
+    counts.set(m.sender, (counts.get(m.sender) || 0) + 1);
+  }
+  return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([name, count]) => ({ name, count }));
+}
+
+function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
+  const scored = dayMsgs.map((m, idx) => {
+    let w = Math.min(m.text.length, 240);
+    if (m.text.includes('?')) w += 40;
+    if (m.hour >= 0 && m.hour <= 4) w += 55;
+    if (/love|miss|sorry|promise|always|never|feel|hurt|happy/i.test(m.text)) w += 65;
+    return { idx, w, m };
+  });
+  scored.sort((a, b) => b.w - a.w);
+
+  const chosen = [];
+  const minGap = Math.min(8, Math.max(1, Math.floor(dayMsgs.length / 4)));
+  for (const item of scored) {
+    if (chosen.length >= 5) break;
+    if (chosen.some((c) => Math.abs(c.idx - item.idx) < minGap)) continue;
+    chosen.push(item);
+  }
+  chosen.sort((a, b) => a.idx - b.idx);
+
+  const moments = [];
+  const contexts = {};
+  for (const { idx, m } of chosen) {
+    const who = m.sender === youName ? 'YOU' : m.sender.toUpperCase();
+    const snippet = m.text.replace(/\s+/g, ' ').slice(0, 110);
+    // Pair rapid call-and-response exchanges (<= 3 mins apart from opposite sender)
+    const next = dayMsgs[idx + 1];
+    let label = `[${m.time}] ${who}: ${snippet}`;
+    if (next && next.sender !== m.sender && next.text.trim()) {
+      const nextWho = next.sender === youName ? 'YOU' : next.sender.toUpperCase();
+      label = `[${m.time}] ${who}: ${snippet} / ${nextWho}: ${next.text.replace(/\s+/g, ' ').slice(0, 80)}`;
+    }
+    moments.push(label);
+    const start = Math.max(0, idx - 8);
+    const end = Math.min(dayMsgs.length, idx + 9);
+    contexts[label] = dayMsgs.slice(start, end).map((x, k) => ({
+      time: x.time,
+      sender: x.sender === youName ? 'You' : x.sender,
+      text: x.text.slice(0, 280),
+      hit: start + k === idx,
+    }));
+  }
+  return { moments, contexts };
+}
+
+export function buildSkeleton(allMessages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {}) {
+  const speakers = detectParticipants(allMessages).map((p) => ({
+    name: p.name,
+    count: p.count,
+    pct: allMessages.length ? Math.round((p.count / allMessages.length) * 100) : 0,
+  }));
+  const activePartner = partnerFilter && partnerFilter !== 'all' ? partnerFilter : partnerName;
+  const messages = partnerFilter && partnerFilter !== 'all'
+    ? allMessages.filter((m) => m.sender === youName || m.sender === partnerFilter)
+    : allMessages;
+  const byDate = new Map();
+  const hourly = Array.from({ length: 24 }, (_, h) => ({ h, you: 0, partner: 0, total: 0 }));
+  const phraseMap = PHRASES.map((p) => ({ label: p.label, you: 0, partner: 0, total: 0, dayCounts: new Map() }));
+  const emojiYou = new Map();
+  const emojiPartner = new Map();
+
+  let youTotal = 0;
+  let partnerTotal = 0;
+  const mediaSummary = { photos: 0, audio: 0, stickers: 0, videos: 0, sharedLinks: 0, omitted: 0, unAnalyzedCount: 0 };
+
+  for (const m of messages) {
+    if (!byDate.has(m.date)) byDate.set(m.date, []);
+    byDate.get(m.date).push(m);
+
+    if (m.mediaKind === 'photo') mediaSummary.photos++;
+    else if (m.mediaKind === 'audio') { mediaSummary.audio++; mediaSummary.unAnalyzedCount++; }
+    else if (m.mediaKind === 'sticker') { mediaSummary.stickers++; mediaSummary.unAnalyzedCount++; }
+    else if (m.mediaKind === 'video') { mediaSummary.videos++; mediaSummary.unAnalyzedCount++; }
+    else if (m.mediaKind === 'shared_link') { mediaSummary.sharedLinks++; mediaSummary.unAnalyzedCount++; }
+    else if (m.mediaKind === 'omitted') { mediaSummary.omitted++; mediaSummary.unAnalyzedCount++; }
+
+    const isYou = m.sender === youName;
+    if (isYou) {
+      youTotal++;
+      hourly[m.hour].you++;
+    } else {
+      partnerTotal++;
+      hourly[m.hour].partner++;
+    }
+    hourly[m.hour].total++;
+
+    if (!m.isMediaOnly) {
+      for (const pm of phraseMap) {
+        if (PHRASES.find((p) => p.label === pm.label).re.test(m.text)) {
+          pm.total++;
+          if (isYou) pm.you++;
+          else pm.partner++;
+          pm.dayCounts.set(m.date, (pm.dayCounts.get(m.date) || 0) + 1);
+        }
+      }
+      const emojis = m.text.match(EMOJI_RE);
+      if (emojis) {
+        const target = isYou ? emojiYou : emojiPartner;
+        for (const e of emojis) target.set(e, (target.get(e) || 0) + 1);
+      }
+    }
+  }
+
+  const dates = [...byDate.keys()].sort();
+  const textMsgs = messages.filter((m) => !m.isMediaOnly);
+  const archiveAvg = messages.length / Math.max(1, dates.length);
+  const mode = modeOverride && modeOverride !== 'auto' ? modeOverride : detectChatMode(textMsgs.length ? textMsgs : messages, youName, partnerName);
+
+  const days = dates.map((date) => {
+    const dayMsgs = byDate.get(date);
+    const dayTextMsgs = dayMsgs.filter((m) => !m.isMediaOnly);
+    let you = 0;
+    let partner = 0;
+    let late = 0;
+    let unAnalyzed = 0;
+    const hourCounts = new Array(24).fill(0);
+    const photos = [];
+
+    for (const m of dayMsgs) {
+      if (m.sender === youName) you++;
+      else partner++;
+      if (isLateNightHour(m.hour)) late++;
+      if (m.mediaKind && m.mediaKind !== 'photo' && m.mediaKind !== 'attachment') unAnalyzed++;
+      hourCounts[m.hour]++;
+      if (m.mediaFile) {
+        photos.push({ file: m.mediaFile, sender: m.sender === youName ? 'You' : partnerName, time: m.time });
+      }
+    }
+
+    const peakInfo = summarizePeakHour(hourCounts) || { label: '00:00', count: 0, tiedCount: 0, tiedLabels: ['00:00'] };
+    const latePct = Math.round((late / dayMsgs.length) * 100);
+    const { moments, contexts } = pickMomentsAndContexts(dayMsgs, youName, activePartner);
+    const behavior = analyzeDayBehavior(dayTextMsgs.length ? dayTextMsgs : dayMsgs, youName, activePartner, archiveAvg, contexts, mode, phraseOverrides);
+
+    const digest = `${date} (${dayMsgs.length} msgs: ${you} ${youName}, ${partner} ${activePartner}; day peak ${peakInfo.label}; late ${latePct}%)\n` +
+      moments.slice(0, 4).map((x) => `- ${x}`).join('\n');
+
+    return {
+      date,
+      score: behavior.score,
+      tone_tag: behavior.tone_tag,
+      you_text: behavior.you_text,
+      partner_text: behavior.partner_text,
+      reading: behavior.reading,
+      takeaways: behavior.takeaways,
+      topics: behavior.topics,
+      psych: behavior.psych,
+      moments,
+      contexts,
+      total: dayMsgs.length,
+      you,
+      partner,
+      unAnalyzedMediaCount: unAnalyzed,
+      rhythm: {
+        first: dayMsgs[0].time,
+        last: dayMsgs[dayMsgs.length - 1].time,
+        peak_hour: peakInfo.label,
+        peak_count: peakInfo.count,
+        peak_tied: peakInfo.tiedCount > 1,
+        late_pct: latePct,
+        late_count: late,
+      },
+      photos,
+      digest: digest.slice(0, 1200),
+      aiEnriched: false,
+    };
+  });
+
+  const topEmojis = (map) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([e, c]) => ({ e, c }));
+  const phrases = phraseMap.map((p) => {
+    const top = [...p.dayCounts.entries()].sort((a, b) => b[1] - a[1])[0];
+    return { label: p.label, you: p.you, partner: p.partner, total: p.total, top_day: top?.[0] || null, top_count: top?.[1] || 0 };
+  });
+  const archivePeak = summarizePeakHour(hourly.map((x) => x.total));
+
+  const meta = {
+    youName,
+    partnerName: activePartner,
+    mode,
+    modeOverride: modeOverride || 'auto',
+    partnerFilter: partnerFilter || 'all',
+    phraseOverrides: phraseOverrides || {},
+    dataConfidence: (days.length >= 7 && textMsgs.length >= 150) ? 'normal' : 'limited',
+    mediaSummary,
+    startDate: dates[0] || '',
+    endDate: dates[dates.length - 1] || '',
+    dayCount: days.length,
+    messageCount: messages.length,
+  };
+  const story = {
+    you_total: youTotal,
+    partner_total: partnerTotal,
+    speakers,
+    hourly,
+    archivePeak,
+    phrases,
+    top_emojis_you: topEmojis(emojiYou),
+    top_emojis_partner: topEmojis(emojiPartner),
+  };
+
+  const { arc, psychResult } = buildLocalArc(days, story, meta, textMsgs.length ? textMsgs : messages, mode, phraseOverrides);
+
+  return {
+    meta,
+    days,
+    story,
+    arc,
+    insufficientData: psychResult.insufficientData,
+    insufficientReason: psychResult.insufficientReason,
+    psychStats: psychResult.stats,
+    psychology: psychResult.cards,
+    discoveredPatterns: psychResult.discovered,
+  };
+}
+
+export function reanalyzeSkeleton(messages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {}) {
+  return buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides);
+}
+
+let workerSeq = 0;
+export function runWorkerBuild({ messages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {} }) {
+  if (typeof globalThis.Worker !== 'function') {
+    return Promise.resolve(buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides));
+  }
+  return new Promise((resolve) => {
+    try {
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=29', import.meta.url), { type: 'module' });
+      const id = ++workerSeq;
+      w.onmessage = (e) => {
+        if (e.data?.id !== id) return;
+        w.terminate();
+        if (e.data?.ok && e.data?.result) resolve(e.data.result);
+        else resolve(buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides));
+      };
+      w.onerror = () => {
+        w.terminate();
+        resolve(buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides));
+      };
+      w.postMessage({ id, task: 'build', messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides });
+    } catch {
+      resolve(buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides));
+    }
+  });
+}
+
+export function createSampleArchive() {
+  const sample = [
+    '[12/03/26, 14:19:00] Alex: wait did u actually finish that prototype at 3am',
+    '[12/03/26, 14:20:00] Sam: somehow yes 😭 coffee kept me alive',
+    '[12/03/26, 14:21:00] Alex: proud of u fr, send screenshots',
+    '[12/03/26, 23:42:00] Sam: ok i miss you already even tho we talked an hour ago',
+    '[12/03/26, 23:44:00] Alex: goodnight sam, sleep well',
+    '[13/03/26, 01:12:00] Sam: cant sleep, thinking about the summer trip',
+    '[13/03/26, 01:14:00] Alex: promise we will actually book tickets this weekend',
+    '[13/03/26, 19:05:00] Sam: sorry for disappearing today, lab ran way over',
+    '[13/03/26, 19:07:00] Alex: all good, love you',
+    '[14/03/26, 22:30:00] Sam: i love you too, today felt way calmer',
+  ].join('\n');
+  const messages = parseWhatsAppText(sample);
+  return { source: 'sample', messages, mediaIndex: createLazyMediaIndex() };
+}
