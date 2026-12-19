@@ -117,6 +117,66 @@
   --topbar-bg: rgba(12, 20, 21, 0.9);
 }
 
+/* Devang + Tashi "Bubblegum" / Retro Pastel theme (orange, pink, blue, pastel green) */
+[data-theme="bubblegum"] {
+  --bg: #fdf8f2;
+  --surface: #fffdf9;
+  --surface-2: #fceef3;
+  --border: rgba(43, 45, 66, 0.14);
+  --border-strong: rgba(43, 45, 66, 0.28);
+  --text: #2b2d42;
+  --muted: #565872;
+  --dim: #7b7d94;
+  --accent: #e86f38;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(255, 158, 100, 0.22);
+  --you: #3f86e8;
+  --partner: #e05a94;
+  --green: #429e65;
+  --amber: #f28c45;
+  --rose: #df4d6c;
+  --topbar-bg: rgba(253, 248, 242, 0.92);
+  --hairline: rgba(43, 45, 66, 0.12);
+  --crosshair: rgba(43, 45, 66, 0.24);
+  --card-shadow: 3px 3px 0 rgba(43, 45, 66, 0.08);
+}
+[data-theme="bubblegum"] .btn-primary {
+  background: #ff9e64;
+  color: #2b2d42;
+  border: 1.5px solid #2b2d42;
+  box-shadow: 2px 2px 0 #2b2d42;
+}
+[data-theme="bubblegum"] .btn-primary:hover {
+  background: #ffb080;
+  opacity: 1;
+}
+[data-theme="bubblegum"] .btn-primary:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 #2b2d42;
+}
+[data-theme="bubblegum"] .theme-strip {
+  background: #fffdf9;
+  border-color: rgba(43, 45, 66, 0.22);
+}
+[data-theme="bubblegum"] .th-btn.active {
+  background: #ffb5d1;
+  color: #2b2d42;
+}
+[data-theme="bubblegum"] .sb-item.active {
+  background: #a0c4ff;
+  color: #2b2d42;
+  border-color: #2b2d42;
+}
+[data-theme="bubblegum"] .verdict-card {
+  border: 2px solid #2b2d42;
+  box-shadow: 4px 4px 0 #ffb5d1;
+}
+[data-theme="bubblegum"] .quiz-opt.correct {
+  background: #cae7b9;
+  border-color: #2b2d42;
+  color: #2b2d42;
+}
+
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; max-width: 100%;
@@ -201,7 +261,7 @@ html, body {
 .brand-name { font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; }
 .brand-meta { font-size: 12px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.theme-strip { display: flex; gap: 3px; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
+.theme-strip { display: flex; flex-wrap: wrap; gap: 3px; background: var(--bg); padding: 3px; border-radius: 8px; border: 1px solid var(--border); }
 .th-btn {
   flex: 1; background: transparent; border: none; color: var(--muted);
   font-size: 12px; font-weight: 500; padding: 4px 10px; border-radius: 6px; cursor: pointer;
@@ -688,6 +748,96 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @keyframes softReveal {
   from { opacity: 0; transform: translateY(-4px); }
   to { opacity: 1; transform: translateY(0); }
+}
+@keyframes viewSlideUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes viewSlideSide {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes splashPulse {
+  0%, 100% { transform: rotate(-6deg) scale(1); }
+  50% { transform: rotate(-5deg) scale(1.06); }
+}
+@keyframes moodShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.view-enter { animation: viewSlideUp 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+.view-enter[data-view="days"],
+.view-enter[data-view="verdict"] { animation: viewSlideSide 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Minecraft-style tilted pulsing splash tag */
+.splash-wrap {
+  display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.splash-tag {
+  display: inline-block;
+  background: #ffd166;
+  color: #2b2d42;
+  border: 1.5px solid #2b2d42;
+  border-radius: 6px;
+  padding: 3px 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+  animation: splashPulse 2.4s ease-in-out infinite;
+  white-space: nowrap;
+}
+.splash-tag:hover { filter: brightness(1.05); }
+.splash-tag:active { transform: rotate(-6deg) scale(0.95); }
+
+/* Mood-reactive animated banner on Verdict & Story */
+.mood-banner {
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: linear-gradient(120deg, var(--accent-soft), var(--surface-2), var(--accent-soft));
+  background-size: 200% 200%;
+  animation: moodShift 7s ease-in-out infinite;
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+}
+.mood-emoji { font-size: 22px; line-height: 1; flex-shrink: 0; }
+
+/* Floating Muse-style quick-ask Oracle button */
+.muse-fab {
+  position: fixed;
+  right: 22px;
+  bottom: 24px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  border: 1px solid var(--border-strong);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
+}
+[data-theme="bubblegum"] .muse-fab {
+  background: #ffb5d1;
+  color: #2b2d42;
+  border: 2px solid #2b2d42;
+  box-shadow: 3px 3px 0 #2b2d42;
+}
+.muse-fab:hover { transform: translateY(-1px); }
+@media (max-width: 959px) {
+  .muse-fab { right: 14px; bottom: 76px; padding: 9px 13px; font-size: 12px; }
 }
 .story-section[open] .story-section-body,
 .ctx-drawer:not(.hidden) {

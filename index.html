@@ -8,10 +8,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=35" />
+  <link rel="stylesheet" href="styles.css?v=36" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
   <script src="https://js.puter.com/v2/" defer></script>
-  <script type="module" src="src/app.js?v=35"></script>
+  <script type="module" src="src/app.js?v=36"></script>
 </head>
 <body>
   <div class="shell" id="shell">
@@ -56,6 +56,7 @@
           <button class="th-btn active" data-th="night">Night</button>
           <button class="th-btn" data-th="slate">Slate</button>
           <button class="th-btn" data-th="paper">Paper</button>
+          <button class="th-btn" data-th="bubblegum">Candy</button>
         </div>
         <select class="select sb-select" id="sb-pet" aria-label="Companion skin">
           <option value="classic">Cat: Classic</option>
@@ -85,6 +86,7 @@
             <button class="th-btn active" data-th="night">Night</button>
             <button class="th-btn" data-th="slate">Slate</button>
             <button class="th-btn" data-th="paper">Paper</button>
+            <button class="th-btn" data-th="bubblegum">Candy</button>
           </div>
           <select class="select" id="sel-pet" style="width:auto;padding:4px 8px;font-size:12px" aria-label="Companion skin">
             <option value="classic">Cat: Classic</option>
@@ -100,6 +102,10 @@
       </header>
 
       <main id="app" class="main"></main>
+      <button class="muse-fab hidden" id="muse-fab" aria-label="Ask Oracle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Ask Oracle</span>
+      </button>
     </div>
 
     <nav class="tab-bar hidden" id="tab-bar" aria-label="Views">

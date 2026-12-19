@@ -41,6 +41,15 @@ const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'tr
 const savedEngine = localStorage.getItem('ag_engine');
 const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
 
+const SPLASH_FACTS = [
+  'Data stays on your device!',
+  'Zero sign-up needed!',
+  'Tap anywhere — cat follows!',
+  'Try the Candy theme!',
+  'Verdict tab unlocked inside!',
+  'WhatsApp & IG ready!',
+];
+
 const state = {
   parsed: null,
   participants: [],
@@ -54,6 +63,7 @@ const state = {
   verdictRevealed: false,
   quizAnswers: {},
   quizSubmitted: false,
+  splashIdx: 0,
   selectedDate: null,
   graphRange: 'all',
   urlBusy: false,
@@ -184,17 +194,32 @@ function hydrateArchive(skel) {
 function setTheme(theme) {
   state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
-  if (['night', 'slate', 'paper'].includes(theme)) {
+  if (['night', 'slate', 'paper', 'bubblegum'].includes(theme)) {
     state.baseTheme = theme;
     localStorage.setItem('ag_theme', theme);
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', theme === 'paper' ? '#f4f1ea' : theme === 'slate' ? '#17191e' : '#0c0c0d');
+  if (metaTheme) metaTheme.setAttribute('content', theme === 'bubblegum' ? '#fdf8f2' : theme === 'paper' ? '#f4f1ea' : theme === 'slate' ? '#17191e' : '#0c0c0d');
   document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === theme));
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
     if (g) buildDayLineGraph(g, state.skeleton.days);
   }
+}
+
+function moodMeta(s) {
+  const vId = s?.verdict?.id;
+  if (vId === 'night-owls') return { emoji: '🌙', label: 'Late-night energy — most activity peaks after midnight.' };
+  if (vId === 'should-get-married') return { emoji: '💘', label: 'High warmth — quick replies and strong affection cues.' };
+  if (vId === 'senpai-kohai') return { emoji: '🌸', label: 'Asymmetric pacing — one writes stories, the other reacts.' };
+  if (vId === 'married-couple') return { emoji: '☕', label: 'Cozy balance — steady rhythm and everyday banter.' };
+  if (vId === 'chaotic-besties') return { emoji: '⚡', label: 'Fast chaotic bursts — lots of multi-text ping-pong.' };
+  if (vId === 'solo-vault') return { emoji: '📓', label: 'Personal notebook vibe — reminders, thoughts, and saved links.' };
+  return { emoji: '🤠', label: 'Dry & direct vibe — crisp check-ins with low fluff.' };
+}
+
+function splashTagHtml() {
+  return `<button type="button" class="splash-tag" id="btn-splash" title="Click for next fact">${esc(SPLASH_FACTS[state.splashIdx % SPLASH_FACTS.length])}</button>`;
 }
 
 function jumpToDate(dateStr) {
@@ -404,6 +429,7 @@ function renderLanding() {
   shellEl?.classList.remove('has-archive');
   sidebarEl?.classList.add('hidden');
   tabBar.classList.add('hidden');
+  document.getElementById('muse-fab')?.classList.add('hidden');
   btnExport.classList.add('hidden');
   btnNew.classList.add('hidden');
   headerMeta.textContent = providerInfo().badge;
@@ -523,6 +549,7 @@ function renderLanding() {
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
+        <div class="splash-wrap" style="margin-bottom:6px">${splashTagHtml()}</div>
         <h1>Read your chat history as a timeline</h1>
         <p>Turn a WhatsApp or Instagram export into daily summaries, hour-by-hour activity, and searchable threads. Processed on your device.</p>
 
@@ -582,6 +609,11 @@ function renderLanding() {
 
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('file-input');
+  document.getElementById('btn-splash')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
+    e.currentTarget.textContent = SPLASH_FACTS[state.splashIdx];
+  });
   document.getElementById('btn-choose').onclick = (e) => { e.stopPropagation(); fi.click(); };
   dz.onclick = () => fi.click();
   fi.onchange = (e) => handleFiles(e.target.files);
@@ -794,7 +826,7 @@ function renderTimeline() {
       <div class="row-between">
         <div>
           <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
-          <h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
+          <div class="splash-wrap"><h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>${splashTagHtml()}</div>
           <div class="mode-strip" role="group" aria-label="Chat context mode">
             ${modes.map(([id, lbl]) => `<button class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
           </div>
@@ -1008,6 +1040,7 @@ function renderStory() {
           <h1 class="horizon-title">Story &amp; insights</h1>
         </div>
       </div>
+      ${(() => { const mm = moodMeta(s); return `<div class="mood-banner" style="margin-top:12px"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
       ${s.arc?.summary ? `<p class="horizon-summary">${esc(s.arc.summary)}</p>` : ''}
       <ul class="obs-list">
         <li><strong>Volume split:</strong> ${esc(s.meta.youName)} sent ${youPct}% (${s.story.you_total.toLocaleString()}) · ${esc(s.meta.partnerName)} sent ${100 - youPct}% (${s.story.partner_total.toLocaleString()}). Average message length: ${st.youAvgChars ?? 0} vs ${st.partnerAvgChars ?? 0} characters.</li>
@@ -1314,6 +1347,7 @@ function renderVerdict() {
         <h1 class="horizon-title">What are we?</h1>
       </header>
       <section class="verdict-card">
+        ${(() => { const mm = moodMeta(s); return `<div class="mood-banner"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
         <div class="row-between">
           <span class="verdict-kicker">Verdict · ${esc(v.themeLabel)} theme</span>
           <div class="row-gap">
@@ -1409,6 +1443,11 @@ function bindDashboardEvents() {
     if (el) { el.focus(); el.setSelectionRange(pos, pos); }
   };
 
+  document.getElementById('btn-splash')?.addEventListener('click', () => {
+    state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
+    const el = document.getElementById('btn-splash');
+    if (el) el.textContent = SPLASH_FACTS[state.splashIdx];
+  });
   document.getElementById('btn-goto-story')?.addEventListener('click', () => { state.tab = 'story'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-load-more')?.addEventListener('click', () => { state.timelineLimit += 25; render(); });
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
@@ -1811,11 +1850,19 @@ function render() {
 
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
 
-  if (state.tab === 'timeline') appEl.innerHTML = renderTimeline();
-  else if (state.tab === 'days') appEl.innerHTML = renderAllDays();
-  else if (state.tab === 'story') appEl.innerHTML = renderStory();
-  else if (state.tab === 'verdict') appEl.innerHTML = renderVerdict();
-  else appEl.innerHTML = renderOracle();
+  const museFab = document.getElementById('muse-fab');
+  if (museFab) {
+    museFab.classList.toggle('hidden', state.tab === 'oracle');
+    museFab.onclick = () => { state.tab = 'oracle'; render(); window.scrollTo({ top: 0 }); };
+  }
+
+  let viewHtml = '';
+  if (state.tab === 'timeline') viewHtml = renderTimeline();
+  else if (state.tab === 'days') viewHtml = renderAllDays();
+  else if (state.tab === 'story') viewHtml = renderStory();
+  else if (state.tab === 'verdict') viewHtml = renderVerdict();
+  else viewHtml = renderOracle();
+  appEl.innerHTML = `<div class="view-enter" data-view="${esc(state.tab)}">${viewHtml}</div>`;
 
   buildDayLineGraph(document.getElementById('day-line-graph'), state.skeleton.days);
   bindDashboardEvents();
