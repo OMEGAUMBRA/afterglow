@@ -41,13 +41,30 @@ const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'tr
 const savedEngine = localStorage.getItem('ag_engine');
 const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
 
+const THEME_NAMES = {
+  midnight: 'Midnight',
+  sakura: 'Sakura',
+  cyber: 'Cyber',
+  csm: 'Chainsaw Man',
+  ironman: 'Iron Man',
+  spiderman: 'Spider-Man',
+  aot: 'Survey Corps',
+  bubblegum: 'Pop',
+  paper: 'Paper',
+  slate: 'Slate',
+  night: 'Midnight',
+};
+const BASE_THEMES = ['midnight', 'sakura', 'cyber', 'csm', 'ironman', 'spiderman', 'aot', 'bubblegum', 'paper', 'slate', 'night'];
+const savedRawTheme = localStorage.getItem('ag_theme');
+const initialTheme = savedRawTheme === 'night' ? 'midnight' : (BASE_THEMES.includes(savedRawTheme) ? savedRawTheme : 'midnight');
+
 const SPLASH_FACTS = [
   'Data stays on your device!',
+  '9 atmospheres — tap a dot!',
+  'Pull the Ripcord for a random day!',
   'Zero sign-up needed!',
+  'Verdict roulette unlocked inside!',
   'Tap anywhere — cat follows!',
-  'Try Pop, Night, Slate & Paper!',
-  'Verdict tab unlocked inside!',
-  'WhatsApp & IG ready!',
 ];
 
 const ROULETTE_LABELS = [
@@ -67,8 +84,8 @@ const state = {
   tab: 'timeline',
   search: '',
   moodFilter: 'all',
-  theme: localStorage.getItem('ag_theme') || 'bubblegum',
-  baseTheme: localStorage.getItem('ag_theme') || 'bubblegum',
+  theme: initialTheme,
+  baseTheme: initialTheme,
   verdictRevealed: false,
   verdictAnimating: false,
   verdictJustRevealed: false,
@@ -152,29 +169,6 @@ function psychKind(concept = '') {
   return 'bids';
 }
 
-function companionSvg() {
-  return `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c4.5 0 8 3.2 8 7.5 0 2.5-1.2 4.6-3 6l.5 3.5-3.4-1.8c-.7.2-1.4.3-2.1.3-4.5 0-8-3.2-8-7.5S7.5 3 12 3z"/><circle cx="9.5" cy="10.5" r="1" fill="currentColor"/><circle cx="14.5" cy="10.5" r="1" fill="currentColor"/></svg>`;
-}
-
-function updateCompanion() {
-  if (!state.skeleton || !state.chibiOn) {
-    chibiDock.classList.add('hidden');
-    return;
-  }
-  chibiDock.classList.remove('hidden');
-  chibiAvatar.innerHTML = companionSvg();
-  const s = state.skeleton;
-  if (state.tab === 'story') {
-    const peak = s.story.hourly.slice().sort((a, b) => b.total - a.total)[0];
-    chibiSay.textContent = `Peak hour is ${String(peak.h).padStart(2, '0')}:00 (${peak.total.toLocaleString()} msgs).`;
-  } else if (state.tab === 'oracle') {
-    chibiSay.textContent = 'Click any date pill in a reply to jump straight to that day.';
-  } else {
-    const best = s.days.slice().sort((a, b) => b.score - a.score)[0];
-    chibiSay.textContent = best ? `${best.date} leads at ${best.score}/10 (${best.total} msgs).` : 'Pick a day to inspect.';
-  }
-}
-
 function providerInfo() {
   return describeProvider(state.engine, state.workerUrl, state.geminiKey);
 }
@@ -204,15 +198,21 @@ function hydrateArchive(skel) {
 }
 
 function setTheme(theme) {
-  state.theme = theme;
-  document.documentElement.setAttribute('data-theme', theme);
-  if (['night', 'slate', 'paper', 'bubblegum'].includes(theme)) {
-    state.baseTheme = theme;
-    localStorage.setItem('ag_theme', theme);
+  const normalized = theme === 'night' ? 'midnight' : theme;
+  state.theme = normalized;
+  document.documentElement.setAttribute('data-theme', normalized);
+  if (BASE_THEMES.includes(normalized)) {
+    state.baseTheme = normalized;
+    localStorage.setItem('ag_theme', normalized);
   }
+  const themeColors = {
+    midnight: '#07080c', sakura: '#0c070b', cyber: '#030508', csm: '#09070a',
+    ironman: '#070507', spiderman: '#04050a', aot: '#050a08', slate: '#13161d',
+    bubblegum: '#f6f4ef', paper: '#f6f3ec',
+  };
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', theme === 'bubblegum' ? '#F4F4F0' : theme === 'paper' ? '#F6F3EB' : theme === 'slate' ? '#171A21' : '#0C0C0E');
-  document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === theme));
+  if (metaTheme) metaTheme.setAttribute('content', themeColors[normalized] || '#07080c');
+  document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
     if (g) buildDayLineGraph(g, state.skeleton.days);
@@ -234,7 +234,7 @@ function spawnConfetti() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
   layer.className = 'confetti-layer';
-  const colors = ['#FF6B2B', '#FF5CA8', '#3B82F6', '#B9F6C3', '#FFE066'];
+  const colors = ['#ff6b9d', '#3b82f6', '#a855f7', '#34d399', '#ffd166'];
   for (let i = 0; i < 32; i++) {
     const p = document.createElement('span');
     p.className = 'confetti-piece';
@@ -311,11 +311,17 @@ function buildDayLineGraph(container, allDays) {
     return n;
   };
 
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#398875';
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6b9d';
+  const photoRing = getComputedStyle(document.documentElement).getPropertyValue('--photo-ring').trim() || '#a855f7';
   const defs = el('defs', {});
   const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
-  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.38' }, grad);
-  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.03' }, grad);
+  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.32' }, grad);
+  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.02' }, grad);
+  const glow = el('filter', { id: 'ag-line-glow', x: '-10%', y: '-30%', width: '120%', height: '160%' }, defs);
+  el('feGaussianBlur', { stdDeviation: '3.2', result: 'blur' }, glow);
+  const merge = el('feMerge', {}, glow);
+  el('feMergeNode', { in: 'blur' }, merge);
+  el('feMergeNode', { in: 'SourceGraphic' }, merge);
 
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
@@ -337,7 +343,7 @@ function buildDayLineGraph(container, allDays) {
       const firstX = xAt(seg[0]).toFixed(1);
       const lastX = xAt(seg[seg.length - 1]).toFixed(1);
       el('path', { d: `${pts} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`, fill: 'url(#ag-area-grad)' });
-      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: 'url(#ag-line-glow)' });
     }
     seg = [];
   };
@@ -376,10 +382,13 @@ function buildDayLineGraph(container, allDays) {
       const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '600' : '400', 'font-family': 'Inter, -apple-system, sans-serif' });
       t.textContent = lbl;
     }
+    if ((d.photos || []).length > 0) {
+      el('circle', { cx, cy, r: isSel ? 9.5 : 7.8, fill: 'none', stroke: photoRing, 'stroke-width': '1.8', opacity: '0.88' });
+    }
     const dot = el('circle', {
-      cx, cy, r: isSel ? 6.2 : 4.5,
-      fill: isSel ? 'var(--text)' : accent,
-      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2.4 : 1.8,
+      cx, cy, r: isSel ? 6.2 : 4.2,
+      fill: isSel ? '#ffffff' : accent,
+      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2.6 : 1.6,
     });
     const hit = el('circle', { cx, cy, r: 18, fill: 'transparent', style: 'cursor:pointer;' });
     hit.onmouseenter = () => {
@@ -581,13 +590,14 @@ function renderLanding() {
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
-        <h1>Read your chat history as a timeline</h1>
-        <p>Turn a WhatsApp or Instagram export into daily summaries, hour-by-hour activity, and searchable threads. Processed on your device.</p>
+        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>100% local · WhatsApp &amp; Instagram exports</div>
+        <h1>Your chat history, remembered <span class="hl">as a story</span></h1>
+        <p>Turn an exported chat into a moody timeline, glowing rhythm curves, searchable threads, and an optional Wrapped-style verdict. Everything stays on your device.</p>
 
         <div class="dropzone" id="dropzone" tabindex="0">
           <div class="dropzone-top">
             <div class="drop-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
             <div>
               <div class="dropzone-title">Drop your chat export</div>
@@ -614,28 +624,72 @@ function renderLanding() {
         </details>
       </section>
 
-      <aside class="preview-card" aria-label="Example preview">
-        ${splashTagHtml()}
-        <img class="hero-visual" src="assets/pop-hero.jpg" alt="Pop-retro smartphone journal, speech bubbles, and pixel cat illustration" onerror="this.remove()" />
-        <div class="preview-head">
-          <div>
-            <div class="mono">2026-08-10 · 412 msgs · peak 23:00</div>
-            <div class="card-title" style="margin-top:4px">Late-night catch-up</div>
+      <div class="preview-col">
+        <aside class="preview-card" aria-label="Example preview">
+          ${splashTagHtml()}
+          <div class="preview-visual-wrap">
+            <img class="hero-visual" src="assets/hero-scene.jpg" alt="Late-night journal and smartphone under a warm desk lamp" onerror="this.remove()" />
+            <div class="preview-visual-scrim">
+              <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
+                <defs>
+                  <linearGradient id="pvGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.35"/>
+                    <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+                  </linearGradient>
+                </defs>
+                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26L320 52L0 52Z" fill="url(#pvGrad)"/>
+                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 7px var(--accent))"/>
+                <circle cx="172" cy="10" r="6" fill="none" stroke="var(--photo-ring)" stroke-width="1.6" opacity="0.85"/>
+                <circle cx="172" cy="10" r="3.6" fill="#FFFFFF"/>
+              </svg>
+            </div>
           </div>
-          ${scoreRingHtml(8.8)}
+          <div class="preview-head">
+            <div>
+              <div class="mono">2026-08-10 · 412 msgs · peak 23:00</div>
+              <div class="card-title" style="margin-top:3px">Late-night catch-up</div>
+            </div>
+            ${scoreRingHtml(8.8)}
+          </div>
+          <div class="bubble-pair">
+            <div class="bubble partner">cant sleep, still thinking about the summer trip</div>
+            <div class="bubble you">promise we will book tickets this weekend</div>
+          </div>
+        </aside>
+        <div class="preview-themes">
+          <span class="mono" style="font-size:11px">Preview atmosphere</span>
+          <div class="theme-dots" role="group" aria-label="Preview theme">
+            <button class="th-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" title="Midnight" style="--sw:#ff6b9d"></button>
+            <button class="th-btn ${state.theme === 'sakura' ? 'active' : ''}" data-th="sakura" title="Sakura" style="--sw:#f472b6"></button>
+            <button class="th-btn ${state.theme === 'cyber' ? 'active' : ''}" data-th="cyber" title="Cyber" style="--sw:#22d3ee"></button>
+            <button class="th-btn ${state.theme === 'csm' ? 'active' : ''}" data-th="csm" title="Chainsaw Man" style="--sw:#e11d48"></button>
+            <button class="th-btn ${state.theme === 'ironman' ? 'active' : ''}" data-th="ironman" title="Iron Man" style="--sw:#f59e0b"></button>
+            <button class="th-btn ${state.theme === 'spiderman' ? 'active' : ''}" data-th="spiderman" title="Spider-Man" style="--sw:#ef4444"></button>
+            <button class="th-btn ${state.theme === 'aot' ? 'active' : ''}" data-th="aot" title="Survey Corps" style="--sw:#10b981"></button>
+            <button class="th-btn ${state.theme === 'bubblegum' ? 'active' : ''}" data-th="bubblegum" title="Pop" style="--sw:#ff5c00"></button>
+            <button class="th-btn ${state.theme === 'paper' ? 'active' : ''}" data-th="paper" title="Paper" style="--sw:#e6dfd3"></button>
+          </div>
         </div>
-        <div class="bubble-pair">
-          <div class="bubble partner">cant sleep, still thinking about the summer trip</div>
-          <div class="bubble you">promise we will book tickets this weekend</div>
-        </div>
-      </aside>
+      </div>
     </div>
 
     <section class="feature-bento" aria-label="Key features">
-      <div class="feat-tile t-orange"><strong>100% Local</strong>Parses inside a Web Worker &amp; saves in IndexedDB. Zero accounts.</div>
-      <div class="feat-tile t-pink"><strong>What are we? Verdict</strong>Opt-in archetype roulette with chat receipts &amp; mood themes.</div>
-      <div class="feat-tile t-blue"><strong>Chat Quiz</strong>Test how well you know the chat &amp; copy a shareable recap.</div>
-      <div class="feat-tile t-green"><strong>Ask Oracle</strong>Evidence-backed search, date citations &amp; Reflection Coach.</div>
+      <div class="feat-tile">
+        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <strong>100% Local</strong>Parses in a Web Worker &amp; saves in IndexedDB. Zero accounts or uploads.
+      </div>
+      <div class="feat-tile">
+        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        <strong>Pulse Timeline</strong>Glowing day curve, photo markers, inline quote drawers &amp; Ripcord jump.
+      </div>
+      <div class="feat-tile">
+        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg></span>
+        <strong>What are we? Verdict</strong>Opt-in archetype roulette, confetti burst, mood theme morph &amp; Chat Quiz.
+      </div>
+      <div class="feat-tile">
+        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <strong>Oracle &amp; Coach</strong>Evidence-backed search, clickable date citations &amp; reflection prompts.
+      </div>
     </section>
   `;
 
@@ -645,6 +699,9 @@ function renderLanding() {
     e.stopPropagation();
     state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
     e.currentTarget.textContent = SPLASH_FACTS[state.splashIdx];
+  });
+  appEl.querySelectorAll('.preview-themes .th-btn').forEach((b) => {
+    b.onclick = () => setTheme(b.dataset.th);
   });
   document.getElementById('btn-choose').onclick = (e) => { e.stopPropagation(); fi.click(); };
   dz.onclick = () => fi.click();
@@ -863,7 +920,14 @@ function renderTimeline() {
             ${modes.map(([id, lbl]) => `<button class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
           </div>
         </div>
-        ${s.arc?.metrics?.peakWarmth ? `<div class="score-pill" title="Highest single-day activity & keyword index (not a measure of relationship health)">Peak activity ${s.arc.metrics.peakWarmth.score} / 10</div>` : ''}
+        <div class="row-gap" style="gap:10px">
+          <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Pull to jump to a random day">
+            <span class="ripcord-wire"></span>
+            <span class="ripcord-ring">↻</span>
+            <span class="ripcord-lbl">Ripcord</span>
+          </button>
+          ${s.arc?.metrics?.peakWarmth ? `<div class="score-pill" title="Highest single-day activity & keyword index (not a measure of relationship health)">Peak activity ${s.arc.metrics.peakWarmth.score} / 10</div>` : ''}
+        </div>
       </div>
       ${s.arc?.summary ? `<p class="horizon-summary">${esc(s.arc.summary)}</p>` : ''}
       ${tpChips ? `<div class="tp-strip">${tpChips}</div>` : ''}
@@ -917,7 +981,7 @@ function renderTimeline() {
         <div class="graph-tip hidden" id="graph-tip"></div>
         <div class="graph-scroll" id="day-line-graph"></div>
       </div>
-      <div class="legend-pill"><span class="legend-swatch"></span>Day score${state.selectedDate ? ` · Selected ${esc(state.selectedDate)}` : ''}</div>
+      <div class="legend-pill"><span class="legend-swatch"></span>Day score<span class="legend-ring"></span>Has photos${state.selectedDate ? ` · Selected ${esc(state.selectedDate)}` : ''}</div>
     </div>
 
     <div class="filter-bar">
@@ -1402,7 +1466,7 @@ function renderVerdict() {
           <span class="verdict-kicker">Verdict · ${esc(v.themeLabel)} theme</span>
           <div class="row-gap">
             ${themeActive
-              ? `<button class="btn-xs" id="btn-reset-base-theme">Back to ${esc(state.baseTheme)} theme</button>`
+              ? `<button class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_NAMES[state.baseTheme] || state.baseTheme)} theme</button>`
               : `<button class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
             <button class="btn-xs" id="btn-hide-verdict">Hide</button>
           </div>
@@ -1497,6 +1561,17 @@ function bindDashboardEvents() {
     state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
     const el = document.getElementById('btn-splash');
     if (el) el.textContent = SPLASH_FACTS[state.splashIdx];
+  });
+  document.getElementById('ripcord-btn')?.addEventListener('click', () => {
+    const days = state.skeleton?.days || [];
+    if (!days.length) return;
+    shellEl?.classList.remove('revving');
+    void shellEl?.offsetWidth;
+    shellEl?.classList.add('revving');
+    const photoDays = days.filter((d) => (d.photos || []).length > 0);
+    const pool = photoDays.length >= 3 ? photoDays : days;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    setTimeout(() => jumpToDate(pick.date), 260);
   });
   document.getElementById('btn-goto-story')?.addEventListener('click', () => { state.tab = 'story'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-load-more')?.addEventListener('click', () => { state.timelineLimit += 25; render(); });
@@ -1844,7 +1919,7 @@ function bindDashboardEvents() {
     state.verdictRevealed = false;
     state.verdictAnimating = false;
     state.verdictJustRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'midnight');
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
@@ -1853,7 +1928,7 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'bubblegum');
+    setTheme(state.baseTheme || 'midnight');
     render();
   });
   appEl.querySelectorAll('[data-quiz-q]').forEach((btn) => {
@@ -1948,7 +2023,7 @@ const doNew = async () => {
   state.skeleton = null;
   state.selectedDate = null;
   state.verdictRevealed = false;
-  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'midnight');
   await clearArchive();
   render();
 };
