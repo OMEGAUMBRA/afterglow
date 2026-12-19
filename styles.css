@@ -451,9 +451,14 @@ html, body {
   backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   border-bottom: 1px solid var(--border);
 }
-@media (max-width: 600px) { .topbar { padding: 10px 14px; gap: 8px; } .brand-meta { max-width: 140px; } }
-.topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.tb-pet { width: auto; padding: 5px 8px; font-size: 12px; }
+.topbar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+.select.tb-pet { width: auto; max-width: 132px; padding: 5px 10px; font-size: 12px; }
+@media (max-width: 600px) {
+  .topbar { padding: 10px 14px; gap: 8px; }
+  .brand-meta { max-width: 132px; }
+  .topbar-actions { flex-wrap: wrap; gap: 8px; width: 100%; }
+  .select.tb-pet { flex: 0 0 auto; max-width: 124px; }
+}
 
 /* Theme Color-Dot Swatches (All 9 Atmospheres) */
 .theme-dots { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
