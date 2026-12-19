@@ -246,6 +246,9 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   }
 
   if (days.length < 7 || messages.length < 150) {
+    const totalAllShort = Math.max(1, days.reduce((s, d) => s + d.total, 0));
+    const totalLateShort = days.reduce((s, d) => s + (d.rhythm?.late_count ?? Math.round(((d.rhythm?.late_pct || 0) / 100) * d.total)), 0);
+    const lateAvgShort = Math.round((totalLateShort / totalAllShort) * 100);
     return {
       mode,
       stats,
@@ -253,6 +256,7 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
       insufficientReason: `This archive spans ${days.length} active day(s) and ${messages.length.toLocaleString()} text messages. Pattern lenses require at least 7 active days and 150 messages so short bursts aren't mistaken for long-term habits.`,
       cards: [],
       discovered: [],
+      verdict: buildVerdict(days, messages, stats, youName, partnerName, mode, totalLateShort, lateAvgShort),
     };
   }
 
@@ -286,7 +290,15 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
         fix: '',
       });
     }
-    return { mode, stats, insufficientData: false, insufficientReason: '', cards, discovered: discoverNewPatterns(days, messages, topTopics, phraseOverrides) };
+    return {
+      mode,
+      stats,
+      insufficientData: false,
+      insufficientReason: '',
+      cards,
+      discovered: discoverNewPatterns(days, messages, topTopics, phraseOverrides),
+      verdict: buildVerdict(days, messages, stats, youName, partnerName, mode, totalLate, lateAvg),
+    };
   }
 
   const cards = [];
@@ -376,7 +388,115 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   }
 
   const discovered = discoverNewPatterns(days, messages, topTopics, phraseOverrides);
-  return { mode, stats, insufficientData: false, insufficientReason: '', cards, discovered };
+  const verdict = buildVerdict(days, messages, stats, youName, partnerName, mode, totalLate, lateAvg);
+  return { mode, stats, insufficientData: false, insufficientReason: '', cards, discovered, verdict };
+}
+
+export function buildVerdict(days = [], messages = [], stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', totalLate = 0, lateAvg = 0) {
+  const totalMsgs = messages.length || days.reduce((s, d) => s + (d.total || 0), 0);
+  if (mode === 'solo') {
+    return {
+      id: 'solo-vault',
+      title: 'Main Character Notes',
+      themeId: 'verdict-dads',
+      themeLabel: 'Blueprint Slate',
+      tagline: 'Just you, links, reminders, and late-night thoughts in one private feed.',
+      traits: [`${days.length} active day(s)`, `${totalMsgs} entries logged`],
+      evidence: days.slice(0, 3).map((d) => ({ date: d.date, quote: d.moments?.[0] || d.reading || d.tone_tag })),
+      caveat: 'Playful reading based on your export — solo archive.',
+    };
+  }
+
+  const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
+  const affectionHits = textMsgs.filter((m) => /\b(?:love u|love you|ily|miss u|miss you|promise|pookie|baby|jaan)\b/i.test(m.text)).length;
+  const banterHits = textMsgs.filter((m) => PLAYFUL_RE.test(m.text)).length;
+  const youTotal = days.reduce((s, d) => s + (d.you || 0), 0);
+  const partnerTotal = days.reduce((s, d) => s + (d.partner || 0), 0);
+  const youShare = Math.round((youTotal / Math.max(1, youTotal + partnerTotal)) * 100);
+  const charGap = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
+  const qGap = Math.abs((stats.youQuestionPct || 0) - (stats.partnerQuestionPct || 0));
+  const burstsTotal = (stats.bursts?.you || 0) + (stats.bursts?.partner || 0);
+
+  let pick;
+  if (affectionHits >= 8 && (stats.medianReplyMins || 99) <= 20) {
+    pick = {
+      id: 'should-get-married',
+      title: 'Just Get Married Already',
+      themeId: 'verdict-romance',
+      themeLabel: 'Velvet Rose',
+      tagline: 'Fast replies, recurring affection cues, and zero chill about checking in.',
+    };
+  } else if (lateAvg >= 20 && totalLate >= 25) {
+    pick = {
+      id: 'night-owls',
+      title: '3 AM Overthinkers',
+      themeId: 'verdict-owls',
+      themeLabel: 'Midnight Streetlamp',
+      tagline: `${lateAvg}% of your messages landed between midnight and 4:59 AM — your real chat starts when everyone else sleeps.`,
+    };
+  } else if (charGap >= 14 || qGap >= 12) {
+    const lead = (stats.youAvgChars || 0) >= (stats.partnerAvgChars || 0) ? youName : partnerName;
+    pick = {
+      id: 'senpai-kohai',
+      title: 'Senpai–Kohai Duo',
+      themeId: 'verdict-senpai',
+      themeLabel: 'Anime Schoolhouse',
+      tagline: `${lead} drops full paragraphs and lore while the other reacts with crisp prompts and one-liners.`,
+    };
+  } else if (days.length >= 10 && Math.abs(youShare - 50) <= 12 && (stats.medianReplyMins || 99) <= 25 && banterHits >= 5) {
+    pick = {
+      id: 'married-couple',
+      title: 'Old Married Couple',
+      themeId: 'verdict-married',
+      themeLabel: 'Warm Burgundy',
+      tagline: 'Balanced split, effortless back-and-forth, and comfortable everyday teasing.',
+    };
+  } else if (burstsTotal >= 10 || banterHits >= 8) {
+    pick = {
+      id: 'chaotic-besties',
+      title: 'Chaotic Besties',
+      themeId: 'verdict-chaotic',
+      themeLabel: 'Arcade Mint',
+      tagline: 'Multi-text bursts, inside jokes, and zero filter when something happens.',
+    };
+  } else {
+    pick = {
+      id: 'divorced-dads',
+      title: 'Two Old Divorced Dads',
+      themeId: 'verdict-dads',
+      themeLabel: 'Western Amber',
+      tagline: 'Short, dry, matter-of-fact check-ins — straight to the point without extra fluff.',
+    };
+  }
+
+  const evidence = [];
+  const usedDates = new Set();
+  const topDays = days.slice().sort((a, b) => b.total - a.total);
+  for (const d of topDays) {
+    if (evidence.length >= 3) break;
+    if (usedDates.has(d.date)) continue;
+    const rawQ = d.moments?.find((m) => !/Shared post\/reel|http/i.test(m)) || d.moments?.[0];
+    if (rawQ) {
+      usedDates.add(d.date);
+      evidence.push({ date: d.date, quote: rawQ });
+    }
+  }
+  if (!evidence.length && days[0]) {
+    evidence.push({ date: days[0].date, quote: days[0].reading || `${days[0].total} messages exchanged` });
+  }
+
+  return {
+    ...pick,
+    traits: [
+      `${youName} ${youShare}% · ${partnerName} ${100 - youShare}%`,
+      `Median reply ${stats.medianReplyMins ?? 0}m`,
+      `${lateAvg}% late-night (12–4 AM)`,
+    ],
+    evidence,
+    caveat: days.length < 7
+      ? `Short ${days.length}-day sample — playful snapshot only; longer chats sharpen the read.`
+      : 'Playful Wrapped-style lens based on your chat timing, wording, and balance — not a diagnosis.',
+  };
 }
 
 export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShift, mode) {

@@ -67,6 +67,56 @@
   --card-shadow: 0 1px 2px rgba(28, 25, 23, 0.05);
 }
 
+/* Verdict Archetype Themes (activated opt-in on "What are we?" reveal) */
+[data-theme="verdict-married"] {
+  --bg: #170e12; --surface: #22141a; --surface-2: #2d1b23;
+  --border: rgba(248, 224, 214, 0.11); --border-strong: rgba(248, 224, 214, 0.22);
+  --text: #faf2ee; --muted: #cbb6be; --dim: #8f7782;
+  --accent: #e29578; --accent-ink: #1a0d11; --accent-soft: rgba(226, 149, 120, 0.15);
+  --you: #e29578; --partner: #b8a1d9; --green: #84c7ae; --amber: #eab308; --rose: #fb7185;
+  --topbar-bg: rgba(23, 14, 18, 0.9);
+}
+[data-theme="verdict-dads"] {
+  --bg: #16130f; --surface: #201b15; --surface-2: #2b241c;
+  --border: rgba(245, 228, 200, 0.10); --border-strong: rgba(245, 228, 200, 0.22);
+  --text: #f5efe6; --muted: #bcae98; --dim: #847561;
+  --accent: #d4943a; --accent-ink: #16120d; --accent-soft: rgba(212, 148, 58, 0.16);
+  --you: #d4943a; --partner: #7aa095; --green: #7aa095; --amber: #d4943a; --rose: #c8644f;
+  --topbar-bg: rgba(22, 19, 15, 0.9);
+}
+[data-theme="verdict-senpai"] {
+  --bg: #101422; --surface: #171c30; --surface-2: #202741;
+  --border: rgba(232, 236, 255, 0.10); --border-strong: rgba(232, 236, 255, 0.20);
+  --text: #f3f4fc; --muted: #a6aed0; --dim: #6f79a3;
+  --accent: #f48fb1; --accent-ink: #140f1d; --accent-soft: rgba(244, 143, 177, 0.16);
+  --you: #7aa2f7; --partner: #f48fb1; --green: #73daca; --amber: #e0af68; --rose: #f7768e;
+  --topbar-bg: rgba(16, 20, 34, 0.9);
+}
+[data-theme="verdict-owls"] {
+  --bg: #090b14; --surface: #101424; --surface-2: #181e36;
+  --border: rgba(216, 226, 255, 0.09); --border-strong: rgba(216, 226, 255, 0.18);
+  --text: #eef2ff; --muted: #9aa6cf; --dim: #626e99;
+  --accent: #f5b942; --accent-ink: #141008; --accent-soft: rgba(245, 185, 66, 0.15);
+  --you: #818cf8; --partner: #f5b942; --green: #34d399; --amber: #f5b942; --rose: #fb7185;
+  --topbar-bg: rgba(9, 11, 20, 0.92);
+}
+[data-theme="verdict-romance"] {
+  --bg: #180d14; --surface: #24131e; --surface-2: #311a29;
+  --border: rgba(255, 225, 238, 0.11); --border-strong: rgba(255, 225, 238, 0.22);
+  --text: #fdf2f7; --muted: #d4b0c2; --dim: #967084;
+  --accent: #f472b6; --accent-ink: #1b0b14; --accent-soft: rgba(244, 114, 182, 0.16);
+  --you: #f472b6; --partner: #fda4af; --green: #6ee7b7; --amber: #fbbf24; --rose: #fb7185;
+  --topbar-bg: rgba(24, 13, 20, 0.9);
+}
+[data-theme="verdict-chaotic"] {
+  --bg: #0c1415; --surface: #122022; --surface-2: #192d30;
+  --border: rgba(210, 250, 245, 0.10); --border-strong: rgba(210, 250, 245, 0.20);
+  --text: #ecfdfb; --muted: #93c5be; --dim: #5c8e88;
+  --accent: #2dd4bf; --accent-ink: #071917; --accent-soft: rgba(45, 212, 191, 0.15);
+  --you: #2dd4bf; --partner: #fb923c; --green: #2dd4bf; --amber: #fb923c; --rose: #f43f5e;
+  --topbar-bg: rgba(12, 20, 21, 0.9);
+}
+
 * { box-sizing: border-box; }
 html, body {
   margin: 0; padding: 0; max-width: 100%;
@@ -582,6 +632,33 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 @media (max-width: 640px) {
   .story-section-body { padding: 14px; }
   .story-summary { padding: 13px 14px; }
+}
+
+.verdict-stage { max-width: 720px; margin: 0 auto; display: grid; gap: 16px; }
+.verdict-locked {
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 14px;
+  padding: 36px 24px; text-align: center; display: grid; gap: 12px; justify-items: center;
+}
+.verdict-card {
+  background: var(--surface); border: 1px solid var(--accent); border-radius: 14px;
+  padding: 28px 24px; display: grid; gap: 16px;
+}
+.verdict-kicker { font-size: 12px; font-weight: 600; color: var(--accent); }
+.verdict-title {
+  font-family: "Plus Jakarta Sans", "Inter", sans-serif; font-size: 30px; font-weight: 600;
+  letter-spacing: -0.025em; line-height: 1.15; margin: 0;
+}
+.verdict-traits { display: flex; flex-wrap: wrap; gap: 8px; }
+.verdict-trait {
+  font-size: 12px; padding: 4px 10px; border-radius: 8px;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--text);
+}
+.verdict-receipts { display: grid; gap: 8px; }
+.verdict-receipt {
+  padding: 10px 12px; border-radius: 10px; background: var(--bg);
+  border: 1px solid var(--border); font-size: 13px; line-height: 1.5;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px;
+  overflow-wrap: anywhere; word-break: break-word;
 }
 
 @keyframes softReveal {

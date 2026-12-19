@@ -612,6 +612,7 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
     psychStats: psychResult.stats,
     psychology: psychResult.cards,
     discoveredPatterns: psychResult.discovered,
+    verdict: psychResult.verdict,
   };
 }
 

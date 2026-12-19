@@ -66,6 +66,9 @@ test('multi-week archive produces neutral observable lenses with evidence dates 
 
   assert.equal(skel.insufficientData, false);
   assert.ok(skel.psychology.length >= 3);
+  assert.ok(skel.verdict?.title);
+  assert.ok(skel.verdict?.themeId?.startsWith('verdict-'));
+  assert.ok(Array.isArray(skel.verdict?.evidence) && skel.verdict.evidence.length >= 1);
   assert.ok(skel.meta.mediaSummary.omitted >= 1);
   const allCopy = skel.psychology.map((c) => `${c.concept} ${c.source} ${c.meaning} ${c.fix}`).join('\n');
   assert.doesNotMatch(allCopy, /FBI|Gottman|Levine|anxious-avoidant|What helps/i);

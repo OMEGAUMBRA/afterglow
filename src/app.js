@@ -50,6 +50,8 @@ const state = {
   search: '',
   moodFilter: 'all',
   theme: localStorage.getItem('ag_theme') || 'night',
+  baseTheme: localStorage.getItem('ag_theme') || 'night',
+  verdictRevealed: false,
   selectedDate: null,
   graphRange: 'all',
   urlBusy: false,
@@ -163,7 +165,7 @@ function peakArchiveHour(hourly = []) {
 function hydrateArchive(skel) {
   if (!skel?.days?.length) return skel;
   const staleClinical = skel.psychology?.some((c) => /gottman|fbi|levine|attachment pacing/i.test(`${c.concept} ${c.source || ''}`));
-  if (skel.insufficientData === undefined || !skel.psychStats || staleClinical) {
+  if (skel.insufficientData === undefined || !skel.psychStats || !skel.verdict || staleClinical) {
     const mode = skel.meta.mode || 'friends';
     const res = buildArchivePsychology(skel.days, [], skel.meta.youName, skel.meta.partnerName, mode, []);
     skel.psychStats = res.stats;
@@ -171,6 +173,7 @@ function hydrateArchive(skel) {
     skel.insufficientReason = res.insufficientReason;
     skel.psychology = res.cards;
     skel.discoveredPatterns = res.discovered;
+    skel.verdict = res.verdict;
     skel.meta.mode = skel.meta.mode || res.mode;
   }
   return skel;
@@ -179,7 +182,10 @@ function hydrateArchive(skel) {
 function setTheme(theme) {
   state.theme = theme;
   document.documentElement.setAttribute('data-theme', theme);
-  localStorage.setItem('ag_theme', theme);
+  if (['night', 'slate', 'paper'].includes(theme)) {
+    state.baseTheme = theme;
+    localStorage.setItem('ag_theme', theme);
+  }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', theme === 'paper' ? '#f4f1ea' : theme === 'slate' ? '#17191e' : '#0c0c0d');
   document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === theme));
@@ -1269,6 +1275,73 @@ function renderOracle() {
   `;
 }
 
+function renderVerdict() {
+  const s = hydrateArchive(state.skeleton);
+  const v = s.verdict || {
+    title: 'Everyday Duo',
+    themeId: state.baseTheme,
+    themeLabel: 'Default',
+    tagline: 'Consistent check-ins across the archive.',
+    traits: [],
+    evidence: [],
+    caveat: 'Playful reading based on your chat stats.',
+  };
+
+  if (!state.verdictRevealed) {
+    return `
+      <div class="verdict-stage">
+        <header class="horizon-head" style="margin-bottom:8px">
+          <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
+          <h1 class="horizon-title">What are we?</h1>
+        </header>
+        <div class="verdict-locked">
+          <div class="card-title" style="font-size:18px">Ready to see the verdict?</div>
+          <p class="card-sub" style="max-width:440px">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it also switches the app theme to match.</p>
+          <button class="btn-primary" id="btn-reveal-verdict" style="margin-top:6px">Reveal verdict</button>
+        </div>
+      </div>
+    `;
+  }
+
+  const themeActive = state.theme === v.themeId;
+  return `
+    <div class="verdict-stage">
+      <header class="horizon-head" style="margin-bottom:8px">
+        <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
+        <h1 class="horizon-title">What are we?</h1>
+      </header>
+      <section class="verdict-card">
+        <div class="row-between">
+          <span class="verdict-kicker">Verdict · ${esc(v.themeLabel)} theme</span>
+          <div class="row-gap">
+            ${themeActive
+              ? `<button class="btn-xs" id="btn-reset-base-theme">Back to ${esc(state.baseTheme)} theme</button>`
+              : `<button class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
+            <button class="btn-xs" id="btn-hide-verdict">Hide</button>
+          </div>
+        </div>
+        <h2 class="verdict-title">${esc(v.title)}</h2>
+        <p class="card-sub" style="font-size:15px;color:var(--text)">${esc(v.tagline)}</p>
+        ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
+        ${v.evidence?.length ? `
+          <div>
+            <div class="mono" style="margin-bottom:8px">Receipts from your chat</div>
+            <div class="verdict-receipts">
+              ${v.evidence.map((e) => `
+                <div class="verdict-receipt">
+                  <button class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>
+                  <span>${esc(e.quote)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+        <div class="card-sub" style="font-size:12px">${esc(v.caveat)}</div>
+      </section>
+    </div>
+  `;
+}
+
 function bindDashboardEvents() {
   const inpSearch = document.getElementById('inp-search');
   if (inpSearch) inpSearch.oninput = (e) => {
@@ -1597,6 +1670,26 @@ function bindDashboardEvents() {
   document.getElementById('btn-cancel-oracle')?.addEventListener('click', () => {
     state.oracleAbort?.abort();
   });
+  document.getElementById('btn-reveal-verdict')?.addEventListener('click', () => {
+    state.verdictRevealed = true;
+    const v = state.skeleton?.verdict;
+    if (v?.themeId) setTheme(v.themeId);
+    render();
+  });
+  document.getElementById('btn-hide-verdict')?.addEventListener('click', () => {
+    state.verdictRevealed = false;
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'night');
+    render();
+  });
+  document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
+    const v = state.skeleton?.verdict;
+    if (v?.themeId) setTheme(v.themeId);
+    render();
+  });
+  document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
+    setTheme(state.baseTheme || 'night');
+    render();
+  });
   appEl.querySelectorAll('[data-ask]').forEach((btn) => {
     btn.onclick = () => submitOracle(btn.dataset.ask);
   });
@@ -1643,6 +1736,7 @@ function render() {
   if (state.tab === 'timeline') appEl.innerHTML = renderTimeline();
   else if (state.tab === 'days') appEl.innerHTML = renderAllDays();
   else if (state.tab === 'story') appEl.innerHTML = renderStory();
+  else if (state.tab === 'verdict') appEl.innerHTML = renderVerdict();
   else appEl.innerHTML = renderOracle();
 
   buildDayLineGraph(document.getElementById('day-line-graph'), state.skeleton.days);
@@ -1657,6 +1751,8 @@ const doNew = async () => {
   state.parsed = null;
   state.skeleton = null;
   state.selectedDate = null;
+  state.verdictRevealed = false;
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'night');
   await clearArchive();
   render();
 };
