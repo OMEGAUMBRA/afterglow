@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseWhatsAppText, buildSkeleton, reanalyzeSkeleton } from '../src/parser.js';
+import { buildChatQuiz } from '../src/psych-engine.js';
 
 test('sample_chat.txt is internally consistent and marks short 3-day sample as insufficient for habit lenses', () => {
   const txt = fs.readFileSync(new URL('../sample_chat.txt', import.meta.url), 'utf8');
@@ -69,6 +70,10 @@ test('multi-week archive produces neutral observable lenses with evidence dates 
   assert.ok(skel.verdict?.title);
   assert.ok(skel.verdict?.themeId?.startsWith('verdict-'));
   assert.ok(Array.isArray(skel.verdict?.evidence) && skel.verdict.evidence.length >= 1);
+
+  const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Maya', 'Rohan', skel.meta.mode);
+  assert.equal(quiz.questions.length, 4);
+  assert.ok(quiz.questions.every((q) => q.options.includes(q.answer)));
   assert.ok(skel.meta.mediaSummary.omitted >= 1);
   const allCopy = skel.psychology.map((c) => `${c.concept} ${c.source} ${c.meaning} ${c.fix}`).join('\n');
   assert.doesNotMatch(allCopy, /FBI|Gottman|Levine|anxious-avoidant|What helps/i);

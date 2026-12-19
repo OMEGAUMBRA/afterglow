@@ -1,6 +1,6 @@
 // Deterministic archive search + narrative local intelligence + live RAG Oracle with [[YYYY-MM-DD]] citations.
 import { runPrompt } from './ai-engine.js?v=29';
-import { buildArchivePsychology } from './psych-engine.js?v=29';
+import { buildArchivePsychology } from './psych-engine.js?v=35';
 
 const MONTHS = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
 const STOPWORDS = new Set([
@@ -332,6 +332,24 @@ function buildLocalAnswer(query, rawSkeleton, messages, persona = 'oracle', last
     return formatComparisonNarrative(comp, skeleton, persona);
   }
 
+  // 3c. Guided couple / solo reflection prompts
+  if (persona === 'coach' || /\b(reflection|reflect|counsell?ing|therap|coach|prompt|understand each other)\b/i.test(q)) {
+    const busiest = days.slice().sort((a, b) => b.total - a.total)[0];
+    const stats = skeleton.psychStats || {};
+    const gap = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
+    const isSolo = skeleton.meta.mode === 'solo';
+    return [
+      isSolo
+        ? `Solo reflection snapshot across ${days.length} day(s): your busiest entry day was [[${busiest?.date || skeleton.meta.startDate}]] (${busiest?.total || 0} entries).`
+        : `Couple reflection check-in across ${days.length} day(s) between ${youName} and ${partnerName}: median reply gap sits around ${stats.medianReplyMins ?? 0} min${gap >= 12 ? `, with message lengths differing by ~${gap} chars` : ''}.`,
+      busiest ? `Anchor day: [[${busiest.date}]] (${busiest.tone_tag}).` : '',
+      isSolo
+        ? `Prompt to sit with: Looking back at [[${busiest?.date || skeleton.meta.startDate}]], what was taking up the most headspace — and what changed afterward?`
+        : `Questions to ask each other:\n1. On [[${busiest?.date || skeleton.meta.startDate}]], what felt easiest about how you both talked?\n2. When replies get short or delayed, what do you usually assume vs what's actually going on?`,
+      'Note: Guided prompts are for reflection — not therapy or clinical diagnosis.',
+    ].filter(Boolean).join('\n\n');
+  }
+
   // 4. Psychology, dynamics, patterns, red flags, advice
   if (/\b(psych(?:ology|ological)?|patterns?|attachment|gottman|bids?|repairs?|toxic|healthy|red flags?|fix|improve|advice|wrong with|dynamics?|sync|lsm|pulling away|stonewall|behaviou?rs?)\b/i.test(q)) {
     return formatPsychNarrative(skeleton, persona);
@@ -402,6 +420,7 @@ const PERSONAS = {
   oracle: 'Calm, observant archivist. Speak naturally in short paragraphs, cite [[YYYY-MM-DD]] dates and exact quotes, separate facts from guesses, and never diagnose people.',
   analyst: 'Analytical archivist focused on measurable timing, message counts, and topic occurrences. Separate observed facts from interpretations cleanly.',
   friend: 'Honest close friend. Plainspoken, warm, practical, zero fluff or diagnostic claims.',
+  coach: 'Reflective communication guide for couples or solo journaling. Ground every observation in [[YYYY-MM-DD]] dates, ask 1–2 gentle open questions to help both sides understand each other, and avoid diagnosing.',
 };
 
 export async function askOracle({ query, persona = 'oracle', skeleton, messages = [], engine = 'local', workerUrl = '', geminiKey = '', lastDate = null, signal }) {

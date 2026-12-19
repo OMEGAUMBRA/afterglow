@@ -499,6 +499,84 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   };
 }
 
+export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends') {
+  const busiest = days.slice().sort((a, b) => b.total - a.total)[0];
+  const peak = story?.archivePeak?.label || busiest?.rhythm?.peak_hour || '23:00';
+  const youTotal = story?.you_total || 0;
+  const partnerTotal = story?.partner_total || 0;
+  const total = Math.max(1, youTotal + partnerTotal);
+  const youPct = Math.round((youTotal / total) * 100);
+  const starterLabel = (stats.youInitPct ?? 50) >= 55 ? youName : (stats.youInitPct ?? 50) <= 45 ? partnerName : 'Both equally';
+  const topPhrase = (story?.phrases || []).slice().sort((a, b) => b.total - a.total).find((p) => p.total > 0);
+  const fmtDate = (d) => d || 'Day 1';
+
+  const questions = [
+    {
+      id: 'q-busiest',
+      prompt: `Which day had the highest message volume (${busiest?.total || 0} msgs)?`,
+      options: [...new Set([fmtDate(busiest?.date), fmtDate(days[0]?.date), fmtDate(days[Math.floor(days.length / 2)]?.date)].filter(Boolean))],
+      answer: fmtDate(busiest?.date),
+      fact: busiest ? `${busiest.date} peaked at ${busiest.total} messages (${busiest.tone_tag}).` : 'Based on message count per day.',
+    },
+    {
+      id: 'q-pace',
+      prompt: mode === 'solo'
+        ? `What hour of the day do you log the most notes?`
+        : `Who usually starts the conversation after a quiet gap?`,
+      options: mode === 'solo'
+        ? [...new Set([peak, '14:00', '23:00'])]
+        : [youName, partnerName, 'Both equally'],
+      answer: mode === 'solo' ? peak : starterLabel,
+      fact: mode === 'solo'
+        ? `Your archive-wide busiest hour is ${peak}.`
+        : `${youName} starts ${stats.youInitPct ?? 50}% of conversations; median reply gap is ${stats.medianReplyMins ?? 0}m.`,
+    },
+    {
+      id: 'q-balance',
+      prompt: mode === 'solo'
+        ? `How many active days are in this export?`
+        : `Who sends longer messages on average?`,
+      options: mode === 'solo'
+        ? [...new Set([`${days.length} days`, `${Math.max(1, days.length - 2)} days`, `${days.length + 3} days`])]
+        : [youName, partnerName, 'Roughly even'],
+      answer: mode === 'solo'
+        ? `${days.length} days`
+        : Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0)) < 6
+          ? 'Roughly even'
+          : ((stats.youAvgChars || 0) > (stats.partnerAvgChars || 0) ? youName : partnerName),
+      fact: mode === 'solo'
+        ? `${days.length} active days logged (${youTotal} entries).`
+        : `${youName} averages ${stats.youAvgChars ?? 0} chars (${youPct}% of volume) vs ${partnerName} ${stats.partnerAvgChars ?? 0} chars.`,
+    },
+    {
+      id: 'q-vibe',
+      prompt: topPhrase
+        ? `Which tracked phrase showed up most (${topPhrase.total} times)?`
+        : `What percentage of messages landed between 12 AM and 4:59 AM?`,
+      options: topPhrase
+        ? [...new Set([topPhrase.label, 'sorry', 'miss you', 'promise'])].slice(0, 3)
+        : ['Under 10%', '10%–25%', 'Over 25%'],
+      answer: topPhrase
+        ? topPhrase.label
+        : (() => {
+            const late = Math.round((days.reduce((s, d) => s + (d.rhythm?.late_count || 0), 0) / total) * 100);
+            return late < 10 ? 'Under 10%' : late <= 25 ? '10%–25%' : 'Over 25%';
+          })(),
+      fact: topPhrase
+        ? `"${topPhrase.label}" appeared ${topPhrase.total} times (${youName} ${topPhrase.you}, ${partnerName} ${topPhrase.partner}).`
+        : `Archive peak hour overall is ${peak}.`,
+    },
+  ];
+
+  return {
+    mode,
+    questions,
+    reflectionPrompt: mode === 'solo'
+      ? 'Pick one pattern from your own notes that surprised you — what were you dealing with on your busiest day?'
+      : `Share your quiz answers with ${partnerName} to compare what each of you noticed vs what the numbers show.`,
+  };
+}
+
 export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShift, mode) {
   const total = dayMsgs.length;
   const blameRe = /\b(?:you\s+always|you\s+never|your\s+fault|why\s+do\s+u|why\s+do\s+you)\b/i;

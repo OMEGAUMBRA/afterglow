@@ -1,5 +1,5 @@
 // Personalized 3-voice chat reading engine + topic extraction + story arc builder.
-import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE } from './psych-engine.js?v=29';
+import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE } from './psych-engine.js?v=35';
 
 const STOP = new Set([
   'that', 'this', 'with', 'have', 'from', 'just', 'like', 'what', 'when', 'your', 'about', 'they', 'them', 'then',

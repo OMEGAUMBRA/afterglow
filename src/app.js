@@ -9,7 +9,7 @@ import {
   createSampleArchive,
   createLazyMediaIndex,
 } from './parser.js?v=29';
-import { buildArchivePsychology } from './psych-engine.js?v=29';
+import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=35';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -17,7 +17,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=29';
+import { askOracle } from './oracle.js?v=35';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=29';
 
@@ -52,6 +52,8 @@ const state = {
   theme: localStorage.getItem('ag_theme') || 'night',
   baseTheme: localStorage.getItem('ag_theme') || 'night',
   verdictRevealed: false,
+  quizAnswers: {},
+  quizSubmitted: false,
   selectedDate: null,
   graphRange: 'all',
   urlBusy: false,
@@ -1237,17 +1239,18 @@ function renderStory() {
 
 function renderOracle() {
   const pInfo = providerInfo();
-  const starters = ['What patterns do you see?', 'How did our chat change over time?', 'What was our busiest day?', 'Who texts more?', 'Who says sorry more?'];
+  const starters = ['What patterns do you see?', 'Give us a guided reflection prompt', 'How did our chat change over time?', 'What was our busiest day?', 'Who texts more?'];
   return `
     <div class="oracle-wrap">
       <div class="horizon-head" style="margin-bottom:8px">
         <div class="row-between">
           <div>
             <h1 class="horizon-title" style="font-size:24px">Oracle</h1>
-            <div class="card-sub">${esc(pInfo.badge)} · Ask about any date, timing shift, or keyword — click any date pill to jump there.</div>
+            <div class="card-sub">${esc(pInfo.badge)} · Ask about any date, timing shift, or switch to Reflection Coach for couple/solo prompts.</div>
           </div>
-          <select class="select" id="sel-persona" style="max-width:160px">
+          <select class="select" id="sel-persona" style="max-width:170px">
             <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Archivist</option>
+            <option value="coach" ${state.oraclePersona === 'coach' ? 'selected' : ''}>Reflection Coach</option>
             <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Analyst</option>
             <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Plain friend</option>
           </select>
@@ -1338,6 +1341,59 @@ function renderVerdict() {
         ` : ''}
         <div class="card-sub" style="font-size:12px">${esc(v.caveat)}</div>
       </section>
+
+      ${(() => {
+        const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode);
+        const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
+        const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
+        const summaryLines = [
+          `Afterglow Quiz · ${s.meta.youName} & ${s.meta.partnerName} (${s.meta.dayCount}d)`,
+          `Verdict: ${v.title} (${score}/${quiz.questions.length} guessed right)`,
+          ...quiz.questions.map((q, idx) => `${idx + 1}. ${q.prompt} -> Picked: ${state.quizAnswers[q.id] || '—'} (Actual: ${q.answer})`),
+        ].join('\n');
+        return `
+          <section class="quiz-card" id="quiz-section">
+            <div class="row-between">
+              <div>
+                <div class="card-title">Chat Quiz &amp; Shareable Summary</div>
+                <p class="card-sub">${s.meta.mode === 'solo' ? 'Test how well you remember your own notes, then copy a summary.' : `Answer for yourself and share the summary with ${esc(s.meta.partnerName)} to compare perspectives.`}</p>
+              </div>
+              <span class="mono">${answeredCount}/${quiz.questions.length}</span>
+            </div>
+            <div class="quiz-list">
+              ${quiz.questions.map((q, idx) => {
+                const picked = state.quizAnswers[q.id];
+                return `
+                  <div class="quiz-q">
+                    <div class="quiz-prompt">${idx + 1}. ${esc(q.prompt)}</div>
+                    <div class="quiz-opts">
+                      ${q.options.map((opt) => {
+                        const isPicked = picked === opt;
+                        const isRight = state.quizSubmitted && opt === q.answer;
+                        const isWrong = state.quizSubmitted && isPicked && opt !== q.answer;
+                        return `<button class="quiz-opt ${isPicked ? 'selected' : ''} ${isRight ? 'correct' : ''} ${isWrong ? 'wrong' : ''}" data-quiz-q="${esc(q.id)}" data-quiz-opt="${esc(opt)}" ${state.quizSubmitted ? 'disabled' : ''}>${esc(opt)}</button>`;
+                      }).join('')}
+                    </div>
+                    ${state.quizSubmitted ? `<div class="card-sub" style="margin-top:6px;font-size:12px">${esc(q.fact)}</div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+            <div class="row-gap">
+              ${!state.quizSubmitted
+                ? `<button class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>Check answers &amp; build summary</button>`
+                : `<button class="btn-secondary" id="btn-copy-quiz">Copy shareable summary</button><button class="btn-ghost" id="btn-reset-quiz">Retake quiz</button>`}
+            </div>
+            ${state.quizSubmitted ? `
+              <div class="quiz-summary" id="quiz-summary-box">
+                <div class="mono" style="margin-bottom:4px">Score: ${score}/${quiz.questions.length} · Reflection prompt</div>
+                <div class="card-sub" style="color:var(--text)">${esc(quiz.reflectionPrompt)}</div>
+                <pre class="quiz-pre" id="quiz-summary-text">${esc(summaryLines)}</pre>
+              </div>
+            ` : ''}
+          </section>
+        `;
+      })()}
     </div>
   `;
 }
@@ -1689,6 +1745,28 @@ function bindDashboardEvents() {
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
     setTheme(state.baseTheme || 'night');
     render();
+  });
+  appEl.querySelectorAll('[data-quiz-q]').forEach((btn) => {
+    btn.onclick = () => {
+      state.quizAnswers = { ...state.quizAnswers, [btn.dataset.quizQ]: btn.dataset.quizOpt };
+      render();
+    };
+  });
+  document.getElementById('btn-submit-quiz')?.addEventListener('click', () => {
+    state.quizSubmitted = true;
+    render();
+  });
+  document.getElementById('btn-reset-quiz')?.addEventListener('click', () => {
+    state.quizAnswers = {};
+    state.quizSubmitted = false;
+    render();
+  });
+  document.getElementById('btn-copy-quiz')?.addEventListener('click', async () => {
+    const txt = document.getElementById('quiz-summary-text')?.textContent || '';
+    if (!txt) return;
+    await navigator.clipboard.writeText(txt);
+    const btn = document.getElementById('btn-copy-quiz');
+    if (btn) btn.textContent = 'Copied summary';
   });
   appEl.querySelectorAll('[data-ask]').forEach((btn) => {
     btn.onclick = () => submitOracle(btn.dataset.ask);

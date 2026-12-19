@@ -42,6 +42,9 @@ test('oracle searches raw messages, dates, superlatives, and phrases', async () 
 
   const exact = await askOracle({ query: 'what happened on Mar 13', skeleton: skel, messages });
   assert.match(exact, /\[\[2026-03-13\]\]/);
+
+  const coach = await askOracle({ query: 'Give us a guided reflection prompt', persona: 'coach', skeleton: skel, messages });
+  assert.match(coach, /reflection|Questions to ask each other/i);
 });
 
 test('describeProvider distinguishes local, Chrome AI, and external destinations clearly', () => {
