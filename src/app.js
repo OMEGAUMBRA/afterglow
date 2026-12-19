@@ -45,9 +45,18 @@ const SPLASH_FACTS = [
   'Data stays on your device!',
   'Zero sign-up needed!',
   'Tap anywhere — cat follows!',
-  'Try the Candy theme!',
+  'Try Pop, Night, Slate & Paper!',
   'Verdict tab unlocked inside!',
   'WhatsApp & IG ready!',
+];
+
+const ROULETTE_LABELS = [
+  '3 AM Overthinkers',
+  'Married Couple Energy',
+  'Chaotic Besties',
+  'Senpai & Kohai',
+  'Slow-Burn Romance',
+  'Cozy Dads Energy',
 ];
 
 const state = {
@@ -58,9 +67,12 @@ const state = {
   tab: 'timeline',
   search: '',
   moodFilter: 'all',
-  theme: localStorage.getItem('ag_theme') || 'night',
-  baseTheme: localStorage.getItem('ag_theme') || 'night',
+  theme: localStorage.getItem('ag_theme') || 'bubblegum',
+  baseTheme: localStorage.getItem('ag_theme') || 'bubblegum',
   verdictRevealed: false,
+  verdictAnimating: false,
+  verdictJustRevealed: false,
+  verdictSpinText: ROULETTE_LABELS[0],
   quizAnswers: {},
   quizSubmitted: false,
   splashIdx: 0,
@@ -199,7 +211,7 @@ function setTheme(theme) {
     localStorage.setItem('ag_theme', theme);
   }
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', theme === 'bubblegum' ? '#fdf8f2' : theme === 'paper' ? '#f4f1ea' : theme === 'slate' ? '#17191e' : '#0c0c0d');
+  if (metaTheme) metaTheme.setAttribute('content', theme === 'bubblegum' ? '#F4F4F0' : theme === 'paper' ? '#F6F3EB' : theme === 'slate' ? '#171A21' : '#0C0C0E');
   document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === theme));
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
@@ -216,6 +228,26 @@ function moodMeta(s) {
   if (vId === 'chaotic-besties') return { emoji: '⚡', label: 'Fast chaotic bursts — lots of multi-text ping-pong.' };
   if (vId === 'solo-vault') return { emoji: '📓', label: 'Personal notebook vibe — reminders, thoughts, and saved links.' };
   return { emoji: '🤠', label: 'Dry & direct vibe — crisp check-ins with low fluff.' };
+}
+
+function spawnConfetti() {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const layer = document.createElement('div');
+  layer.className = 'confetti-layer';
+  const colors = ['#FF6B2B', '#FF5CA8', '#3B82F6', '#B9F6C3', '#FFE066'];
+  for (let i = 0; i < 32; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti-piece';
+    p.style.left = `${(Math.random() * 96 + 2).toFixed(1)}vw`;
+    p.style.background = colors[i % colors.length];
+    p.style.setProperty('--dur', `${(1.5 + Math.random() * 0.9).toFixed(2)}s`);
+    p.style.setProperty('--delay', `${(Math.random() * 0.25).toFixed(2)}s`);
+    p.style.setProperty('--drift', `${(Math.random() * 160 - 80).toFixed(0)}px`);
+    if (i % 3 === 0) p.style.borderRadius = '50%';
+    layer.appendChild(p);
+  }
+  document.body.appendChild(layer);
+  setTimeout(() => layer.remove(), 2600);
 }
 
 function splashTagHtml() {
@@ -246,11 +278,11 @@ function buildDayLineGraph(container, allDays) {
     : state.graphRange === '14' ? allDays.slice(-14)
     : state.graphRange === '30' ? allDays.slice(-30)
     : allDays;
-  const H = 200;
-  const PAD_L = 32;
-  const PAD_R = 20;
-  const PAD_T = 16;
-  const PAD_B = 30;
+  const H = 260;
+  const PAD_L = 34;
+  const PAD_R = 22;
+  const PAD_T = 20;
+  const PAD_B = 34;
   const PLOT_H = H - PAD_T - PAD_B;
   const dayNum = (d) => Math.floor(new Date(`${d}T00:00:00Z`).getTime() / 86400000);
 
@@ -282,8 +314,8 @@ function buildDayLineGraph(container, allDays) {
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#398875';
   const defs = el('defs', {});
   const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
-  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.26' }, grad);
-  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.01' }, grad);
+  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.38' }, grad);
+  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.03' }, grad);
 
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
@@ -305,7 +337,7 @@ function buildDayLineGraph(container, allDays) {
       const firstX = xAt(seg[0]).toFixed(1);
       const lastX = xAt(seg[seg.length - 1]).toFixed(1);
       el('path', { d: `${pts} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`, fill: 'url(#ag-area-grad)' });
-      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     }
     seg = [];
   };
@@ -345,13 +377,13 @@ function buildDayLineGraph(container, allDays) {
       t.textContent = lbl;
     }
     const dot = el('circle', {
-      cx, cy, r: isSel ? 5 : 3.4,
+      cx, cy, r: isSel ? 6.2 : 4.5,
       fill: isSel ? 'var(--text)' : accent,
-      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2 : 1.5,
+      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2.4 : 1.8,
     });
-    const hit = el('circle', { cx, cy, r: 16, fill: 'transparent', style: 'cursor:pointer;' });
+    const hit = el('circle', { cx, cy, r: 18, fill: 'transparent', style: 'cursor:pointer;' });
     hit.onmouseenter = () => {
-      dot.setAttribute('r', '5.5');
+      dot.setAttribute('r', '7');
       crosshair.setAttribute('x1', cx);
       crosshair.setAttribute('x2', cx);
       crosshair.setAttribute('visibility', 'visible');
@@ -361,7 +393,7 @@ function buildDayLineGraph(container, allDays) {
       }
     };
     hit.onmouseleave = () => {
-      dot.setAttribute('r', isSel ? '5' : '3.4');
+      dot.setAttribute('r', isSel ? '6.2' : '4.5');
       crosshair.setAttribute('visibility', 'hidden');
       tipEl?.classList.add('hidden');
     };
@@ -549,7 +581,6 @@ function renderLanding() {
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
-        <div class="splash-wrap" style="margin-bottom:6px">${splashTagHtml()}</div>
         <h1>Read your chat history as a timeline</h1>
         <p>Turn a WhatsApp or Instagram export into daily summaries, hour-by-hour activity, and searchable threads. Processed on your device.</p>
 
@@ -584,7 +615,8 @@ function renderLanding() {
       </section>
 
       <aside class="preview-card" aria-label="Example preview">
-        <img class="hero-visual" src="assets/hero-scene.jpg" alt="Late-night journal and phone illustration" onerror="this.remove()" />
+        ${splashTagHtml()}
+        <img class="hero-visual" src="assets/pop-hero.jpg" alt="Pop-retro smartphone journal, speech bubbles, and pixel cat illustration" onerror="this.remove()" />
         <div class="preview-head">
           <div>
             <div class="mono">2026-08-10 · 412 msgs · peak 23:00</div>
@@ -599,12 +631,12 @@ function renderLanding() {
       </aside>
     </div>
 
-    <div class="landing-footer-strip">
-      <span>Local parsing in a Web Worker</span>
-      <span>IndexedDB session persistence</span>
-      <span>Offline search &amp; date citations</span>
-      <span>Optional AI with explicit consent</span>
-    </div>
+    <section class="feature-bento" aria-label="Key features">
+      <div class="feat-tile t-orange"><strong>100% Local</strong>Parses inside a Web Worker &amp; saves in IndexedDB. Zero accounts.</div>
+      <div class="feat-tile t-pink"><strong>What are we? Verdict</strong>Opt-in archetype roulette with chat receipts &amp; mood themes.</div>
+      <div class="feat-tile t-blue"><strong>Chat Quiz</strong>Test how well you know the chat &amp; copy a shareable recap.</div>
+      <div class="feat-tile t-green"><strong>Ask Oracle</strong>Evidence-backed search, date citations &amp; Reflection Coach.</div>
+    </section>
   `;
 
   const dz = document.getElementById('dropzone');
@@ -826,7 +858,7 @@ function renderTimeline() {
       <div class="row-between">
         <div>
           <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
-          <div class="splash-wrap"><h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>${splashTagHtml()}</div>
+          <h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
           <div class="mode-strip" role="group" aria-label="Chat context mode">
             ${modes.map(([id, lbl]) => `<button class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
           </div>
@@ -1323,6 +1355,23 @@ function renderVerdict() {
     caveat: 'Playful reading based on your chat stats.',
   };
 
+  if (state.verdictAnimating) {
+    return `
+      <div class="verdict-stage">
+        <header class="horizon-head" style="margin-bottom:8px">
+          <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
+          <h1 class="horizon-title">What are we?</h1>
+        </header>
+        <div class="verdict-roulette" role="status" aria-live="polite">
+          <div class="roulette-ring" aria-hidden="true"></div>
+          <div class="mono" style="color:#0F0F0F;font-weight:700">Reading message balance, peaks &amp; banter...</div>
+          <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinText)}</div>
+          <div class="roulette-bar"><div class="roulette-fill"></div></div>
+        </div>
+      </div>
+    `;
+  }
+
   if (!state.verdictRevealed) {
     return `
       <div class="verdict-stage">
@@ -1331,8 +1380,8 @@ function renderVerdict() {
           <h1 class="horizon-title">What are we?</h1>
         </header>
         <div class="verdict-locked">
-          <div class="card-title" style="font-size:18px">Ready to see the verdict?</div>
-          <p class="card-sub" style="max-width:440px">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it also switches the app theme to match.</p>
+          <div class="card-title" style="font-size:20px">Ready to see the verdict?</div>
+          <p class="card-sub" style="max-width:440px;color:#0F0F0F">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it plays the roulette and shifts the app theme to match.</p>
           <button class="btn-primary" id="btn-reveal-verdict" style="margin-top:6px">Reveal verdict</button>
         </div>
       </div>
@@ -1340,13 +1389,14 @@ function renderVerdict() {
   }
 
   const themeActive = state.theme === v.themeId;
+  const popCls = state.verdictJustRevealed ? ' reveal-pop' : '';
   return `
     <div class="verdict-stage">
       <header class="horizon-head" style="margin-bottom:8px">
         <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
         <h1 class="horizon-title">What are we?</h1>
       </header>
-      <section class="verdict-card">
+      <section class="verdict-card${popCls}">
         ${(() => { const mm = moodMeta(s); return `<div class="mood-banner"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
         <div class="row-between">
           <span class="verdict-kicker">Verdict · ${esc(v.themeLabel)} theme</span>
@@ -1766,14 +1816,35 @@ function bindDashboardEvents() {
     state.oracleAbort?.abort();
   });
   document.getElementById('btn-reveal-verdict')?.addEventListener('click', () => {
-    state.verdictRevealed = true;
-    const v = state.skeleton?.verdict;
-    if (v?.themeId) setTheme(v.themeId);
+    if (state.verdictAnimating) return;
+    state.verdictAnimating = true;
+    state.verdictJustRevealed = false;
+    let step = 0;
+    state.verdictSpinText = ROULETTE_LABELS[0];
     render();
+    const spinTimer = setInterval(() => {
+      step += 1;
+      state.verdictSpinText = ROULETTE_LABELS[step % ROULETTE_LABELS.length];
+      const el = document.getElementById('roulette-text');
+      if (el) el.textContent = state.verdictSpinText;
+    }, 130);
+    setTimeout(() => {
+      clearInterval(spinTimer);
+      state.verdictAnimating = false;
+      state.verdictRevealed = true;
+      state.verdictJustRevealed = true;
+      const v = state.skeleton?.verdict;
+      if (v?.themeId) setTheme(v.themeId);
+      render();
+      spawnConfetti();
+      setTimeout(() => { state.verdictJustRevealed = false; }, 700);
+    }, 1450);
   });
   document.getElementById('btn-hide-verdict')?.addEventListener('click', () => {
     state.verdictRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'night');
+    state.verdictAnimating = false;
+    state.verdictJustRevealed = false;
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
@@ -1782,7 +1853,7 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'night');
+    setTheme(state.baseTheme || 'bubblegum');
     render();
   });
   appEl.querySelectorAll('[data-quiz-q]').forEach((btn) => {
@@ -1877,7 +1948,7 @@ const doNew = async () => {
   state.skeleton = null;
   state.selectedDate = null;
   state.verdictRevealed = false;
-  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'night');
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
   await clearArchive();
   render();
 };
