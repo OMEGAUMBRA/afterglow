@@ -15,7 +15,7 @@
   <rect x="148" y="29" width="64" height="5" rx="2.5" fill="#64748b" opacity="0.35"/>
   <rect x="58" y="42" width="244" height="30" rx="9" fill="#f1f5f9"/>
   <circle cx="75" cy="57" r="7" fill="#16a34a"/>
-  <text x="89" y="61" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="700" fill="#111827">Save & Upload</text>
+  <text x="89" y="61" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="700" fill="#111827">Save &amp; Upload</text>
   <g><rect x="76" y="92" width="208" height="72" rx="13" fill="#ecfdf5" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="5 3"/><rect x="92" y="108" width="32" height="40" rx="6" fill="#16a34a"/><text x="108" y="132" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9" font-weight="700" fill="#fff">TXT</text><text x="136" y="123" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#14532d">WhatsApp Chat.zip</text><text x="136" y="139" font-family="ui-monospace,monospace" font-size="9.5" fill="#166534">_chat.txt  or  .txt</text><rect x="92" y="178" width="176" height="28" rx="14" fill="#16a34a"/><text x="180" y="196" text-anchor="middle" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="#ffffff">Drop file into Afterglow ↑</text></g>
   <rect x="250" y="28" width="54" height="19" rx="9.5" fill="#16a34a"/>
   <text x="277" y="41" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="#ffffff">STEP 4</text>

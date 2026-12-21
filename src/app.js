@@ -917,7 +917,6 @@ function renderLanding() {
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
-        <div class="eyebrow">Runs 100% locally · ${esc(providerInfo().badge)}</div>
         <div class="hero-title-wrap">
           <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">
             <span class="stk-sheen" aria-hidden="true"></span>
@@ -955,21 +954,6 @@ function renderLanding() {
             <button type="submit" class="btn-secondary" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
           </form>
           <div class="url-hint">Works for direct public raw URLs; private Drive or Dropbox links usually block CORS.</div>
-        </div>
-
-        <div class="quick-export-bar" aria-label="Chat export guides">
-          <div class="qeb-label">
-            <strong>Need your chat file? Tap an app for the step-by-step guide</strong>
-            <a href="#how-it-works" class="jump-link" style="font-size:11.5px">How it works ↓</a>
-          </div>
-          <div class="qeb-pills">
-            ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
-              <button type="button" class="qeb-pill" data-jump-guide="${id}">
-                <span class="qeb-dot" style="background:${g.bg}" aria-hidden="true">${g.logo}</span>
-                <span>${esc(g.name)}</span>
-              </button>
-            `).join('')}
-          </div>
         </div>
       </section>
 
@@ -1016,6 +1000,21 @@ function renderLanding() {
           </div>
           <div class="theme-chips" role="group" aria-label="Base themes">
             ${BASE_THEME_CATALOG.map((t) => `<button type="button" class="th-btn ${state.theme === t.id ? 'active' : ''}" data-th="${t.id}" style="--sw:${t.dot}">${esc(t.name)}</button>`).join('')}
+          </div>
+        </div>
+
+        <div class="quick-export-bar" aria-label="Chat export guides">
+          <div class="qeb-label">
+            <strong>Need your chat file?</strong>
+            <a href="#how-it-works" class="jump-link" style="font-size:11.5px">How it works ↓</a>
+          </div>
+          <div class="qeb-pills">
+            ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
+              <button type="button" class="qeb-pill" data-jump-guide="${id}">
+                <span class="qeb-dot" style="background:${g.bg}" aria-hidden="true">${g.logo}</span>
+                <span>${esc(g.name)}</span>
+              </button>
+            `).join('')}
           </div>
         </div>
       </div>
