@@ -5,7 +5,7 @@
 
 :root {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
   --font-hand: 'Caveat', cursive;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -65,7 +65,7 @@
 /* ---------- THEME 1 (DEFAULT): Anime Sakura (Ruled Notebook + Falling Petals) ---------- */
 [data-theme="anime"] {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
   --font-hand: 'Caveat', cursive;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
@@ -929,11 +929,13 @@ a { color: var(--accent); }
   color: var(--accent);
 }
 .hero-copy {
-  font-size: 16px;
+  font-size: 16.2px;
+  font-weight: 500;
   color: var(--muted);
   max-width: 540px;
   margin: 0 0 22px;
-  line-height: 1.6;
+  line-height: 1.58;
+  letter-spacing: -0.01em;
 }
 
 .dropzone {
@@ -959,7 +961,7 @@ a { color: var(--accent); }
   flex-shrink: 0;
 }
 .dropzone-title { font-family: var(--font-display); font-weight: 700; font-size: 18px; }
-.dropzone-sub { font-size: 13px; color: var(--muted); margin: 2px 0 0; }
+.dropzone-sub { font-size: 13.5px; font-weight: 500; color: var(--muted); margin: 3px 0 0; line-height: 1.4; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
 .url-row {
@@ -971,8 +973,8 @@ a { color: var(--accent); }
   box-shadow: var(--shadow-sm);
 }
 .url-form { display: flex; gap: 9px; align-items: center; width: 100%; }
-.url-form .input { flex: 1; min-width: 0; }
-.url-hint { margin-top: 6px; font-size: 11.5px; color: var(--dim); }
+.url-form .input { flex: 1; min-width: 0; font-weight: 500; }
+.url-hint { margin-top: 7px; font-size: 12px; font-weight: 500; color: var(--dim); }
 
 /* Right Preview Showcase — Clean Artwork + Collector Seal Sticker */
 .preview-col { display: flex; flex-direction: column; gap: 12px; margin-top: 0; min-width: 0; }
@@ -1050,13 +1052,16 @@ a { color: var(--accent); }
 .preview-pulse-svg { width: 100%; height: 50px; }
 
 .preview-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.preview-head .mono { font-family: var(--font-body); font-size: 12px; font-weight: 600; letter-spacing: 0.01em; color: var(--dim); }
 .bubble-pair { display: grid; gap: 7px; }
 .bubble {
   max-width: 86%;
-  padding: 9px 13px;
+  padding: 9.5px 14px;
   border-radius: 16px;
-  font-size: 13px;
-  line-height: 1.4;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.42;
+  letter-spacing: -0.005em;
 }
 .bubble.partner { background: var(--surface-2); border: 1px solid var(--border); border-bottom-left-radius: 5px; justify-self: start; color: var(--text); }
 .bubble.you { background: var(--accent-soft); border: 1px solid var(--border-strong); border-bottom-right-radius: 5px; justify-self: end; color: var(--text); }
@@ -2685,10 +2690,10 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
 }
 .guide-steps-grid {
   display: grid;
-  grid-template-columns: 1fr;
-  max-width: 560px;
+  grid-template-columns: 1fr !important;
+  max-width: 540px;
   margin: 0 auto;
-  gap: 18px;
+  gap: 20px;
 }
 .g-step-card {
   border-radius: 16px;
@@ -2828,7 +2833,7 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
   .preview-visual-wrap { height: 175px; }
   .feature-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .guide-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-steps-grid { grid-template-columns: 1fr !important; }
   .platform-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .theme-side-art { opacity: 0.34 !important; }
   .ambient-stickers { opacity: 0.2 !important; }

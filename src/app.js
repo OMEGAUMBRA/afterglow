@@ -999,16 +999,6 @@ function renderLanding() {
           </div>
         </aside>
 
-        <div class="preview-theme-strip">
-          <div class="row-between">
-            <span class="mono">Switch vibe live</span>
-            <span class="mono" id="live-theme-label" style="color:var(--accent)">${esc(THEME_MAP[state.theme]?.name || state.theme)}</span>
-          </div>
-          <div class="theme-chips" role="group" aria-label="Base themes">
-            ${BASE_THEME_CATALOG.map((t) => `<button type="button" class="th-btn ${state.theme === t.id ? 'active' : ''}" data-th="${t.id}" style="--sw:${t.dot}">${esc(t.name)}</button>`).join('')}
-          </div>
-        </div>
-
         <div class="quick-export-bar" aria-label="Chat export guides">
           <div class="qeb-label">
             <strong>Need your chat file?</strong>
