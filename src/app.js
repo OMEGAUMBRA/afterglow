@@ -943,7 +943,7 @@ function renderLanding() {
             </div>
             <div>
               <div class="dropzone-title">Drop your chat export</div>
-              <p class="dropzone-sub">WhatsApp (.txt/.zip), Instagram (message_1.json/.zip), Snapchat (chat_history.json), Telegram (result.json)</p>
+              <p class="dropzone-sub">Upload a WhatsApp, Instagram, Snapchat, or Telegram file</p>
             </div>
           </div>
           <div class="hero-actions">
@@ -959,7 +959,7 @@ function renderLanding() {
             <input type="text" class="input" id="inp-chat-url" placeholder="Paste a public raw link (.txt, .json, or .zip)" />
             <button type="submit" class="btn-secondary" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
           </form>
-          <div class="url-hint">Works for direct public raw URLs; private Drive or Dropbox links usually block CORS.</div>
+          <div class="url-hint">Optional: paste a direct link if your chat file is hosted online.</div>
         </div>
       </section>
 
@@ -1029,59 +1029,59 @@ function renderLanding() {
     <section class="feature-bento" aria-label="Key features">
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
-        <strong>Stays on device</strong>Parses in a Web Worker and saves in IndexedDB. Zero accounts, zero sneaky uploads.
+        <strong>Stays on your device</strong>Everything runs right in your browser. No sign-ups, no uploads.
       </div>
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span>
-        <strong>6 Distinct Views</strong>Story poster, Journal Timeline, Cube Calendar, Verdict stage, Quiz &amp; Oracle.
+        <strong>6 fun ways to read</strong>Story, Timeline, Calendar, What are we?, Quiz &amp; quick chat.
       </div>
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></span>
-        <strong>Verdict Roulette</strong>Opt-in spotlight reveal backed by real quotes from your own archive.
+        <strong>What are we?</strong>A fun reveal backed by real quotes from your own chat.
       </div>
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-        <strong>Ask Muse Bubble</strong>Floating quick-chat drawer jumps straight to any date from any page you're browsing.
+        <strong>Quick search anywhere</strong>Tap Ask Muse on any page to jump straight to a moment.
       </div>
     </section>
 
     <div class="landing-more">
       <section class="how-section" id="how-it-works" aria-label="How Afterglow works">
         <div class="landing-sec-head">
-          <span class="sec-kicker">How it works · Privacy first</span>
-          <h2 class="sec-h2">Your chats never leave your device</h2>
-          <p class="sec-sub">No passwords, no login cookies, no hidden backend. Afterglow runs like an offline notebook right inside your browser tab.</p>
+          <span class="sec-kicker">How it works</span>
+          <h2 class="sec-h2">Your chats stay on your phone or laptop</h2>
+          <p class="sec-sub">No passwords or logins needed. Afterglow reads your file right inside this browser tab.</p>
         </div>
         <div class="how-grid">
           <article class="how-card">
             <span class="how-step-num">01</span>
-            <h3>You export your own copy</h3>
-            <p>Download a standard chat export straight from WhatsApp, Instagram, Snapchat, or Telegram. We never ask for your password or account access.</p>
+            <h3>Save your chat file</h3>
+            <p>Download a copy straight from WhatsApp, Instagram, Snapchat, or Telegram. We never ask for your password.</p>
           </article>
           <article class="how-card">
             <span class="how-step-num">02</span>
-            <h3>Parsed locally in your browser</h3>
-            <p>A local Web Worker reads timestamps, speakers, emojis, and quotes directly inside your computer or phone — saved only in your browser's private storage.</p>
+            <h3>Read right here</h3>
+            <p>Your browser reads the dates, messages, and quotes on the spot and keeps them only on this device.</p>
           </article>
           <article class="how-card">
             <span class="how-step-num">03</span>
-            <h3>Zero sneaky AI uploads</h3>
-            <p>Core timelines, search, stats, and Oracle work 100% locally with zero API calls. External AI stays strictly off unless you click Confirm &amp; send yourself.</p>
+            <h3>Private by default</h3>
+            <p>Your timeline, search, and stats work without sending your chat anywhere. You stay in full control.</p>
           </article>
         </div>
         <div class="trust-strip" role="list" aria-label="Privacy guarantees">
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Zero sign-up required</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No backend database</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Media &amp; chats stay private</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Clear anytime with one click</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No sign-up needed</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No servers storing chats</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Your files stay private</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Delete anytime in one click</span>
         </div>
       </section>
 
       <section class="export-guide-section" id="export-guide" aria-label="How to export your chat">
         <div class="landing-sec-head">
-          <span class="sec-kicker">Step-by-step guide</span>
-          <h2 class="sec-h2">How to export your chat</h2>
-          <p class="sec-sub">Pick an app below to see the exact menus, output file, and visual walkthrough for every step.</p>
+          <span class="sec-kicker">Easy guide</span>
+          <h2 class="sec-h2">How to save your chat file</h2>
+          <p class="sec-sub">Pick your app below and follow the red boxes step by step.</p>
         </div>
 
         <div class="platform-tabs" role="tablist" aria-label="Chat platforms">
@@ -1099,8 +1099,8 @@ function renderLanding() {
         <div class="guide-panel" role="tabpanel" id="guide-panel">
           <div class="guide-panel-top">
             <div>
-              <div class="card-title" style="font-size:20px">${esc(activeGuide.name)} export walkthrough</div>
-              <div class="card-sub" style="margin-top:3px">${activeGuide.steps.length} quick steps · runs cleanly with zero third-party tools</div>
+              <div class="card-title" style="font-size:20px">${esc(activeGuide.name)} step-by-step</div>
+              <div class="card-sub" style="margin-top:3px">${activeGuide.steps.length} simple steps · follow the red boxes</div>
             </div>
             <span class="guide-file-badge">File: ${esc(activeGuide.output)}</span>
           </div>
