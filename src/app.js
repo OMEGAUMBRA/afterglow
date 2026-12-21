@@ -3,8 +3,6 @@ import {
   parseFromUrl,
   parseWhatsAppText,
   detectParticipants,
-  buildSkeleton,
-  reanalyzeSkeleton,
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
@@ -21,60 +19,94 @@ import { askOracle } from './oracle.js?v=35';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=29';
 
+/* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
-const sidebarEl = document.getElementById('sidebar');
-const sbArchiveEl = document.getElementById('sb-archive');
-const sbModeWrap = document.getElementById('sb-mode-wrap');
-const sbExportBtn = document.getElementById('sb-export');
-const sbNewBtn = document.getElementById('sb-new');
-const sbPet = document.getElementById('sb-pet');
 const appEl = document.getElementById('app');
-const tabBar = document.getElementById('tab-bar');
-const headerMeta = document.getElementById('header-meta');
+const dockNav = document.getElementById('dock-nav');
+const mobileDock = document.getElementById('mobile-dock');
+const archiveStatusBar = document.getElementById('archive-status-bar');
 const btnExport = document.getElementById('btn-export');
 const btnNew = document.getElementById('btn-new');
 const selPet = document.getElementById('sel-pet');
+const brandHome = document.getElementById('brand-home');
+const dockSplash = document.getElementById('dock-splash');
+
+const btnThemeDrawer = document.getElementById('btn-theme-drawer');
+const btnCloseThemes = document.getElementById('btn-close-themes');
+const themePopover = document.getElementById('theme-popover');
+const tpBaseGrid = document.getElementById('tp-base-grid');
+const tpVerdictGrid = document.getElementById('tp-verdict-grid');
+const currentThemeDot = document.getElementById('current-theme-dot');
+const currentThemeName = document.getElementById('current-theme-name');
+
+const museFab = document.getElementById('muse-fab');
+const museDrawer = document.getElementById('muse-drawer');
+const btnMuseClose = document.getElementById('btn-muse-close');
+const btnMuseExpand = document.getElementById('btn-muse-expand');
+const musePrivacyBadge = document.getElementById('muse-privacy-badge');
+const musePersonaBar = document.getElementById('muse-persona-bar');
+const museChips = document.getElementById('muse-chips');
+const museLogEl = document.getElementById('muse-log');
+const museConsentEl = document.getElementById('muse-consent');
+const museForm = document.getElementById('muse-form');
+const museInput = document.getElementById('muse-input');
+
 const lightbox = document.getElementById('lightbox');
+const lbClose = document.getElementById('lb-close');
 
-const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
+/* ---------- Theme Catalog (9 Base + 6 Verdict Worlds) ---------- */
+const BASE_THEME_CATALOG = [
+  { id: 'bubblegum', name: 'Bubblegum',  desc: 'Orange · Pink · Blue · Mint', dot: '#ff6b2b', swatches: ['#ff6b2b', '#ff5ca8', '#3b82f6'], meta: '#fff8f0' },
+  { id: 'midnight',  name: 'Midnight',   desc: 'Pink pulse dark',             dot: '#ff6b9d', swatches: ['#0b0812', '#ff6b9d', '#5b8cff'], meta: '#0b0812' },
+  { id: 'sakura',    name: 'Sakura',     desc: 'Twilight petals',  dot: '#ff7ab8', swatches: ['#130b14', '#ff7ab8', '#fde68a'], meta: '#130b14' },
+  { id: 'cyber',     name: 'Cyber',      desc: 'Neon cyan grid',   dot: '#22d3ee', swatches: ['#050911', '#22d3ee', '#a855f7'], meta: '#050911' },
+  { id: 'csm',       name: 'Chainsaw',   desc: 'Crimson grit',     dot: '#f43f5e', swatches: ['#0d080a', '#f43f5e', '#fb923c'], meta: '#0d080a' },
+  { id: 'ironman',   name: 'Iron Man',   desc: 'Arc reactor gold', dot: '#f59e0b', swatches: ['#0a0708', '#f59e0b', '#38bdf8'], meta: '#0a0708' },
+  { id: 'spiderman', name: 'Spider-Man', desc: 'Web crest navy',   dot: '#ef4444', swatches: ['#070a14', '#ef4444', '#3b82f6'], meta: '#070a14' },
+  { id: 'aot',       name: 'Survey',     desc: 'Emerald wings',    dot: '#10b981', swatches: ['#07100c', '#10b981', '#d4a359'], meta: '#07100c' },
+  { id: 'paper',     name: 'Paper',      desc: 'Warm notebook',    dot: '#c2553a', swatches: ['#f7f3ea', '#c2553a', '#2b59c3'], meta: '#f7f3ea' },
+];
 
-const savedEngine = localStorage.getItem('ag_engine');
-const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
+const VERDICT_THEME_CATALOG = [
+  { id: 'verdict-dads',    name: 'Cowboy Saloon',  desc: 'Old Divorced Dads',    dot: '#e6a94b', swatches: ['#1c130b', '#e6a94b', '#c85a32'], meta: '#1c130b' },
+  { id: 'verdict-senpai',  name: 'Anime School',   desc: 'Senpai & Kohai',       dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
+  { id: 'verdict-owls',    name: 'Streetlamp',     desc: '3 AM Overthinkers',    dot: '#ffb347', swatches: ['#070918', '#ffb347', '#7da6ff'], meta: '#070918' },
+  { id: 'verdict-married', name: 'Cozy Café',      desc: 'Old Married Couple',   dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#81b29a'], meta: '#1b1411' },
+  { id: 'verdict-romance', name: 'Rose Cinema',    desc: 'Should Get Married',   dot: '#ff8ab8', swatches: ['#180b14', '#ff8ab8', '#f6c98e'], meta: '#180b14' },
+  { id: 'verdict-chaotic', name: 'Neon Arcade',    desc: 'Chaotic Besties',      dot: '#00e5ff', swatches: ['#0a081f', '#00e5ff', '#ff7b00'], meta: '#0a081f' },
+];
 
-const THEME_NAMES = {
-  midnight: 'Midnight',
-  sakura: 'Sakura',
-  cyber: 'Cyber',
-  csm: 'Chainsaw Man',
-  ironman: 'Iron Man',
-  spiderman: 'Spider-Man',
-  aot: 'Survey Corps',
-  bubblegum: 'Pop',
-  paper: 'Paper',
-  slate: 'Slate',
-  night: 'Midnight',
-};
-const BASE_THEMES = ['midnight', 'sakura', 'cyber', 'csm', 'ironman', 'spiderman', 'aot', 'bubblegum', 'paper', 'slate', 'night'];
-const savedRawTheme = localStorage.getItem('ag_theme');
-const initialTheme = savedRawTheme === 'night' ? 'midnight' : (BASE_THEMES.includes(savedRawTheme) ? savedRawTheme : 'midnight');
+const ALL_THEMES = [...BASE_THEME_CATALOG, ...VERDICT_THEME_CATALOG];
+const BASE_THEME_IDS = BASE_THEME_CATALOG.map((t) => t.id);
+const THEME_MAP = Object.fromEntries(ALL_THEMES.map((t) => [t.id, t]));
 
 const SPLASH_FACTS = [
-  'No upload, no account',
-  '9 color themes below',
-  'Pull Ripcord for a random day',
-  'Click any underlined quote',
-  'Optional verdict tab inside',
-  'Tap anywhere for the cat',
+  'Data stays on your device!',
+  'Zero sign-up, zero cloud!',
+  'Tap anywhere — cat follows!',
+  'Pull the Ripcord!',
+  'Ask Muse anything!',
+  'Har verdict ka apna theme!',
+  '9 themes + 6 verdict worlds!',
+  'No sneaky uploads!',
 ];
 
-const ROULETTE_LABELS = [
-  '3 AM Overthinkers',
-  'Married Couple Energy',
-  'Chaotic Besties',
-  'Senpai & Kohai',
-  'Slow-Burn Romance',
-  'Cozy Dads Energy',
+const ROULETTE_ITEMS = [
+  { emoji: '🌙', label: '3 AM Overthinkers' },
+  { emoji: '💘', label: 'Just Get Married Already' },
+  { emoji: '⚡', label: 'Chaotic Besties' },
+  { emoji: '🌸', label: 'Senpai–Kohai Duo' },
+  { emoji: '☕', label: 'Old Married Couple' },
+  { emoji: '🤠', label: 'Two Old Divorced Dads' },
 ];
+
+const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
+const savedEngine = localStorage.getItem('ag_engine');
+const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
+const rawSavedTheme = localStorage.getItem('ag_theme_v70');
+const initialTheme = rawSavedTheme === 'night' || rawSavedTheme === 'slate'
+  ? 'midnight'
+  : (BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'bubblegum');
 
 const state = {
   parsed: null,
@@ -89,7 +121,7 @@ const state = {
   verdictRevealed: false,
   verdictAnimating: false,
   verdictJustRevealed: false,
-  verdictSpinText: ROULETTE_LABELS[0],
+  verdictSpinItem: ROULETTE_ITEMS[0],
   quizAnswers: {},
   quizSubmitted: false,
   splashIdx: 0,
@@ -108,6 +140,7 @@ const state = {
   oraclePersona: 'oracle',
   oracleBusy: false,
   oracleAbort: null,
+  museOpen: false,
   pendingAiAction: null,
   showAiSettings: false,
   showClipboardModal: false,
@@ -122,6 +155,7 @@ const state = {
   parsingBusy: false,
 };
 
+/* ---------- Utilities ---------- */
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -129,17 +163,31 @@ function esc(s) {
 function formatOracleText(txt) {
   return esc(txt)
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[\[(\d{4}-\d{2}-\d{2})\]\]/g, '<button class="date-chip" data-jump="$1">$1</button>');
+    .replace(/\[\[(\d{4}-\d{2}-\d{2})\]\]/g, '<button type="button" class="date-chip" data-jump="$1">$1</button>');
 }
 
 function renderNarrativeWithQuotes(text, dateStr, contexts) {
   const escaped = esc(text);
-  return escaped.replace(/&#39;([^&#]{7,120})&#39;/g, (full, inner) => {
+  return escaped.replace(/&#39;([^&#]{7,120})&#39;/g, (_full, inner) => {
     const rawKey = inner.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
     const hasCtx = contexts && Object.keys(contexts).some((k) => k === rawKey || k.includes(rawKey.slice(0, 24)));
     if (!hasCtx) return `'${inner}'`;
-    return `<button class="q-chip" data-qdate="${dateStr}" data-qkey="${esc(rawKey)}">'${inner}'</button>`;
+    return `<button type="button" class="q-chip" data-qdate="${dateStr}" data-qkey="${esc(rawKey)}">'${inner}'</button>`;
   });
+}
+
+function scoreColor(s) {
+  if (s >= 8) return 'var(--green)';
+  if (s >= 6) return 'var(--accent)';
+  if (s >= 4) return 'var(--amber)';
+  return 'var(--rose)';
+}
+
+function scoreTier(s) {
+  if (s >= 8) return 'high';
+  if (s >= 6) return 'mid';
+  if (s >= 4) return 'low';
+  return 'dip';
 }
 
 function scoreRingHtml(score) {
@@ -148,12 +196,11 @@ function scoreRingHtml(score) {
   const r = 16;
   const c = 2 * Math.PI * r;
   const offset = c - (pct / 100) * c;
-  const col = scoreColor(s);
   return `
     <div class="score-ring" title="Day score ${score}/10">
-      <svg width="40" height="40" viewBox="0 0 40 40">
-        <circle cx="20" cy="20" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="3" />
-        <circle cx="20" cy="20" r="${r}" fill="none" stroke="${col}" stroke-width="3"
+      <svg width="42" height="42" viewBox="0 0 42 42">
+        <circle cx="21" cy="21" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="3.2" />
+        <circle cx="21" cy="21" r="${r}" fill="none" stroke="${scoreColor(s)}" stroke-width="3.2"
           stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset.toFixed(1)}" stroke-linecap="round" />
       </svg>
       <span>${score}</span>
@@ -180,6 +227,27 @@ function peakArchiveHour(hourly = []) {
   return { label: `${String(top.h).padStart(2, '0')}:00`, total: top.total };
 }
 
+function verdictEmoji(vId) {
+  if (vId === 'night-owls') return '🌙';
+  if (vId === 'should-get-married') return '💘';
+  if (vId === 'senpai-kohai') return '🌸';
+  if (vId === 'married-couple') return '☕';
+  if (vId === 'chaotic-besties') return '⚡';
+  if (vId === 'solo-vault') return '📓';
+  return '🤠';
+}
+
+function moodMeta(s) {
+  const vId = s?.verdict?.id;
+  if (vId === 'night-owls') return { emoji: '🌙', title: 'Late-night energy', desc: 'Most activity peaks after midnight.', fx: ['🌙', '✨', '⭐', '🦉'] };
+  if (vId === 'should-get-married') return { emoji: '💘', title: 'High warmth', desc: 'Quick replies and strong affection cues.', fx: ['💘', '✨', '💌', '🌹'] };
+  if (vId === 'senpai-kohai') return { emoji: '🌸', title: 'Asymmetric pacing', desc: 'One writes stories, the other reacts.', fx: ['🌸', '📓', '✨', '🎀'] };
+  if (vId === 'married-couple') return { emoji: '☕', title: 'Cozy balance', desc: 'Steady rhythm and everyday banter.', fx: ['☕', '🕯️', '🍞', '✨'] };
+  if (vId === 'chaotic-besties') return { emoji: '⚡', title: 'Fast chaotic bursts', desc: 'Lots of multi-text ping-pong.', fx: ['⚡', '🔥', '😂', '💥'] };
+  if (vId === 'solo-vault') return { emoji: '📓', title: 'Personal notebook', desc: 'Reminders, thoughts, and saved links.', fx: ['📓', '✏️', '💭', '✨'] };
+  return { emoji: '🤠', title: 'Dry & direct vibe', desc: 'Crisp check-ins with low fluff.', fx: ['🤠', '🌵', '⭐', '☕'] };
+}
+
 function hydrateArchive(skel) {
   if (!skel?.days?.length) return skel;
   const staleClinical = skel.psychology?.some((c) => /gottman|fbi|levine|attachment pacing/i.test(`${c.concept} ${c.source || ''}`));
@@ -197,61 +265,83 @@ function hydrateArchive(skel) {
   return skel;
 }
 
+/* ---------- Theme Engine & Popover ---------- */
+function renderThemePopover() {
+  const mkTile = (t) => `
+    <button type="button" class="tp-tile ${state.theme === t.id ? 'active' : ''}" data-th="${t.id}">
+      <span class="tp-swatches">${t.swatches.map((c) => `<i style="background:${c}"></i>`).join('')}</span>
+      <span class="tp-name">${esc(t.name)}</span>
+      <span class="tp-desc">${esc(t.desc)}</span>
+    </button>
+  `;
+  if (tpBaseGrid) tpBaseGrid.innerHTML = BASE_THEME_CATALOG.map(mkTile).join('');
+  if (tpVerdictGrid) tpVerdictGrid.innerHTML = VERDICT_THEME_CATALOG.map(mkTile).join('');
+  themePopover?.querySelectorAll('[data-th]').forEach((btn) => {
+    btn.onclick = () => {
+      setTheme(btn.dataset.th);
+      themePopover.classList.add('hidden');
+      btnThemeDrawer?.setAttribute('aria-expanded', 'false');
+    };
+  });
+}
+
 function setTheme(theme) {
-  const normalized = theme === 'night' ? 'midnight' : theme;
+  const normalized = (theme === 'night' || theme === 'slate') ? 'midnight' : (THEME_MAP[theme] ? theme : 'bubblegum');
   state.theme = normalized;
   document.documentElement.setAttribute('data-theme', normalized);
-  if (BASE_THEMES.includes(normalized)) {
+  if (BASE_THEME_IDS.includes(normalized)) {
     state.baseTheme = normalized;
-    localStorage.setItem('ag_theme', normalized);
+    localStorage.setItem('ag_theme_v70', normalized);
   }
-  const themeColors = {
-    midnight: '#0b0812', sakura: '#0c070b', cyber: '#030508', csm: '#09070a',
-    ironman: '#070507', spiderman: '#04050a', aot: '#050a08', slate: '#13161d',
-    bubblegum: '#f6f4ef', paper: '#f6f3ec',
-  };
+  const info = THEME_MAP[normalized] || THEME_MAP.bubblegum;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', themeColors[normalized] || '#0b0812');
-  document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
+  if (metaTheme) metaTheme.setAttribute('content', info.meta);
+  if (currentThemeDot) currentThemeDot.style.background = info.dot;
+  if (currentThemeName) currentThemeName.textContent = info.name;
+
+  document.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
+  const heroImg = document.getElementById('hero-preview-img');
+  if (heroImg) {
+    const want = normalized === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
+    if (!heroImg.src.endsWith(want)) heroImg.src = want;
+  }
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
     if (g) buildDayLineGraph(g, state.skeleton.days);
   }
 }
 
-function moodMeta(s) {
-  const vId = s?.verdict?.id;
-  if (vId === 'night-owls') return { emoji: '🌙', label: 'Late-night energy — most activity peaks after midnight.' };
-  if (vId === 'should-get-married') return { emoji: '💘', label: 'High warmth — quick replies and strong affection cues.' };
-  if (vId === 'senpai-kohai') return { emoji: '🌸', label: 'Asymmetric pacing — one writes stories, the other reacts.' };
-  if (vId === 'married-couple') return { emoji: '☕', label: 'Cozy balance — steady rhythm and everyday banter.' };
-  if (vId === 'chaotic-besties') return { emoji: '⚡', label: 'Fast chaotic bursts — lots of multi-text ping-pong.' };
-  if (vId === 'solo-vault') return { emoji: '📓', label: 'Personal notebook vibe — reminders, thoughts, and saved links.' };
-  return { emoji: '🤠', label: 'Dry & direct vibe — crisp check-ins with low fluff.' };
+function cycleSplash(el) {
+  state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
+  const text = SPLASH_FACTS[state.splashIdx];
+  document.querySelectorAll('.splash-tag, #dock-splash').forEach((node) => {
+    node.textContent = text;
+  });
+  if (el) {
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
 }
 
 function spawnConfetti() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
   layer.className = 'confetti-layer';
-  const colors = ['#ff6b9d', '#3b82f6', '#a855f7', '#34d399', '#ffd166'];
-  for (let i = 0; i < 32; i++) {
+  const colors = ['#ff6b9d', '#3b82f6', '#ffe066', '#34d399', '#ff6b2b', '#c084fc'];
+  for (let i = 0; i < 42; i++) {
     const p = document.createElement('span');
     p.className = 'confetti-piece';
     p.style.left = `${(Math.random() * 96 + 2).toFixed(1)}vw`;
     p.style.background = colors[i % colors.length];
-    p.style.setProperty('--dur', `${(1.5 + Math.random() * 0.9).toFixed(2)}s`);
-    p.style.setProperty('--delay', `${(Math.random() * 0.25).toFixed(2)}s`);
-    p.style.setProperty('--drift', `${(Math.random() * 160 - 80).toFixed(0)}px`);
+    p.style.setProperty('--dur', `${(1.6 + Math.random() * 1.1).toFixed(2)}s`);
+    p.style.setProperty('--delay', `${(Math.random() * 0.3).toFixed(2)}s`);
+    p.style.setProperty('--drift', `${(Math.random() * 200 - 100).toFixed(0)}px`);
     if (i % 3 === 0) p.style.borderRadius = '50%';
     layer.appendChild(p);
   }
   document.body.appendChild(layer);
-  setTimeout(() => layer.remove(), 2600);
-}
-
-function splashTagHtml() {
-  return `<button type="button" class="splash-tag" id="btn-splash" title="Click for next fact">${esc(SPLASH_FACTS[state.splashIdx % SPLASH_FACTS.length])}</button>`;
+  setTimeout(() => layer.remove(), 3000);
 }
 
 function jumpToDate(dateStr) {
@@ -262,23 +352,17 @@ function jumpToDate(dateStr) {
   const idx = (state.skeleton?.days || []).findIndex((d) => d.date === dateStr);
   if (idx >= state.timelineLimit) state.timelineLimit = idx + 15;
   render();
-  setTimeout(() => document.getElementById(`day-${dateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+  setTimeout(() => document.getElementById(`day-${dateStr}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
 }
 
-function scoreColor(s) {
-  if (s >= 8) return 'var(--green)';
-  if (s >= 6) return 'var(--accent)';
-  if (s >= 4) return 'var(--amber)';
-  return 'var(--rose)';
-}
-
+/* ---------- Day Line Graph SVG ---------- */
 function buildDayLineGraph(container, allDays) {
-  if (!container || !allDays.length) return;
+  if (!container || !allDays?.length) return;
   const days = state.graphRange === '7' ? allDays.slice(-7)
     : state.graphRange === '14' ? allDays.slice(-14)
     : state.graphRange === '30' ? allDays.slice(-30)
     : allDays;
-  const H = 260;
+  const H = 250;
   const PAD_L = 34;
   const PAD_R = 22;
   const PAD_T = 20;
@@ -294,7 +378,7 @@ function buildDayLineGraph(container, allDays) {
     else units.push(units[i - 1] + 1);
   }
 
-  const STEP_PX = days.length < 15 ? 56 : 28;
+  const STEP_PX = days.length < 15 ? 58 : 30;
   const W = Math.max(container.clientWidth || 720, PAD_L + PAD_R + Math.max(1, units[units.length - 1]) * STEP_PX);
   const xAt = (i) => days.length === 1 ? PAD_L + (W - PAD_L - PAD_R) / 2 : PAD_L + units[i] * STEP_PX;
   const yAt = (s) => PAD_T + ((10 - Math.max(0, Math.min(10, s))) / 10) * PLOT_H;
@@ -311,23 +395,26 @@ function buildDayLineGraph(container, allDays) {
     return n;
   };
 
-  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#ff6b9d';
-  const photoRing = getComputedStyle(document.documentElement).getPropertyValue('--photo-ring').trim() || '#a855f7';
+  const styles = getComputedStyle(document.documentElement);
+  const accent = styles.getPropertyValue('--accent').trim() || '#ff6b9d';
+  const photoRing = styles.getPropertyValue('--photo-ring').trim() || '#c084fc';
+  const crosshairColor = styles.getPropertyValue('--crosshair').trim() || 'rgba(148,163,184,0.3)';
+
   const defs = el('defs', {});
   const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
-  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.2' }, grad);
+  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.26' }, grad);
   el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.01' }, grad);
 
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
-    el('line', { x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, stroke: 'rgba(148,163,184,0.16)', 'stroke-dasharray': '2 4' });
-    const t = el('text', { x: PAD_L - 8, y: y + 3, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
+    el('line', { x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, stroke: 'rgba(148,163,184,0.18)', 'stroke-dasharray': '2 4' });
+    const t = el('text', { x: PAD_L - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
     t.textContent = v;
   });
 
   gapIdx.forEach((i) => {
     const gx = (xAt(i - 1) + xAt(i)) / 2;
-    el('line', { x1: gx, y1: PAD_T, x2: gx, y2: H - PAD_B, stroke: 'rgba(148,163,184,0.2)', 'stroke-dasharray': '2 4' });
+    el('line', { x1: gx, y1: PAD_T, x2: gx, y2: H - PAD_B, stroke: 'rgba(148,163,184,0.22)', 'stroke-dasharray': '2 4' });
   });
 
   const baseY = yAt(0);
@@ -338,7 +425,7 @@ function buildDayLineGraph(container, allDays) {
       const firstX = xAt(seg[0]).toFixed(1);
       const lastX = xAt(seg[seg.length - 1]).toFixed(1);
       el('path', { d: `${pts} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`, fill: 'url(#ag-area-grad)' });
-      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      el('path', { d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     }
     seg = [];
   };
@@ -346,15 +433,9 @@ function buildDayLineGraph(container, allDays) {
     if (i > 0 && gapIdx.includes(i)) {
       flush();
       el('line', {
-        x1: xAt(i - 1).toFixed(1),
-        y1: yAt(days[i - 1].score).toFixed(1),
-        x2: xAt(i).toFixed(1),
-        y2: yAt(days[i].score).toFixed(1),
-        stroke: accent,
-        'stroke-width': '2',
-        'stroke-dasharray': '5 4',
-        'stroke-opacity': '0.7',
-        'stroke-linecap': 'round',
+        x1: xAt(i - 1).toFixed(1), y1: yAt(days[i - 1].score).toFixed(1),
+        x2: xAt(i).toFixed(1), y2: yAt(days[i].score).toFixed(1),
+        stroke: accent, 'stroke-width': '2', 'stroke-dasharray': '5 4', 'stroke-opacity': '0.68', 'stroke-linecap': 'round',
       });
     }
     seg.push(i);
@@ -362,7 +443,6 @@ function buildDayLineGraph(container, allDays) {
   flush();
 
   const tipEl = document.getElementById('graph-tip');
-  const crosshairColor = getComputedStyle(document.documentElement).getPropertyValue('--crosshair').trim() || 'rgba(148,163,184,0.28)';
   const crosshair = el('line', { x1: 0, y1: PAD_T, x2: 0, y2: H - PAD_B, stroke: crosshairColor, 'stroke-dasharray': '2 3', visibility: 'hidden' });
 
   const selIdx = Math.max(0, days.findIndex((d) => d.date === state.selectedDate));
@@ -374,20 +454,20 @@ function buildDayLineGraph(container, allDays) {
     const showTick = isSel || (i % labelEvery === 0 && (labelEvery === 1 || selIdx < 0 || Math.abs(i - selIdx) >= 2));
     if (showTick) {
       const lbl = new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '600' : '400', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
+      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '700' : '400', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
       t.textContent = lbl;
     }
     if ((d.photos || []).length > 0) {
-      el('circle', { cx, cy, r: isSel ? 9.5 : 7.8, fill: 'none', stroke: photoRing, 'stroke-width': '1.8', opacity: '0.88' });
+      el('circle', { cx, cy, r: isSel ? 9.5 : 7.8, fill: 'none', stroke: photoRing, 'stroke-width': '1.9', opacity: '0.9' });
     }
     const dot = el('circle', {
-      cx, cy, r: isSel ? 6.2 : 4.2,
+      cx, cy, r: isSel ? 6.2 : 4.4,
       fill: isSel ? '#ffffff' : accent,
-      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2.6 : 1.6,
+      stroke: isSel ? accent : 'var(--bg)', 'stroke-width': isSel ? 2.8 : 1.6,
     });
     const hit = el('circle', { cx, cy, r: 18, fill: 'transparent', style: 'cursor:pointer;' });
     hit.onmouseenter = () => {
-      dot.setAttribute('r', '7');
+      dot.setAttribute('r', '7.2');
       crosshair.setAttribute('x1', cx);
       crosshair.setAttribute('x2', cx);
       crosshair.setAttribute('visibility', 'visible');
@@ -397,7 +477,7 @@ function buildDayLineGraph(container, allDays) {
       }
     };
     hit.onmouseleave = () => {
-      dot.setAttribute('r', isSel ? '6.2' : '4.5');
+      dot.setAttribute('r', isSel ? '6.2' : '4.4');
       crosshair.setAttribute('visibility', 'hidden');
       tipEl?.classList.add('hidden');
     };
@@ -409,6 +489,7 @@ function buildDayLineGraph(container, allDays) {
   container.scrollLeft = Math.max(0, xAt(selIdx) - container.clientWidth / 2);
 }
 
+/* ---------- File Import & Parse Pipeline ---------- */
 async function handleFiles(fileList) {
   try {
     state.parsed?.mediaIndex?.revokeAll?.();
@@ -461,15 +542,169 @@ async function finalizeSkeleton(youName, partnerName) {
   }
 }
 
+/* ---------- Consent Banner Helper ---------- */
+function renderConsentBanner(pInfo, prefix = '') {
+  if (!state.pendingAiAction) return '';
+  const isPolish = state.pendingAiAction.type === 'polish';
+  const scopeText = isPolish
+    ? `Compact digests for ${state.skeleton?.days?.length || 0} day(s) (counts, top phrases, short excerpts)`
+    : `Your question + up to 5 day summaries + up to 8 matching excerpts`;
+  return `
+    <div class="consent-banner" role="region" aria-label="External AI data confirmation">
+      <div>
+        <div class="card-title" style="font-size:14px">Send excerpts to ${esc(pInfo.providerName)}?</div>
+        <div class="card-sub" style="margin-top:4px;font-size:12.5px"><strong>Destination:</strong> ${esc(pInfo.destination)}<br/><strong>What leaves device:</strong> ${esc(scopeText)}</div>
+      </div>
+      <div class="row-gap">
+        <button type="button" class="btn-primary" id="${prefix}btn-confirm-ai" style="padding:6px 12px;font-size:12px">Confirm &amp; send</button>
+        <button type="button" class="btn-secondary" id="${prefix}btn-local-instead" style="padding:6px 12px;font-size:12px">Keep local instead</button>
+        <button type="button" class="btn-ghost" id="${prefix}btn-cancel-consent" style="padding:6px 10px;font-size:12px">Cancel</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ---------- Oracle Execution (Shared by Full Oracle & Floating Muse Drawer!) ---------- */
+async function executeOracleQuery(q, engineOverride = null) {
+  state.pendingAiAction = null;
+  const lastBot = [...state.oracleLog].reverse().find((m) => m.role === 'bot');
+  const lastDate = lastBot ? (/\[\[(\d{4}-\d{2}-\d{2})\]\]/.exec(lastBot.text)?.[1] || null) : null;
+  if (!state.oracleLog.length || state.oracleLog[state.oracleLog.length - 1]?.role !== 'user' || state.oracleLog[state.oracleLog.length - 1]?.text !== q) {
+    state.oracleLog.push({ role: 'user', text: q });
+  }
+  state.oracleAbort = new AbortController();
+  state.oracleBusy = true;
+  renderMuseDrawer();
+  if (state.tab === 'oracle') render();
+  try {
+    const reply = await askOracle({
+      query: q,
+      persona: state.oraclePersona,
+      skeleton: state.skeleton,
+      messages: state.parsed?.messages || [],
+      engine: engineOverride || state.engine,
+      workerUrl: state.workerUrl,
+      geminiKey: state.geminiKey,
+      lastDate,
+      signal: state.oracleAbort.signal,
+    });
+    state.oracleLog.push({ role: 'bot', text: reply });
+  } catch (err) {
+    state.oracleLog.push({
+      role: 'bot',
+      text: err.name === 'AbortError' ? 'Request cancelled.' : `[Oracle error: ${err.message}]`,
+    });
+  } finally {
+    state.oracleBusy = false;
+    state.oracleAbort = null;
+    renderMuseDrawer();
+    if (state.tab === 'oracle') {
+      render();
+      const inp = document.getElementById('oracle-input');
+      inp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      inp?.focus();
+    }
+  }
+}
+
+function submitOracle(q) {
+  if (!q || state.oracleBusy || !state.skeleton) return;
+  const pInfo = providerInfo();
+  if (pInfo.external) {
+    state.oracleLog.push({ role: 'user', text: q });
+    state.pendingAiAction = { type: 'oracle', query: q };
+    renderMuseDrawer();
+    if (state.tab === 'oracle') render();
+    return;
+  }
+  executeOracleQuery(q);
+}
+
+function bindConsentButtons(container, prefix, onPolishConfirm) {
+  container?.querySelector(`#${prefix}btn-confirm-ai`)?.addEventListener('click', () => {
+    const act = state.pendingAiAction;
+    if (!act) return;
+    if (act.type === 'polish') onPolishConfirm?.(false);
+    else if (act.type === 'oracle') executeOracleQuery(act.query, state.engine);
+  });
+  container?.querySelector(`#${prefix}btn-local-instead`)?.addEventListener('click', () => {
+    const act = state.pendingAiAction;
+    if (!act) return;
+    if (act.type === 'polish') onPolishConfirm?.(true);
+    else if (act.type === 'oracle') executeOracleQuery(act.query, 'local');
+  });
+  container?.querySelector(`#${prefix}btn-cancel-consent`)?.addEventListener('click', () => {
+    state.pendingAiAction = null;
+    renderMuseDrawer();
+    render();
+  });
+}
+
+/* ---------- Floating Instagram-Muse Quick-Ask Drawer ---------- */
+function renderMuseDrawer() {
+  if (!museDrawer || !museFab) return;
+  const hasArchive = Boolean(state.skeleton);
+  museFab.classList.toggle('hidden', !hasArchive || state.tab === 'oracle');
+  museFab.setAttribute('aria-expanded', state.museOpen ? 'true' : 'false');
+  museDrawer.classList.toggle('hidden', !hasArchive || !state.museOpen || state.tab === 'oracle');
+  if (!hasArchive) return;
+
+  const pInfo = providerInfo();
+  if (musePrivacyBadge) musePrivacyBadge.textContent = pInfo.badge;
+  musePersonaBar?.querySelectorAll('[data-muse-persona]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.musePersona === state.oraclePersona);
+  });
+
+  const quickPrompts = [
+    'What was our busiest day?',
+    'Give us a reflection prompt',
+    'How did our vibe shift?',
+  ];
+  if (museChips) {
+    museChips.innerHTML = quickPrompts.map((q) => `<button type="button" class="muse-chip" data-muse-ask="${esc(q)}">${esc(q)}</button>`).join('');
+    museChips.querySelectorAll('[data-muse-ask]').forEach((b) => {
+      b.onclick = () => submitOracle(b.dataset.museAsk);
+    });
+  }
+
+  if (museLogEl) {
+    if (!state.oracleLog.length) {
+      museLogEl.innerHTML = `<div class="oracle-empty" style="font-size:12.5px">Ask about any date, emoji spike, or switch to <strong>Reflection Coach</strong> — answers stay right here over the page you're viewing.</div>`;
+    } else {
+      museLogEl.innerHTML = state.oracleLog.map((m) => `
+        <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
+      `).join('') + (state.oracleBusy ? `<div class="msg-bot" style="opacity:.7">Thinking...</div>` : '');
+      museLogEl.scrollTop = museLogEl.scrollHeight;
+      museLogEl.querySelectorAll('[data-jump]').forEach((btn) => {
+        btn.onclick = () => {
+          state.museOpen = false;
+          renderMuseDrawer();
+          jumpToDate(btn.dataset.jump);
+        };
+      });
+    }
+  }
+
+  if (museConsentEl) {
+    const showConsent = state.pendingAiAction?.type === 'oracle';
+    museConsentEl.classList.toggle('hidden', !showConsent);
+    museConsentEl.innerHTML = showConsent ? renderConsentBanner(pInfo, 'muse-') : '';
+    if (showConsent) bindConsentButtons(museConsentEl, 'muse-');
+  }
+}
+
+/* ---------- LANDING VIEW ---------- */
 function renderLanding() {
   shellEl?.classList.remove('has-archive');
-  sidebarEl?.classList.add('hidden');
-  tabBar.classList.add('hidden');
-  document.getElementById('muse-fab')?.classList.add('hidden');
-  btnExport.classList.add('hidden');
-  btnNew.classList.add('hidden');
-  headerMeta.textContent = providerInfo().badge;
+  dockNav?.classList.add('hidden');
+  mobileDock?.classList.add('hidden');
+  archiveStatusBar?.classList.add('hidden');
+  btnExport?.classList.add('hidden');
+  btnNew?.classList.add('hidden');
+  state.museOpen = false;
+  renderMuseDrawer();
 
+  // Multi-thread Instagram ZIP picker
   if (state.parsed?.source === 'instagram-multi' && !state.skeleton) {
     const q = state.threadSearch.toLowerCase();
     const threads = state.parsed.zipThreads.filter((t) => !q || t.title.toLowerCase().includes(q) || t.dir.toLowerCase().includes(q));
@@ -480,12 +715,12 @@ function renderLanding() {
             <div class="card-title">Pick a conversation from this Instagram export</div>
             <p class="card-sub">Found ${state.parsed.zipThreads.length} chat threads. Only the conversation you select (and its own folder's media) will be loaded.</p>
           </div>
-          <button class="btn-ghost" id="btn-cancel-zip">Back</button>
+          <button type="button" class="btn-ghost" id="btn-cancel-zip">Back</button>
         </div>
         ${state.parsed.zipThreads.length > 6 ? `<input class="input" id="inp-thread-search" style="margin-top:12px" placeholder="Filter by person or group..." value="${esc(state.threadSearch)}" />` : ''}
         <div class="thread-list">
           ${threads.map((t) => `
-            <button class="thread-row pick-thread" data-dir="${esc(t.dir)}" ${state.zipThreadBusy ? 'disabled' : ''}>
+            <button type="button" class="thread-row pick-thread" data-dir="${esc(t.dir)}" ${state.zipThreadBusy ? 'disabled' : ''}>
               <div>
                 <div class="thread-name">${esc(t.title)}</div>
                 <div class="card-sub">${t.sampleCount}${t.fileCount > 1 ? '+' : ''} msgs · ${t.fileCount} JSON file(s)</div>
@@ -527,15 +762,16 @@ function renderLanding() {
     return;
   }
 
+  // WhatsApp DMY / MDY ambiguity prompt
   if (state.parsed?.dateAmbiguity?.ambiguous && !state.skeleton) {
     const sampleTxt = state.parsed.dateAmbiguity.samples.slice(0, 2).join(', ');
     appEl.innerHTML = `
       <div class="panel">
         <div class="card-title">Confirm this WhatsApp export's date format</div>
-        <p class="card-sub">All dates sampled (${esc(sampleTxt)}) sit at 12 or under, so month and day could be swapped.</p>
+        <p class="card-sub" style="margin-top:6px">All dates sampled (${esc(sampleTxt)}) sit at 12 or under, so month and day could be swapped.</p>
         <div class="row-gap" style="margin-top:16px">
-          <button class="btn-secondary pick-date-fmt" data-fmt="DMY">DD/MM/YYYY (day first)</button>
-          <button class="btn-secondary pick-date-fmt" data-fmt="MDY">MM/DD/YYYY (month first)</button>
+          <button type="button" class="btn-primary pick-date-fmt" data-fmt="DMY">DD/MM/YYYY (day first)</button>
+          <button type="button" class="btn-secondary pick-date-fmt" data-fmt="MDY">MM/DD/YYYY (month first)</button>
         </div>
       </div>
     `;
@@ -556,18 +792,25 @@ function renderLanding() {
     return;
   }
 
+  // Parsing spinner / Participant picker
   if (state.parsed && !state.skeleton) {
     if (state.parsingBusy) {
-      appEl.innerHTML = `<div class="panel"><div class="card-title">Analyzing chat...</div><p class="card-sub">Processing ${state.parsed.messages.length.toLocaleString()} messages locally inside a background worker.</p></div>`;
+      appEl.innerHTML = `
+        <div class="panel" style="text-align:center;padding:38px 24px">
+          <div class="spotlight-icon">✨</div>
+          <div class="card-title" style="font-size:22px">Building your scrapbook locally...</div>
+          <p class="card-sub" style="margin-top:8px">Processing ${state.parsed.messages.length.toLocaleString()} messages inside a background Web Worker. Nothing leaves your browser.</p>
+        </div>
+      `;
       return;
     }
     appEl.innerHTML = `
       <div class="panel">
         <div class="card-title">Which person are you?</div>
-        <p class="card-sub">Found ${state.parsed.messages.length.toLocaleString()} messages. Pick your name so we can label your side of the chat.</p>
+        <p class="card-sub" style="margin-top:6px">Found ${state.parsed.messages.length.toLocaleString()} messages. Pick your name so we can label your side of the chat.</p>
         <div class="row-gap" style="margin-top:16px">
-          ${state.participants.slice(0, 6).map((p) => `
-            <button class="btn-secondary pick-you" data-name="${esc(p.name)}">${esc(p.name)} (${p.count.toLocaleString()})</button>
+          ${state.participants.slice(0, 8).map((p) => `
+            <button type="button" class="btn-secondary pick-you" data-name="${esc(p.name)}">${esc(p.name)} (${p.count.toLocaleString()})</button>
           `).join('')}
         </div>
       </div>
@@ -582,17 +825,21 @@ function renderLanding() {
     return;
   }
 
+  const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
-        <div class="eyebrow">Runs in your browser — WhatsApp and Instagram exports stay on this device</div>
-        <h1>Every late-night chat, kept <span class="hl">like a notebook</span></h1>
-        <p>Drop an export to read it day by day, see when you actually talk, search old threads, and pull up exact quotes. Nothing leaves this device.</p>
+        <div class="eyebrow">Runs 100% locally · ${esc(providerInfo().badge)}</div>
+        <div class="hero-title-wrap">
+          <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">${esc(SPLASH_FACTS[state.splashIdx % SPLASH_FACTS.length])}</button>
+          <h1 class="hero-h1">Your old chats, turned into a <span class="hl">living scrapbook</span></h1>
+        </div>
+        <p class="hero-copy">Drop a WhatsApp or Instagram export to explore your Story poster, mood-reactive Timeline, Calendar cube wall, optional Verdict roulette, Chat Quiz, and Ask Muse — all privately inside your browser.</p>
 
         <div class="dropzone" id="dropzone" tabindex="0">
           <div class="dropzone-top">
             <div class="drop-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             </div>
             <div>
               <div class="dropzone-title">Drop your chat export</div>
@@ -600,66 +847,67 @@ function renderLanding() {
             </div>
           </div>
           <div class="hero-actions">
-            <button class="btn-primary" id="btn-choose">Choose file</button>
-            <button class="btn-secondary" id="btn-sample">Try sample chat</button>
-            ${state.savedArchive?.skeleton ? `<button class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d · ${state.savedArchive.messages?.length ? 'full' : 'summaries'})</button>` : ''}
+            <button type="button" class="btn-primary" id="btn-choose">Choose file</button>
+            <button type="button" class="btn-secondary" id="btn-sample">Try sample chat</button>
+            ${state.savedArchive?.skeleton ? `<button type="button" class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d)</button>` : ''}
           </div>
           <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
         </div>
 
         <div class="url-row">
           <form class="url-form" id="url-form">
-            <input class="input" id="inp-chat-url" placeholder="Paste a public raw link (.txt, .json, .zip)" />
-            <button class="btn-secondary" type="submit" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
+            <input type="text" class="input" id="inp-chat-url" placeholder="Paste a public raw link (.txt, .json, or .zip)" />
+            <button type="submit" class="btn-secondary" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
           </form>
-          <div class="card-sub" style="margin-top:6px;font-size:12px">Best-effort for direct public raw URLs; Drive, Dropbox, and private links usually block CORS.</div>
+          <div class="url-hint">Works for direct public raw URLs; private Drive or Dropbox links usually block CORS.</div>
         </div>
       </section>
 
       <div class="preview-col">
-        <aside class="preview-card" aria-label="Example preview">
-          ${splashTagHtml()}
+        <aside class="preview-card" aria-label="Live preview showcase">
           <div class="preview-visual-wrap">
-            <img class="hero-visual" src="assets/hero-scene.jpg" alt="Late-night journal and smartphone under a warm desk lamp" onerror="this.remove()" />
+            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" onerror="this.remove()" />
+            <div class="boomerang-chips" aria-hidden="true">
+              <span class="bm-chip bm-1">💬 3:14 AM</span>
+              <span class="bm-chip bm-2">✨</span>
+              <span class="bm-chip bm-3">🔥 streak</span>
+              <span class="bm-chip bm-4">💘</span>
+            </div>
             <div class="preview-visual-scrim">
               <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
                 <defs>
                   <linearGradient id="pvGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.35"/>
+                    <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.4"/>
                     <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
                   </linearGradient>
                 </defs>
                 <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26L320 52L0 52Z" fill="url(#pvGrad)"/>
-                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="172" cy="10" r="6" fill="none" stroke="var(--photo-ring)" stroke-width="1.6" opacity="0.85"/>
-                <circle cx="172" cy="10" r="3.6" fill="#FFFFFF"/>
+                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle cx="172" cy="10" r="6.5" fill="none" stroke="var(--photo-ring)" stroke-width="1.8" opacity="0.9"/>
+                <circle cx="172" cy="10" r="3.8" fill="#FFFFFF"/>
               </svg>
             </div>
           </div>
           <div class="preview-head">
             <div>
               <div class="mono">2026-08-10 · 412 msgs · peak 23:00</div>
-              <div class="card-title" style="margin-top:3px">Late-night catch-up</div>
+              <div class="card-title" style="margin-top:2px">Late-night catch-up</div>
             </div>
             ${scoreRingHtml(8.8)}
           </div>
           <div class="bubble-pair">
-            <div class="bubble partner">cant sleep, still thinking about the summer trip</div>
-            <div class="bubble you">promise we will book tickets this weekend</div>
+            <div class="bubble partner">cant sleep, still laughing about today</div>
+            <div class="bubble you">same tbh, promise we plan round 2 this weekend</div>
           </div>
         </aside>
-        <div class="preview-themes">
-          <span class="mono" style="font-size:11px">Preview atmosphere</span>
-          <div class="theme-chips" role="group" aria-label="Preview theme">
-            <button class="th-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" style="--sw:#ff6b9d">Midnight</button>
-            <button class="th-btn ${state.theme === 'sakura' ? 'active' : ''}" data-th="sakura" style="--sw:#f472b6">Sakura</button>
-            <button class="th-btn ${state.theme === 'cyber' ? 'active' : ''}" data-th="cyber" style="--sw:#22d3ee">Cyber</button>
-            <button class="th-btn ${state.theme === 'csm' ? 'active' : ''}" data-th="csm" style="--sw:#e11d48">CSM</button>
-            <button class="th-btn ${state.theme === 'ironman' ? 'active' : ''}" data-th="ironman" style="--sw:#f59e0b">Iron Man</button>
-            <button class="th-btn ${state.theme === 'spiderman' ? 'active' : ''}" data-th="spiderman" style="--sw:#ef4444">Spider</button>
-            <button class="th-btn ${state.theme === 'aot' ? 'active' : ''}" data-th="aot" style="--sw:#10b981">Survey</button>
-            <button class="th-btn ${state.theme === 'bubblegum' ? 'active' : ''}" data-th="bubblegum" style="--sw:#ff5c00">Pop</button>
-            <button class="th-btn ${state.theme === 'paper' ? 'active' : ''}" data-th="paper" style="--sw:#e6dfd3">Paper</button>
+
+        <div class="preview-theme-strip">
+          <div class="row-between">
+            <span class="mono">Switch atmosphere live</span>
+            <span class="mono" style="color:var(--accent)">${esc(THEME_MAP[state.theme]?.name || state.theme)}</span>
+          </div>
+          <div class="theme-chips" role="group" aria-label="Base themes">
+            ${BASE_THEME_CATALOG.map((t) => `<button type="button" class="th-btn ${state.theme === t.id ? 'active' : ''}" data-th="${t.id}" style="--sw:${t.dot}">${esc(t.name)}</button>`).join('')}
           </div>
         </div>
       </div>
@@ -667,43 +915,39 @@ function renderLanding() {
 
     <section class="feature-bento" aria-label="Key features">
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-        <strong>Stays on device</strong>Parses in a Web Worker and saves in IndexedDB. No accounts or uploads.
+        <span class="feat-icon">🔒</span>
+        <strong>Stays on device</strong>Parses in a Web Worker and saves in IndexedDB. Zero accounts, zero sneaky uploads.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-        <strong>Day-by-day timeline</strong>Activity curve, photo markers, inline quote drawers, and Ripcord jump.
+        <span class="feat-icon">🎨</span>
+        <strong>6 Distinct Worlds</strong>Switch between Story poster, Journal Timeline, Cube Calendar, Verdict stage, Quiz &amp; Oracle.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg></span>
-        <strong>Verdict &amp; quiz</strong>Optional archetype roulette, confetti reveal, and a shareable chat quiz.
+        <span class="feat-icon">🎡</span>
+        <strong>Verdict Roulette</strong>Consensual spotlight reveal shifts the entire app into a bespoke Cowboy, School, or Streetlamp world.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-        <strong>Search &amp; Oracle</strong>Ask about timing, shifts, or exact dates with clickable citations.
+        <span class="feat-icon">✦</span>
+        <strong>Ask Muse Bubble</strong>Floating quick-chat drawer jumps straight to any date from any page you're browsing.
       </div>
     </section>
   `;
 
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('file-input');
-  document.getElementById('btn-splash')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
-    e.currentTarget.textContent = SPLASH_FACTS[state.splashIdx];
-  });
-  appEl.querySelectorAll('.preview-themes .th-btn').forEach((b) => {
-    b.onclick = () => setTheme(b.dataset.th);
-  });
-  document.getElementById('btn-choose').onclick = (e) => { e.stopPropagation(); fi.click(); };
-  dz.onclick = () => fi.click();
-  fi.onchange = (e) => handleFiles(e.target.files);
-  dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
-  dz.ondragleave = () => dz.classList.remove('drag');
-  dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('drag'); handleFiles(e.dataTransfer.files); };
-  document.getElementById('url-form').onsubmit = async (e) => {
+  document.getElementById('hero-splash')?.addEventListener('click', (e) => { e.stopPropagation(); cycleSplash(e.currentTarget); });
+  appEl.querySelectorAll('.preview-theme-strip [data-th]').forEach((b) => { b.onclick = () => setTheme(b.dataset.th); });
+  document.getElementById('btn-choose')?.addEventListener('click', (e) => { e.stopPropagation(); fi?.click(); });
+  dz?.addEventListener('click', () => fi?.click());
+  if (fi) fi.onchange = (e) => handleFiles(e.target.files);
+  if (dz) {
+    dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
+    dz.ondragleave = () => dz.classList.remove('drag');
+    dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('drag'); handleFiles(e.dataTransfer.files); };
+  }
+  document.getElementById('url-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const url = document.getElementById('inp-chat-url').value.trim();
+    const url = document.getElementById('inp-chat-url')?.value.trim();
     if (!url || state.urlBusy) return;
     state.urlBusy = true;
     render();
@@ -729,7 +973,7 @@ function renderLanding() {
       state.urlBusy = false;
       render();
     }
-  };
+  });
   document.getElementById('btn-resume')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!state.savedArchive?.skeleton) return;
@@ -742,7 +986,7 @@ function renderLanding() {
     };
     render();
   });
-  document.getElementById('btn-sample').onclick = async (e) => {
+  document.getElementById('btn-sample')?.addEventListener('click', async (e) => {
     e.stopPropagation();
     try {
       const res = await fetch('sample_chat.txt');
@@ -760,30 +1004,10 @@ function renderLanding() {
     state.parsed = createSampleArchive();
     state.participants = detectParticipants(state.parsed.messages);
     finalizeSkeleton('Alex', 'Sam');
-  };
+  });
 }
 
-function renderConsentBanner(pInfo) {
-  if (!state.pendingAiAction) return '';
-  const isPolish = state.pendingAiAction.type === 'polish';
-  const scopeText = isPolish
-    ? `Compact digests for ${state.skeleton?.days?.length || 0} day(s) (counts, top phrases, short excerpts)`
-    : `Your question + up to 5 day summaries + up to 8 matching excerpts`;
-  return `
-    <div class="consent-banner" role="region" aria-label="External AI data confirmation">
-      <div>
-        <div class="card-title" style="font-size:14px">Send excerpts to ${esc(pInfo.providerName)}?</div>
-        <div class="card-sub" style="margin-top:4px"><strong>Destination:</strong> ${esc(pInfo.destination)}<br/><strong>What will be sent:</strong> ${esc(scopeText)}</div>
-      </div>
-      <div class="row-gap">
-        <button class="btn-primary" id="btn-confirm-ai" style="padding:6px 12px;font-size:12px">Confirm &amp; send</button>
-        <button class="btn-secondary" id="btn-local-instead" style="padding:6px 12px;font-size:12px">Keep local instead</button>
-        <button class="btn-ghost" id="btn-cancel-consent" style="padding:6px 10px;font-size:12px">Cancel</button>
-      </div>
-    </div>
-  `;
-}
-
+/* ---------- AI Panel ---------- */
 function renderAiPanel() {
   const s = state.skeleton;
   const pInfo = providerInfo();
@@ -793,23 +1017,23 @@ function renderAiPanel() {
     : `${pInfo.badge} · Optional AI summaries off by default`);
   return `
     <div class="ai-bar">
-      <div class="row-gap" style="gap:8px;min-width:0">
+      <div class="row-gap" style="min-width:0">
         <span class="ai-dot" aria-hidden="true"></span>
-        <span class="card-sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(statusLine)}</span>
+        <span class="card-sub" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(statusLine)}</span>
       </div>
       <div class="row-gap">
-        <button class="btn-ghost" id="btn-ai-cfg" style="padding:5px 10px;font-size:12px">AI &amp; privacy</button>
+        <button type="button" class="btn-ghost" id="btn-ai-cfg" style="padding:5px 11px;font-size:12px">AI &amp; privacy</button>
         ${state.aiBusy
-          ? `<button class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>`
-          : `<button class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">Polish with AI</button>`}
+          ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>`
+          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">Polish with AI</button>`}
       </div>
       ${state.aiBusy || state.aiPct > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
       ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
       ${state.showAiSettings ? `
         <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:12px">
           <div class="row-gap">
-            <label class="mono" style="min-width:120px">AI provider</label>
-            <select class="select" id="sel-engine" style="max-width:300px">
+            <label class="mono" style="min-width:110px">AI provider</label>
+            <select class="select" id="sel-engine" style="max-width:320px">
               <option value="local" ${state.engine === 'local' ? 'selected' : ''}>Local only (default · stays on device)</option>
               <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Chrome on-device AI (if supported)</option>
               <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini API (sends to Google)</option>
@@ -820,30 +1044,30 @@ function renderAiPanel() {
           <div class="card-sub" style="font-size:12px">Active target: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)}</div>
           <div style="display:grid;gap:6px">
             <div class="row-gap">
-              <label class="mono" style="min-width:120px">Gemini key</label>
-              <input class="input" id="inp-gemini" type="password" placeholder="Optional API key (stays in session memory unless saved below)" value="${esc(state.geminiKey)}" />
-              ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button class="btn-xs" id="btn-clear-gemini" type="button">Clear key</button>` : ''}
+              <label class="mono" style="min-width:110px">Gemini key</label>
+              <input class="input" id="inp-gemini" type="password" style="flex:1;min-width:180px" placeholder="Optional API key (session memory by default)" value="${esc(state.geminiKey)}" />
+              ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button type="button" class="btn-xs" id="btn-clear-gemini">Clear key</button>` : ''}
             </div>
-            <label class="card-sub" style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer;margin-left:128px">
+            <label class="card-sub" style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
               <input type="checkbox" id="chk-persist-gemini" ${state.persistGeminiKey ? 'checked' : ''} />
               Remember key in browser localStorage across refreshes (unchecked = cleared when tab closes)
             </label>
           </div>
           <div class="row-gap">
-            <label class="mono" style="min-width:120px">Worker URL</label>
-            <input class="input" id="inp-worker" placeholder="Optional self-hosted Cloudflare Worker URL" value="${esc(state.workerUrl)}" />
+            <label class="mono" style="min-width:110px">Worker URL</label>
+            <input class="input" id="inp-worker" style="flex:1;min-width:180px" placeholder="Optional self-hosted Cloudflare Worker URL" value="${esc(state.workerUrl)}" />
           </div>
           <div class="row-gap">
-            <button class="btn-ghost" id="btn-copy-json">${state.showClipboardModal ? 'Hide' : 'Use'} manual copy-paste packet (no API key)</button>
+            <button type="button" class="btn-ghost" id="btn-copy-json">${state.showClipboardModal ? 'Hide' : 'Use'} manual copy-paste packet (no API key)</button>
           </div>
         </div>
       ` : ''}
       ${state.showClipboardModal ? `
-        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);display:grid;gap:10px">
-          <div class="card-sub">Copy the prompt manually, review what is inside before pasting into another tool, then paste the JSON reply below.</div>
+        <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:10px">
+          <div class="card-sub">Copy the prompt manually, inspect it before pasting elsewhere, then paste the JSON reply below.</div>
           <div class="row-gap">
-            <button class="btn-secondary" id="btn-copy-packet">Copy prompt</button>
-            <button class="btn-primary" id="btn-apply-json">Apply reply</button>
+            <button type="button" class="btn-secondary" id="btn-copy-packet">Copy prompt</button>
+            <button type="button" class="btn-primary" id="btn-apply-json">Apply reply</button>
           </div>
           <textarea class="textarea" id="txt-paste-json" rows="4" placeholder="Paste the reply here..."></textarea>
         </div>
@@ -863,7 +1087,7 @@ async function hydrateLazyPhotos(container) {
       img.onclick = () => {
         document.getElementById('lb-img').src = url;
         document.getElementById('lb-cap').textContent = img.alt;
-        lightbox.classList.remove('hidden');
+        lightbox?.classList.remove('hidden');
       };
     } else {
       img.remove();
@@ -879,13 +1103,277 @@ function matchesMoodFilter(d) {
   return true;
 }
 
-function scoreTier(s) {
-  if (s >= 8) return 'high';
-  if (s >= 6) return 'mid';
-  if (s >= 4) return 'low';
-  return 'dip';
+/* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
+function renderStory() {
+  const s = hydrateArchive(state.skeleton);
+  const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
+  const st = s.psychStats || {};
+  const peakHr = peakArchiveHour(s.story.hourly);
+  const totMsgs = (s.story.you_total + s.story.partner_total) || 1;
+  const youPct = Math.round((s.story.you_total / totMsgs) * 100);
+  const partnerPct = 100 - youPct;
+  const matchedPhrases = (s.story.phrases || []).filter((p) => p.total > 0);
+  const zeroPhrases = (s.story.phrases || []).filter((p) => p.total === 0).map((p) => p.label);
+  const topicCounts = {};
+  for (const d of s.days || []) {
+    for (const t of d.topics || []) topicCounts[t] = (topicCounts[t] || 0) + 1;
+  }
+  const topTopics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const dismissed = new Set(state.dismissedInsights || []);
+  const visibleLenses = (s.psychology || []).filter((p) => !dismissed.has(p.id || p.concept));
+  const visibleSpotted = (s.discoveredPatterns || []).filter((p) => !dismissed.has(p.id || p.concept));
+  const hiddenCount = (s.psychology?.length || 0) + (s.discoveredPatterns?.length || 0) - (visibleLenses.length + visibleSpotted.length);
+  const mediaSum = s.meta.mediaSummary || {};
+  const mm = moodMeta(s);
+  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['romantic', 'Romantic'], ['friends', 'Friends'], ['solo', 'Solo']];
+  const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
+  const r = 44;
+  const c = 2 * Math.PI * r;
+  const youLen = (youPct / 100) * c;
+
+  return `
+    <section class="wrapped-poster">
+      <div class="wrapped-top">
+        <div style="min-width:0;flex:1">
+          <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</div>
+          <h1 class="wrapped-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} — Story</h1>
+          <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(mm.title)} · ${esc(mm.desc)}</p>
+          <div class="mode-strip">
+            ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+            <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🎡 What are we?</button>
+            <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✅ Take Quiz</button>
+          </div>
+        </div>
+        <div class="wrapped-emoji-hero" aria-hidden="true">${mm.emoji}</div>
+      </div>
+
+      <div class="wrapped-stats-row">
+        <div class="wrapped-stat"><div class="ws-val">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
+        <div class="wrapped-stat"><div class="ws-val">${s.meta.dayCount}</div><div class="ws-lbl">Active days</div></div>
+        <div class="wrapped-stat"><div class="ws-val">${esc(peakHr.label)}</div><div class="ws-lbl">Peak hour (${peakHr.total})</div></div>
+        <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Median reply gap</div></div>
+      </div>
+    </section>
+
+    <div class="story-magazine">
+      <div class="card">
+        <div class="row-between">
+          <div>
+            <div class="card-title">24-hour rhythm clock</div>
+            <p class="card-sub" id="hour-readout">Hover any bar to spotlight that hour across all days</p>
+          </div>
+          <div class="row-gap mono">
+            <span style="color:var(--you)">● ${esc(s.meta.youName)}</span>
+            <span style="color:var(--partner)">● ${esc(s.meta.partnerName)}</span>
+          </div>
+        </div>
+        <div class="hourly-chart">
+          ${s.story.hourly.map((x) => {
+            const yH = x.total ? Math.max(2, Math.round((x.you / maxHour) * 100)) : 0;
+            const pH = x.total ? Math.max(2, Math.round((x.partner / maxHour) * 100)) : 0;
+            const hh = String(x.h).padStart(2, '0');
+            return `
+              <div class="hour-col" data-hour="${hh}:00 · ${x.total} msgs (${esc(s.meta.youName)} ${x.you}, ${esc(s.meta.partnerName)} ${x.partner})">
+                <div class="hour-stack">
+                  ${pH ? `<div class="bar-partner" style="height:${pH}%"></div>` : ''}
+                  ${yH ? `<div class="bar-you" style="height:${yH}%"></div>` : ''}
+                </div>
+                <span class="hour-lbl">${x.h % 4 === 0 ? x.h : ''}</span>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Speaker balance</div>
+        <div class="card-sub">${esc(s.meta.youName)} (${st.youMsgsPerTurn ?? 1}/turn) vs ${esc(s.meta.partnerName)} (${st.partnerMsgsPerTurn ?? 1}/turn)</div>
+        <div class="donut-wrap">
+          <div class="donut-ring">
+            <svg width="120" height="120" viewBox="0 0 120 120">
+              <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--partner)" stroke-width="14" />
+              <circle cx="60" cy="60" r="${r}" fill="none" stroke="var(--you)" stroke-width="14" stroke-dasharray="${youLen.toFixed(1)} ${c.toFixed(1)}" stroke-linecap="round" />
+            </svg>
+            <div class="donut-center">
+              <div class="donut-num">${s.meta.dayCount}</div>
+              <div class="donut-sub">days</div>
+            </div>
+          </div>
+          <div class="donut-legend">
+            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--you)"></span>${esc(s.meta.youName)}</span><span class="mono">${youPct}% (${s.story.you_total.toLocaleString()})</span></div>
+            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--partner)"></span>${esc(s.meta.partnerName)}</span><span class="mono">${partnerPct}% (${s.story.partner_total.toLocaleString()})</span></div>
+          </div>
+        </div>
+        <div class="card-sub" style="font-size:12px">Avg length: ${st.youAvgChars ?? 0} vs ${st.partnerAvgChars ?? 0} characters per text.</div>
+      </div>
+    </div>
+
+    ${s.arc?.metrics ? `
+      <section class="addictive-grid" aria-label="Chat highlights">
+        <div class="stat-card">
+          <span class="stat-icon">🔥</span>
+          <div class="stat-val">${s.arc.metrics.longestStreak}d</div>
+          <div class="stat-lbl">Longest daily streak</div>
+        </div>
+        <button type="button" class="stat-card" data-jump="${esc(s.arc.metrics.biggestFlood.date)}">
+          <span class="stat-icon">💬</span>
+          <div class="stat-val">${s.arc.metrics.biggestFlood.total}</div>
+          <div class="stat-lbl">Busiest day (${esc(s.arc.metrics.biggestFlood.date)}) ↗</div>
+        </button>
+        <div class="stat-card">
+          <span class="stat-icon">🌙</span>
+          <div class="stat-val">${s.arc.metrics.nightOwlAvg}%</div>
+          <div class="stat-lbl">Late-night (00:00–04:59)</div>
+        </div>
+        ${s.arc.metrics.whiplash ? `
+          <button type="button" class="stat-card" data-jump="${esc(s.arc.metrics.whiplash.date)}">
+            <span class="stat-icon">📉</span>
+            <div class="stat-val">${esc(s.arc.metrics.whiplash.drop)}</div>
+            <div class="stat-lbl">Biggest dip (${esc(s.arc.metrics.whiplash.date)}) ↗</div>
+          </button>
+        ` : `
+          <div class="stat-card">
+            <span class="stat-icon">⌨️</span>
+            <div class="stat-val">${st.youAvgChars ?? 0}/${st.partnerAvgChars ?? 0}</div>
+            <div class="stat-lbl">Avg chars (you / them)</div>
+          </div>
+        `}
+      </section>
+    ` : ''}
+
+    ${s.story.speakers?.length > 2 ? `
+      <div class="card" style="margin-bottom:16px">
+        <div class="row-between">
+          <div>
+            <div class="card-title">Group speakers (${s.story.speakers.length})</div>
+            <div class="card-sub">Focus on conversations between ${esc(s.meta.youName)} and one speaker${state.partnerFilter !== 'all' ? ` (currently ${esc(state.partnerFilter)})` : ''}</div>
+          </div>
+          ${state.partnerFilter !== 'all' ? `<button type="button" class="btn-ghost" data-partner="all">Show all speakers</button>` : ''}
+        </div>
+        <div class="row-gap" style="margin-top:12px">
+          ${s.story.speakers.slice(0, 12).map((sp) => `
+            <button type="button" class="filter-pill ${state.partnerFilter === sp.name ? 'active' : ''}" ${sp.name === s.meta.youName ? 'disabled' : `data-partner="${esc(sp.name)}"`}>${esc(sp.name)} · ${sp.count.toLocaleString()} (${sp.pct}%)</button>
+          `).join('')}
+        </div>
+      </div>
+    ` : ''}
+
+    <div class="story-split">
+      <div class="card">
+        <div class="card-title">Emoji leaderboard</div>
+        <p class="card-sub">Most expressive emojis dropped by each person</p>
+        ${(s.story.top_emojis_you?.length || s.story.top_emojis_partner?.length) ? `
+          <div class="emoji-board">
+            <div>
+              <div class="mono">${esc(s.meta.youName)}</div>
+              <div class="emoji-pills">
+                ${(s.story.top_emojis_you || []).map((x) => `<span class="emoji-pill"><span class="emoji-glyph">${esc(x.e)}</span><span class="emoji-count">${x.c.toLocaleString()}</span></span>`).join('') || '<span class="card-sub">None found</span>'}
+              </div>
+            </div>
+            <div>
+              <div class="mono">${esc(s.meta.partnerName)}</div>
+              <div class="emoji-pills">
+                ${(s.story.top_emojis_partner || []).map((x) => `<span class="emoji-pill"><span class="emoji-glyph">${esc(x.e)}</span><span class="emoji-count">${x.c.toLocaleString()}</span></span>`).join('') || '<span class="card-sub">None found</span>'}
+              </div>
+            </div>
+          </div>
+        ` : '<div class="empty-state" style="margin-top:12px">No emoji counts found in this export.</div>'}
+      </div>
+
+      <div class="card">
+        <div class="card-title">Recurring phrases</div>
+        <p class="card-sub">Click any peak day pill to jump straight to that date</p>
+        ${matchedPhrases.length ? `
+          <div class="phrase-list">
+            ${matchedPhrases.map((p) => {
+              const yW = Math.round((p.you / p.total) * 100);
+              return `
+                <div class="phrase-item">
+                  <div class="phrase-top">
+                    <span class="phrase-name">${esc(p.label)}</span>
+                    <span class="phrase-counts">${esc(s.meta.youName)} ${p.you} · ${esc(s.meta.partnerName)} ${p.partner} · ${p.total}</span>
+                  </div>
+                  <div class="phrase-bar"><div class="split-you" style="width:${yW}%"></div><div class="split-partner" style="width:${100 - yW}%"></div></div>
+                  ${p.top_day ? `<div class="phrase-foot"><span>Peak on</span><button type="button" class="date-chip" data-jump="${p.top_day}">${p.top_day}</button></div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${zeroPhrases.length ? `<div class="card-sub" style="margin-top:10px;font-size:12px">0 matches: ${esc(zeroPhrases.join(', '))}</div>` : ''}
+        ` : `
+          <div class="empty-state" style="margin-top:12px">
+            <strong>No matches</strong> for the tracked phrase set (${esc(zeroPhrases.join(', ') || 'none')}).
+            ${topTopics.length ? `<div style="margin-top:8px">Detected themes: ${topTopics.map(([t, cnt]) => `${esc(t)} (${cnt}d)`).join(' · ')}</div>` : ''}
+          </div>
+        `}
+      </div>
+    </div>
+
+    ${s.insufficientData ? `
+      <div class="notice-card">
+        <div class="card-title" style="font-size:15px">Not enough data for habit patterns</div>
+        <p class="card-sub" style="margin-top:4px">${esc(s.insufficientReason || `Short archive (${s.meta.dayCount} days).`)} Long-term pattern lenses wait for at least 7 days and 150 text messages so a brief sample isn't over-interpreted.</p>
+      </div>
+    ` : ''}
+
+    <details class="story-section">
+      <summary class="story-summary">
+        <span>Archive summary &amp; media notes</span>
+        <span class="story-summary-meta">${mediaSum.unAnalyzedCount ? `${mediaSum.unAnalyzedCount} non-text items` : 'All text'}</span>
+      </summary>
+      <div class="story-section-body">
+        ${s.arc?.summary ? `<p class="card-sub" style="color:var(--text);margin-bottom:8px">${esc(s.arc.summary)}</p>` : ''}
+        <ul class="obs-list">
+          <li><strong>Volume split:</strong> ${esc(s.meta.youName)} sent ${youPct}% (${s.story.you_total.toLocaleString()}) · ${esc(s.meta.partnerName)} sent ${partnerPct}% (${s.story.partner_total.toLocaleString()}).</li>
+          <li><strong>Timing:</strong> ${st.medianReplyMins ? `Median reply gap is ${st.medianReplyMins} min. ` : ''}Busiest hour across the archive is ${esc(peakHr.label)} (${peakHr.total} msgs).</li>
+          ${mediaSum.unAnalyzedCount > 0 ? `<li><strong>Omitted media:</strong> ${mediaSum.unAnalyzedCount.toLocaleString()} non-text item(s) (${mediaSum.omitted ? `${mediaSum.omitted} omitted · ` : ''}${mediaSum.audio ? `${mediaSum.audio} voice · ` : ''}${mediaSum.videos ? `${mediaSum.videos} video · ` : ''}${mediaSum.stickers ? `${mediaSum.stickers} sticker · ` : ''}${mediaSum.sharedLinks ? `${mediaSum.sharedLinks} link` : ''}) counted in totals only.</li>` : ''}
+        </ul>
+      </div>
+    </details>
+
+    ${(visibleLenses.length || visibleSpotted.length || hiddenCount > 0) ? `
+      <details class="story-section">
+        <summary class="story-summary">
+          <span>Optional communication pattern lenses</span>
+          <span class="story-summary-meta">${visibleLenses.length + visibleSpotted.length} shown${hiddenCount ? ` · ${hiddenCount} dismissed` : ''}</span>
+        </summary>
+        <div class="story-section-body">
+          <div class="row-between" style="margin-bottom:12px">
+            <p class="card-sub">Observational counts (length, reply gaps, questions, wording) as neutral lenses — not diagnoses or relationship advice.</p>
+            <div class="row-gap">
+              ${Object.keys(state.phraseOverrides || {}).length ? `<button type="button" class="btn-ghost" id="btn-reset-overrides">Reset banter marks (${Object.keys(state.phraseOverrides).length})</button>` : ''}
+              ${hiddenCount > 0 ? `<button type="button" class="btn-ghost" id="btn-restore-insights">Restore ${hiddenCount} dismissed</button>` : ''}
+            </div>
+          </div>
+          ${(visibleLenses.length || visibleSpotted.length) ? `
+            <div class="psych-grid">
+              ${[...visibleLenses, ...visibleSpotted].map((p) => {
+                const key = p.id || p.concept;
+                return `
+                  <div class="psych-box" data-kind="${esc(p.kind || psychKind(p.concept))}">
+                    <div class="row-between">
+                      <div class="psych-head">${esc(p.concept)}</div>
+                      <button type="button" class="btn-xs" data-dismiss-insight="${esc(key)}">Dismiss</button>
+                    </div>
+                    ${p.source ? `<div class="psych-source">${esc(p.source)}${st.languageProfile?.code === 'hinglish' ? ` · ${esc(st.languageProfile.label)}` : ''}</div>` : ''}
+                    <div class="mono" style="margin:4px 0 6px">${esc(p.signal)}</div>
+                    <div class="psych-body">${esc(p.meaning)}</div>
+                    <div class="evidence-row">
+                      ${(p.evidenceDates || []).map((dt) => `<button type="button" class="date-chip" data-jump="${dt}">${dt}</button>`).join('')}
+                      ${p.triggerWord ? `<button type="button" class="btn-xs" style="margin-left:auto" data-override-word="${esc(p.triggerWord)}">Mark "${esc(p.triggerWord)}" as inside banter</button>` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="empty-state">All pattern lenses are dismissed. Click "Restore ${hiddenCount} dismissed" above to show them again.</div>`}
+        </div>
+      </details>
+    ` : ''}
+  `;
 }
 
+/* ---------- VIEW 2: TIMELINE (Mood-Reactive Banner + Journal Feed) ---------- */
 function renderTimeline() {
   const s = hydrateArchive(state.skeleton);
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
@@ -895,79 +1383,71 @@ function renderTimeline() {
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const tpChips = (s.arc?.turning_points || []).map((tp) => {
     const m = /^(\d{4}-\d{2}-\d{2}):\s*(.+)$/.exec(tp);
-    return m ? `<button class="tp-chip" data-jump="${m[1]}">${m[1]} · ${esc(m[2])}</button>` : '';
+    return m ? `<button type="button" class="tp-chip" data-jump="${m[1]}">${m[1]} · ${esc(m[2])}</button>` : '';
   }).join('');
   const st = s.psychStats || {};
   const avgPerDay = Math.round(s.meta.messageCount / Math.max(1, s.meta.dayCount));
   const peakHr = peakArchiveHour(s.story.hourly);
   const unAnalyzedMedia = s.meta.mediaSummary?.unAnalyzedCount || 0;
+  const mm = moodMeta(s);
 
   return `
-    <header class="horizon-head">
-      <div class="row-between">
-        <div>
-          <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
-          <h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
-          <div class="mode-strip" role="group" aria-label="Chat context mode">
-            ${modes.map(([id, lbl]) => `<button class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
-            ${(() => { const mm = moodMeta(s); return `<span class="mood-pill" title="${esc(mm.label)}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--muted)"><span aria-hidden="true">${mm.emoji}</span><span>${esc(mm.label.split(' — ')[0])}</span></span>`; })()}
+    <header class="mood-hero-banner">
+      <div class="mood-scene-fx" aria-hidden="true">
+        ${mm.fx.map((e) => `<span>${e}</span>`).join('')}
+      </div>
+      <div class="mood-banner-inner">
+        <div class="tl-title-row">
+          <div>
+            <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
+            <h1 class="tl-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
+            <div class="mood-big-badge">
+              <span class="mood-big-emoji" aria-hidden="true">${mm.emoji}</span>
+              <span><strong>${esc(mm.title)}</strong> — ${esc(mm.desc)}</span>
+            </div>
+            <div class="mode-strip">
+              ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+            </div>
+          </div>
+          <div class="row-gap" style="gap:10px">
+            <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Pull to jump to a random day">
+              <span class="ripcord-ring">↻</span>
+              <span class="ripcord-lbl">Ripcord</span>
+            </button>
           </div>
         </div>
-        <div class="row-gap" style="gap:10px">
-          <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Pull to jump to a random day">
-            <span class="ripcord-wire"></span>
-            <span class="ripcord-ring">↻</span>
-            <span class="ripcord-lbl">Ripcord</span>
-          </button>
-          ${s.arc?.metrics?.peakWarmth ? `<div class="score-pill" title="Highest single-day activity & keyword index (not a measure of relationship health)">Peak activity ${s.arc.metrics.peakWarmth.score} / 10</div>` : ''}
-        </div>
+        ${s.arc?.summary ? `<p class="card-sub" style="margin-top:12px;color:var(--text);opacity:.9;max-width:740px">${esc(s.arc.summary)}</p>` : ''}
+        ${tpChips ? `<div class="tp-strip">${tpChips}</div>` : ''}
       </div>
-      ${s.arc?.summary ? `<p class="horizon-summary">${esc(s.arc.summary)}</p>` : ''}
-      ${tpChips ? `<div class="tp-strip">${tpChips}</div>` : ''}
     </header>
 
     <div class="kpi-ribbon">
-      <div class="kpi-cell">
-        <div class="kpi-lbl">Messages</div>
-        <div class="kpi-val">${s.meta.messageCount.toLocaleString()}</div>
-        <div class="kpi-meta">${avgPerDay}/day avg</div>
-      </div>
-      <div class="kpi-cell">
-        <div class="kpi-lbl">Median Reply</div>
-        <div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div>
-        <div class="kpi-meta">Between speakers</div>
-      </div>
-      <div class="kpi-cell">
-        <div class="kpi-lbl">Archive Peak Hour</div>
-        <div class="kpi-val">${esc(peakHr.label)}</div>
-        <div class="kpi-meta">${peakHr.total} msgs across all days</div>
-      </div>
+      <div class="kpi-cell"><div class="kpi-lbl">Messages</div><div class="kpi-val">${s.meta.messageCount.toLocaleString()}</div><div class="kpi-meta">${avgPerDay}/day avg</div></div>
+      <div class="kpi-cell"><div class="kpi-lbl">Median Reply</div><div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="kpi-meta">Between speakers</div></div>
+      <div class="kpi-cell"><div class="kpi-lbl">Peak Hour</div><div class="kpi-val">${esc(peakHr.label)}</div><div class="kpi-meta">${peakHr.total} msgs archive-wide</div></div>
       <div class="kpi-cell">
         <div class="kpi-lbl">Story &amp; Habits</div>
-        <div class="kpi-val" style="font-size:15px;line-height:1.35;margin-top:2px">${s.insufficientData ? 'Short sample' : `${s.psychology?.length || 0} lenses ready`}</div>
-        <button class="signal-link" id="btn-goto-story">Open Story &amp; Insights</button>
+        <div class="kpi-val" style="font-size:16px;margin-top:5px">${s.insufficientData ? 'Short sample' : `${s.psychology?.length || 0} lenses ready`}</div>
+        <button type="button" class="signal-link" id="btn-goto-story">Open Story poster →</button>
       </div>
     </div>
 
-    ${unAnalyzedMedia > 0 ? `<div class="media-note">Note: ${unAnalyzedMedia.toLocaleString()} non-text or omitted media item(s) (voice notes, stickers, shared links, or WhatsApp &lt;Media omitted&gt;) are counted in the archive totals, but their audio/visual contents were not analyzed as text.</div>` : ''}
+    ${unAnalyzedMedia > 0 ? `<div class="media-note">Note: ${unAnalyzedMedia.toLocaleString()} non-text or omitted media item(s) (voice notes, stickers, shared links, or WhatsApp &lt;Media omitted&gt;) are counted in totals, not analyzed as text.</div>` : ''}
 
     ${renderAiPanel()}
 
     <div class="graph-card">
       <div class="row-between" style="margin-bottom:8px">
         <div>
-          <div class="card-title">Day-by-day activity</div>
-          <div class="card-sub">Click any point on the curve or step with arrows</div>
+          <div class="card-title">Day-by-day activity curve</div>
+          <div class="card-sub">Click any dot or use left/right arrow keys</div>
         </div>
-        <div class="row-gap" style="gap:6px">
+        <div class="row-gap">
           <div class="seg-group" role="group" aria-label="Range">
-            <button class="seg-btn ${state.graphRange === '7' ? 'active' : ''}" data-range="7">7D</button>
-            <button class="seg-btn ${state.graphRange === '14' ? 'active' : ''}" data-range="14">14D</button>
-            <button class="seg-btn ${state.graphRange === '30' ? 'active' : ''}" data-range="30">30D</button>
-            <button class="seg-btn ${state.graphRange === 'all' ? 'active' : ''}" data-range="all">All</button>
+            ${['7', '14', '30', 'all'].map((r) => `<button type="button" class="seg-btn ${state.graphRange === r ? 'active' : ''}" data-range="${r}">${r === 'all' ? 'All' : `${r}D`}</button>`).join('')}
           </div>
-          <button class="stepper-btn" data-step="-1" title="Previous day" aria-label="Previous day">←</button>
-          <button class="stepper-btn" data-step="1" title="Next day" aria-label="Next day">→</button>
+          <button type="button" class="stepper-btn" data-step="-1" aria-label="Previous day">←</button>
+          <button type="button" class="stepper-btn" data-step="1" aria-label="Next day">→</button>
         </div>
       </div>
       <div class="graph-wrap">
@@ -979,10 +1459,10 @@ function renderTimeline() {
 
     <div class="filter-bar">
       <div class="filter-strip">
-        ${filters.map(([id, lbl]) => `<button class="filter-pill ${state.moodFilter === id ? 'active' : ''}" data-mood="${id}">${lbl}</button>`).join('')}
+        ${filters.map(([id, lbl]) => `<button type="button" class="filter-pill ${state.moodFilter === id ? 'active' : ''}" data-mood="${id}">${lbl}</button>`).join('')}
       </div>
       <div class="row-gap">
-        <input class="input" id="inp-search" style="max-width:220px;padding:7px 12px" placeholder="Search days..." value="${esc(state.search)}" />
+        <input type="text" class="input" id="inp-search" style="width:220px;padding:7px 13px;border-radius:999px" placeholder="Search days..." value="${esc(state.search)}" />
         <span class="mono">${visibleDays.length}/${days.length}</span>
       </div>
     </div>
@@ -994,10 +1474,10 @@ function renderTimeline() {
           <article class="day-entry ${d.date === state.selectedDate ? 'selected' : ''}" data-tier="${scoreTier(d.score)}" id="day-${d.date}">
             <div class="day-head">
               <div>
-                <div class="day-date">${d.date} · ${d.total} ${d.total === 1 ? 'msg' : 'msgs'} · day peak ${d.rhythm.peak_hour}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media omitted` : ''}</div>
+                <div class="day-date">${d.date} · ${d.total} ${d.total === 1 ? 'msg' : 'msgs'} · peak ${d.rhythm.peak_hour}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media omitted` : ''}</div>
                 <div class="day-tone">${esc(d.tone_tag)}</div>
               </div>
-              <span class="score-pill" title="Activity & keyword index (${d.score}/10): reflects daily volume, speaker balance, and word patterns — not relationship health" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span>
+              <span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span>
             </div>
             <div class="split-bar">
               <div class="split-you" style="width:${youPct}%"></div>
@@ -1023,7 +1503,7 @@ function renderTimeline() {
               <div class="moments-list">
                 ${d.moments.map((m, idx) => `
                   <div>
-                    <button class="moment-btn" data-date="${d.date}" data-idx="${idx}">${esc(m)}</button>
+                    <button type="button" class="moment-btn" data-date="${d.date}" data-idx="${idx}">${esc(m)}</button>
                     <div class="ctx-drawer hidden" id="ctx-${d.date}-${idx}"></div>
                   </div>
                 `).join('')}
@@ -1038,62 +1518,76 @@ function renderTimeline() {
         `;
       }).join('')}
     </div>
+
     ${(days.length > visibleDays.length || visibleDays.length > 6) ? `
       <div class="load-more-wrap">
-        ${days.length > visibleDays.length ? `<button class="btn-primary" id="btn-load-more">Show next 25 days (${days.length - visibleDays.length} left)</button>` : ''}
-        ${visibleDays.length > 6 ? `<button class="btn-ghost" id="btn-scroll-top">↑ Top</button>` : ''}
+        ${days.length > visibleDays.length ? `<button type="button" class="btn-primary" id="btn-load-more">Show next 25 days (${days.length - visibleDays.length} left)</button>` : ''}
+        ${visibleDays.length > 6 ? `<button type="button" class="btn-ghost" id="btn-scroll-top">↑ Top</button>` : ''}
       </div>
     ` : ''}
   `;
 }
 
+/* ---------- VIEW 3: CALENDAR (7-Column Beveled Cube Wall) ---------- */
 function renderAllDays() {
   const allDays = state.skeleton.days;
-  const months = [];
   const byMonth = new Map();
   for (const d of allDays) {
     const ym = d.date.slice(0, 7);
     if (!byMonth.has(ym)) byMonth.set(ym, []);
     byMonth.get(ym).push(d);
   }
+  const months = [];
   for (const [ym, arr] of byMonth.entries()) {
     const avg = (arr.reduce((sum, x) => sum + x.score, 0) / arr.length).toFixed(1);
     const label = new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
     months.push({ ym, label, count: arr.length, avg });
   }
   const filtered = state.monthFilter === 'all' ? allDays : allDays.filter((d) => d.date.startsWith(state.monthFilter));
+
   return `
-    <div class="card">
+    <section class="cube-wall-card">
       <div class="row-between">
         <div>
-          <div class="card-title">Mood heatmap (${allDays.length} days)</div>
-          <div class="card-sub">Hover or click any day square to jump straight to it</div>
+          <h1 class="card-title" style="font-size:26px">Mood cube wall (${allDays.length} days)</h1>
+          <p class="card-sub">Hover any beveled cube to preview, click to open that day on Timeline</p>
         </div>
         <div class="row-gap mono">
           <span style="color:var(--green)">● 8+</span>
-          <span style="color:var(--accent)">● 6.5+</span>
-          <span style="color:var(--amber)">● 5+</span>
-          <span style="color:var(--rose)">● &lt;5</span>
+          <span style="color:var(--accent)">● 6+</span>
+          <span style="color:var(--amber)">● 4+</span>
+          <span style="color:var(--rose)">● &lt;4</span>
         </div>
       </div>
-      <div class="heatmap-strip">
-        ${allDays.map((d) => `<button class="heat-cell" data-jump="${d.date}" title="${d.date} · ${d.score}/10 (${d.total} msgs)" style="background:${scoreColor(d.score)}"></button>`).join('')}
+      <div class="cube-preview-bar" id="cube-preview-bar">
+        <span>Hover a cube to inspect its tone tag, score &amp; message count</span>
+        <span style="color:var(--accent)">${filtered.length} visible</span>
       </div>
-    </div>
+      <div class="cube-wall">
+        ${filtered.map((d) => `
+          <button type="button" class="heat-cube" data-jump="${d.date}" data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}" style="background:${scoreColor(d.score)}">
+            <span class="cube-date">${d.date.slice(5)}</span>
+            <span class="cube-score">${d.score}</span>
+          </button>
+        `).join('')}
+      </div>
+    </section>
+
     ${months.length > 1 ? `
       <div class="month-strip">
-        <button class="month-pill ${state.monthFilter === 'all' ? 'active' : ''}" data-month="all"><strong>All months</strong><span>${allDays.length} days</span></button>
-        ${months.map((m) => `<button class="month-pill ${state.monthFilter === m.ym ? 'active' : ''}" data-month="${m.ym}"><strong>${esc(m.label)}</strong><span>${m.count}d · avg ${m.avg}</span></button>`).join('')}
+        <button type="button" class="month-pill ${state.monthFilter === 'all' ? 'active' : ''}" data-month="all"><strong>All months</strong><span>${allDays.length} days</span></button>
+        ${months.map((m) => `<button type="button" class="month-pill ${state.monthFilter === m.ym ? 'active' : ''}" data-month="${m.ym}"><strong>${esc(m.label)}</strong><span>${m.count}d · avg ${m.avg}</span></button>`).join('')}
       </div>
     ` : ''}
+
     <div class="days-grid">
       ${filtered.map((d) => `
-        <button class="mini-day" data-jump="${d.date}">
-          <div class="day-head">
+        <button type="button" class="mini-day" data-jump="${d.date}">
+          <div class="day-head" style="margin-bottom:0">
             <span class="mono">${d.date}</span>
             ${scoreRingHtml(d.score)}
           </div>
-          <div class="card-title" style="margin-top:10px">${esc(d.tone_tag)}</div>
+          <div class="card-title" style="margin-top:10px;font-size:16px">${esc(d.tone_tag)}</div>
           <div class="mono" style="margin-top:4px">${d.total} ${d.total === 1 ? 'msg' : 'msgs'} · ${d.rhythm.late_pct}% late</div>
         </button>
       `).join('')}
@@ -1101,309 +1595,11 @@ function renderAllDays() {
   `;
 }
 
-function renderStory() {
-  const s = hydrateArchive(state.skeleton);
-  const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
-  const st = s.psychStats || {};
-  const peakHr = peakArchiveHour(s.story.hourly);
-  const totMsgs = (s.story.you_total + s.story.partner_total) || 1;
-  const youPct = Math.round((s.story.you_total / totMsgs) * 100);
-  const matchedPhrases = (s.story.phrases || []).filter((p) => p.total > 0);
-  const zeroPhrases = (s.story.phrases || []).filter((p) => p.total === 0).map((p) => p.label);
-  const topicCounts = {};
-  for (const d of s.days || []) {
-    for (const t of d.topics || []) topicCounts[t] = (topicCounts[t] || 0) + 1;
-  }
-  const topTopics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 6);
-  const dismissed = new Set(state.dismissedInsights || []);
-  const visibleLenses = (s.psychology || []).filter((p) => !dismissed.has(p.id || p.concept));
-  const visibleSpotted = (s.discoveredPatterns || []).filter((p) => !dismissed.has(p.id || p.concept));
-  const hiddenCount = (s.psychology?.length || 0) + (s.discoveredPatterns?.length || 0) - (visibleLenses.length + visibleSpotted.length);
-  const mediaSum = s.meta.mediaSummary || {};
-
-  return `
-    <header class="horizon-head" style="margin-bottom:16px">
-      <div class="row-between">
-        <div>
-          <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
-          <h1 class="horizon-title">Story &amp; insights</h1>
-        </div>
-        <button class="signal-link" id="btn-goto-verdict" style="white-space:nowrap">What are we? Verdict &amp; Chat Quiz</button>
-      </div>
-      ${(() => { const mm = moodMeta(s); return `<div class="mood-banner" style="margin-top:12px"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
-      ${s.arc?.summary ? `<p class="horizon-summary">${esc(s.arc.summary)}</p>` : ''}
-      <ul class="obs-list">
-        <li><strong>Volume split:</strong> ${esc(s.meta.youName)} sent ${youPct}% (${s.story.you_total.toLocaleString()}) · ${esc(s.meta.partnerName)} sent ${100 - youPct}% (${s.story.partner_total.toLocaleString()}). Average message length: ${st.youAvgChars ?? 0} vs ${st.partnerAvgChars ?? 0} characters.</li>
-        <li><strong>Timing:</strong> ${st.medianReplyMins ? `Median reply gap is ${st.medianReplyMins} min. ` : ''}Archive-wide busiest hour is ${esc(peakHr.label)} (${peakHr.total} msgs combined across all days).</li>
-        ${mediaSum.unAnalyzedCount > 0 ? `<li><strong>Un-analyzed media:</strong> ${mediaSum.unAnalyzedCount.toLocaleString()} omitted media / voice / sticker / shared-link item(s) could not be read as text.</li>` : ''}
-      </ul>
-      <div class="card-sub" style="margin-top:10px">Text counts reflect messages in this export only — tone, sarcasm, cultural context, and offline conversations aren't captured.</div>
-    </header>
-
-    <div class="kpi-ribbon">
-      <div class="kpi-cell"><div class="kpi-val">${s.meta.messageCount.toLocaleString()}</div><div class="kpi-lbl">Total messages</div></div>
-      <div class="kpi-cell"><div class="kpi-val">${s.meta.dayCount}</div><div class="kpi-lbl">Active days</div></div>
-      <div class="kpi-cell"><div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="kpi-lbl">Median reply gap</div></div>
-      <div class="kpi-cell"><div class="kpi-val">${esc(peakHr.label)}</div><div class="kpi-lbl">Archive peak hour</div></div>
-    </div>
-
-    ${s.insufficientData ? `
-      <div class="notice-card">
-        <div class="card-title" style="font-size:15px">Not enough data for habit patterns</div>
-        <p class="card-sub" style="margin-top:6px">${esc(s.insufficientReason || `Short archive (${s.meta.dayCount} days).`)} Long-term habit lenses are hidden until at least 7 days and 150 text messages are present, so a brief weekend sample isn't over-interpreted.</p>
-      </div>
-    ` : ''}
-
-    <details class="story-section" open>
-      <summary class="story-summary">
-        <span class="story-summary-title">24-hour rhythm, speaker balance &amp; media</span>
-        <span class="story-summary-meta">Peak hour ${esc(peakHr.label)} · ${s.story.speakers?.length || 2} speakers</span>
-      </summary>
-      <div class="story-section-body">
-        <div class="story-stage">
-          <div class="card" style="margin-bottom:0">
-            <div class="row-between">
-              <div>
-                <div class="card-title">24-hour clock (all days combined)</div>
-                <p class="card-sub" id="hour-readout">Hover any bar (${esc(s.meta.youName)} vs ${esc(s.meta.partnerName)}) · single calendar days can peak at other hours</p>
-              </div>
-              <div class="row-gap mono">
-                <span style="color:var(--you)">● ${esc(s.meta.youName)}</span>
-                <span style="color:var(--partner)">● ${esc(s.meta.partnerName)}</span>
-              </div>
-            </div>
-            <div class="hourly-chart">
-              ${s.story.hourly.map((x) => {
-                const yH = x.total ? Math.max(2, Math.round((x.you / maxHour) * 100)) : 0;
-                const pH = x.total ? Math.max(2, Math.round((x.partner / maxHour) * 100)) : 0;
-                const hh = String(x.h).padStart(2, '0');
-                return `
-                  <div class="hour-col" data-hour="${hh}:00 · ${x.total} msgs (${esc(s.meta.youName)} ${x.you}, ${esc(s.meta.partnerName)} ${x.partner})">
-                    <div class="hour-stack">
-                      ${pH ? `<div class="bar-partner" style="height:${pH}%"></div>` : ''}
-                      ${yH ? `<div class="bar-you" style="height:${yH}%"></div>` : ''}
-                    </div>
-                    <span class="hour-lbl">${x.h % 4 === 0 ? x.h : ''}</span>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-
-          <div class="card" style="margin-bottom:0">
-            <div class="card-title">Balance &amp; milestones</div>
-            <div class="card-sub">${esc(s.meta.youName)} (${st.youMsgsPerTurn ?? 1}/turn) vs ${esc(s.meta.partnerName)} (${st.partnerMsgsPerTurn ?? 1}/turn)</div>
-            ${(() => {
-              const partnerPct = 100 - youPct;
-              const r = 38;
-              const c = 2 * Math.PI * r;
-              const youLen = (youPct / 100) * c;
-              return `
-                <div class="donut-wrap">
-                  <div class="donut-ring">
-                    <svg width="104" height="104" viewBox="0 0 104 104">
-                      <circle cx="52" cy="52" r="${r}" fill="none" stroke="var(--partner)" stroke-width="12" />
-                      <circle class="donut-arc" cx="52" cy="52" r="${r}" fill="none" stroke="var(--you)" stroke-width="12" stroke-dasharray="${youLen.toFixed(1)} ${c.toFixed(1)}" />
-                    </svg>
-                    <div class="donut-center">
-                      <div class="donut-num">${s.meta.dayCount}</div>
-                      <div class="donut-sub">days</div>
-                    </div>
-                  </div>
-                  <div class="donut-legend">
-                    <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--you)"></span>${esc(s.meta.youName)}</span><span class="mono">${youPct}% (${s.story.you_total.toLocaleString()})</span></div>
-                    <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--partner)"></span>${esc(s.meta.partnerName)}</span><span class="mono">${partnerPct}% (${s.story.partner_total.toLocaleString()})</span></div>
-                  </div>
-                </div>
-              `;
-            })()}
-            ${s.arc?.metrics ? `
-              <div class="milestone-grid">
-                <div class="milestone-btn" style="cursor:default"><div class="milestone-val">${s.arc.metrics.longestStreak}d</div><div class="milestone-lbl">Longest streak</div></div>
-                <button class="milestone-btn" data-jump="${s.arc.metrics.biggestFlood.date}"><div class="milestone-val">${s.arc.metrics.biggestFlood.total}</div><div class="milestone-lbl">Busiest day (${s.arc.metrics.biggestFlood.date.slice(5)})</div></button>
-                <div class="milestone-btn" style="cursor:default"><div class="milestone-val">${s.arc.metrics.nightOwlAvg}%</div><div class="milestone-lbl">00:00–04:59 share</div></div>
-                ${s.arc.metrics.whiplash ? `<button class="milestone-btn" data-jump="${s.arc.metrics.whiplash.date}"><div class="milestone-val">${s.arc.metrics.whiplash.drop}</div><div class="milestone-lbl">Index dip (${s.arc.metrics.whiplash.date.slice(5)})</div></button>` : ''}
-              </div>
-            ` : ''}
-          </div>
-        </div>
-
-        ${s.story.speakers?.length > 2 ? `
-          <div class="card" style="margin-top:14px;margin-bottom:0">
-            <div class="row-between">
-              <div>
-                <div class="card-title">Group speakers (${s.story.speakers.length})</div>
-                <div class="card-sub">Select one person to isolate messages between ${esc(s.meta.youName)} and them${state.partnerFilter !== 'all' ? ` (currently ${esc(state.partnerFilter)})` : ''}</div>
-              </div>
-              ${state.partnerFilter !== 'all' ? `<button class="btn-ghost" data-partner="all">Show all speakers</button>` : ''}
-            </div>
-            <div class="row-gap" style="margin-top:12px">
-              ${s.story.speakers.slice(0, 12).map((sp) => `
-                <button class="filter-pill ${state.partnerFilter === sp.name ? 'active' : ''}" ${sp.name === s.meta.youName ? 'disabled' : `data-partner="${esc(sp.name)}"`}>${esc(sp.name)} · ${sp.count.toLocaleString()} (${sp.pct}%)</button>
-              `).join('')}
-            </div>
-          </div>
-        ` : ''}
-
-        ${mediaSum.unAnalyzedCount > 0 ? `
-          <div class="media-note" style="margin-top:14px;margin-bottom:0">
-            <strong>Non-text &amp; omitted media (${mediaSum.unAnalyzedCount}):</strong>
-            ${mediaSum.omitted ? `${mediaSum.omitted} omitted/unspecified media · ` : ''}
-            ${mediaSum.audio ? `${mediaSum.audio} voice/audio · ` : ''}
-            ${mediaSum.videos ? `${mediaSum.videos} video · ` : ''}
-            ${mediaSum.stickers ? `${mediaSum.stickers} sticker · ` : ''}
-            ${mediaSum.sharedLinks ? `${mediaSum.sharedLinks} shared reel/link · ` : ''}
-            counted in chronology only (audio/video contents not transcribed).
-          </div>
-        ` : ''}
-      </div>
-    </details>
-
-    <details class="story-section" open>
-      <summary class="story-summary">
-        <span class="story-summary-title">Topics, recurring phrases &amp; emojis</span>
-        <span class="story-summary-meta">${matchedPhrases.length ? `${matchedPhrases.length} tracked matches` : '0 tracked phrase matches'}</span>
-      </summary>
-      <div class="story-section-body">
-        <div class="story-split">
-          <div class="card" style="margin-bottom:0">
-            <div class="card-title">Tracked phrase counts</div>
-            <div class="card-sub">Matches across both speakers — click any peak day pill to jump there</div>
-            ${matchedPhrases.length ? `
-              <div class="phrase-list">
-                ${matchedPhrases.map((p) => {
-                  const yW = Math.round((p.you / p.total) * 100);
-                  const pW = 100 - yW;
-                  return `
-                    <div class="phrase-item">
-                      <div class="phrase-top">
-                        <span class="phrase-name">${esc(p.label)}</span>
-                        <span class="phrase-counts">${esc(s.meta.youName)} ${p.you} · ${esc(s.meta.partnerName)} ${p.partner} · ${p.total} total</span>
-                      </div>
-                      <div class="phrase-bar"><div class="split-you" style="width:${yW}%"></div><div class="split-partner" style="width:${pW}%"></div></div>
-                      ${p.top_day ? `<div class="phrase-foot"><span>Peak on</span><button class="date-chip" data-jump="${p.top_day}">${p.top_day}</button></div>` : ''}
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-              ${zeroPhrases.length ? `<div class="card-sub" style="margin-top:12px">No matches found (0 count): ${esc(zeroPhrases.join(', '))}</div>` : ''}
-            ` : `
-              <div class="empty-state" style="margin-top:12px">
-                <strong>No matches found</strong> for the tracked phrase set (${esc(zeroPhrases.join(', ') || 'none')}) in this chat.
-                ${topTopics.length ? `<div style="margin-top:8px">Detected themes present in the text: ${topTopics.map(([t, c]) => `${esc(t)} (${c}d)`).join(' · ')}.</div>` : ''}
-              </div>
-            `}
-          </div>
-
-          ${(s.story.top_emojis_you?.length || s.story.top_emojis_partner?.length) ? `
-            <div class="card" style="margin-bottom:0">
-              <div class="card-title">Frequent emojis</div>
-              <div class="emoji-grid">
-                <div>
-                  <div class="mono">${esc(s.meta.youName)}</div>
-                  <div class="emoji-pills">
-                    ${(s.story.top_emojis_you || []).map((x) => `<span class="emoji-pill"><span class="emoji-glyph">${esc(x.e)}</span><span class="emoji-count">${x.c.toLocaleString()}</span></span>`).join('') || '<span class="card-sub">None found</span>'}
-                  </div>
-                </div>
-                <div>
-                  <div class="mono">${esc(s.meta.partnerName)}</div>
-                  <div class="emoji-pills">
-                    ${(s.story.top_emojis_partner || []).map((x) => `<span class="emoji-pill"><span class="emoji-glyph">${esc(x.e)}</span><span class="emoji-count">${x.c.toLocaleString()}</span></span>`).join('') || '<span class="card-sub">None found</span>'}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ` : ''}
-        </div>
-      </div>
-    </details>
-
-    ${(visibleLenses.length || visibleSpotted.length || hiddenCount > 0) ? `
-      <details class="story-section" ${s.insufficientData ? '' : 'open'}>
-        <summary class="story-summary">
-          <span class="story-summary-title">Optional communication pattern lenses</span>
-          <span class="story-summary-meta">${visibleLenses.length + visibleSpotted.length} shown${hiddenCount ? ` · ${hiddenCount} dismissed` : ''}</span>
-        </summary>
-        <div class="story-section-body">
-          <div class="row-between" style="margin-bottom:12px">
-            <p class="card-sub">Observational counts (length, reply gaps, questions, wording) shown as optional lenses — not diagnoses, intent judgments, or relationship advice.</p>
-            <div class="row-gap">
-              ${Object.keys(state.phraseOverrides || {}).length ? `<button class="btn-ghost" id="btn-reset-overrides">Reset banter marks (${Object.keys(state.phraseOverrides).length})</button>` : ''}
-              ${hiddenCount > 0 ? `<button class="btn-ghost" id="btn-restore-insights">Restore ${hiddenCount} dismissed</button>` : ''}
-            </div>
-          </div>
-          ${(visibleLenses.length || visibleSpotted.length) ? `
-            <div class="psych-grid">
-              ${[...visibleLenses, ...visibleSpotted].map((p) => {
-                const key = p.id || p.concept;
-                return `
-                  <div class="psych-box" data-kind="${esc(p.kind || psychKind(p.concept))}">
-                    <div class="row-between">
-                      <div class="psych-head">${esc(p.concept)}</div>
-                      <button class="btn-xs" data-dismiss-insight="${esc(key)}" title="Hide this lens">Dismiss</button>
-                    </div>
-                    ${p.source ? `<div class="psych-source">${esc(p.source)}${st.languageProfile?.code === 'hinglish' ? ` · ${esc(st.languageProfile.label)}` : ''}</div>` : ''}
-                    <div class="mono" style="margin:4px 0 6px">${esc(p.signal)}</div>
-                    <div class="psych-body">${esc(p.meaning)}</div>
-                    <div class="evidence-row">
-                      ${(p.evidenceDates || []).map((dt) => `<button class="date-chip" data-jump="${dt}">${dt}</button>`).join('')}
-                      ${p.triggerWord ? `<button class="btn-xs" style="margin-left:auto" data-override-word="${esc(p.triggerWord)}">Mark "${esc(p.triggerWord)}" as inside banter</button>` : ''}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          ` : `<div class="empty-state">All pattern lenses are currently dismissed. Click "Restore ${hiddenCount} dismissed" above to view them again.</div>`}
-        </div>
-      </details>
-    ` : ''}
-  `;
-}
-
-function renderOracle() {
-  const pInfo = providerInfo();
-  const starters = ['What patterns do you see?', 'Give us a guided reflection prompt', 'How did our chat change over time?', 'What was our busiest day?', 'Who texts more?'];
-  return `
-    <div class="oracle-wrap">
-      <div class="horizon-head" style="margin-bottom:8px">
-        <div class="row-between">
-          <div>
-            <h1 class="horizon-title" style="font-size:24px">Oracle</h1>
-            <div class="card-sub">${esc(pInfo.badge)} · Ask about any date, timing shift, or switch to Reflection Coach for couple/solo prompts.</div>
-          </div>
-          <select class="select" id="sel-persona" style="max-width:170px">
-            <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Archivist</option>
-            <option value="coach" ${state.oraclePersona === 'coach' ? 'selected' : ''}>Reflection Coach</option>
-            <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Analyst</option>
-            <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Plain friend</option>
-          </select>
-        </div>
-        <div class="prompt-chips">
-          ${starters.map((q) => `<button class="prompt-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}
-        </div>
-      </div>
-
-      <div class="oracle-log">
-        ${state.oracleLog.length ? state.oracleLog.map((m) => `
-          <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
-        `).join('') : ''}
-      </div>
-
-      ${state.pendingAiAction?.type === 'oracle' ? renderConsentBanner(pInfo) : ''}
-
-      <form id="oracle-form" class="oracle-form">
-        <input class="input" id="oracle-input" style="flex:1" placeholder="Ask a question..." ${state.oracleBusy ? 'disabled' : ''} />
-        ${state.oracleBusy
-          ? `<button class="btn-secondary" id="btn-cancel-oracle" type="button">Cancel</button>`
-          : `<button class="btn-primary" type="submit">Ask</button>`}
-      </form>
-    </div>
-  `;
-}
-
+/* ---------- VIEW 4: WHAT ARE WE? (Consensual Theatrical Verdict Stage) ---------- */
 function renderVerdict() {
   const s = hydrateArchive(state.skeleton);
   const v = s.verdict || {
+    id: 'divorced-dads',
     title: 'Everyday Duo',
     themeId: state.baseTheme,
     themeLabel: 'Default',
@@ -1416,14 +1612,13 @@ function renderVerdict() {
   if (state.verdictAnimating) {
     return `
       <div class="verdict-stage">
-        <header class="horizon-head" style="margin-bottom:8px">
-          <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
-          <h1 class="horizon-title">What are we?</h1>
-        </header>
-        <div class="verdict-roulette" role="status" aria-live="polite">
-          <div class="roulette-ring" aria-hidden="true"></div>
-          <div class="mono" style="color:var(--muted);font-weight:600">Reading message balance, peaks &amp; banter...</div>
-          <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinText)}</div>
+        <div class="verdict-roulette-card" role="status" aria-live="polite">
+          <div class="mono" style="margin-bottom:14px">ghumi ghumi tantaraaaaa...</div>
+          <div class="roulette-wheel">
+            <span class="roulette-emoji" id="roulette-emoji">${state.verdictSpinItem.emoji}</span>
+          </div>
+          <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinItem.label)}</div>
+          <p class="card-sub" style="margin-top:8px">Matching your rhythm, late-night habits &amp; banter cues...</p>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
       </div>
@@ -1433,14 +1628,12 @@ function renderVerdict() {
   if (!state.verdictRevealed) {
     return `
       <div class="verdict-stage">
-        <header class="horizon-head" style="margin-bottom:8px">
-          <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
-          <h1 class="horizon-title">What are we?</h1>
-        </header>
-        <div class="verdict-locked">
-          <div class="card-title" style="font-size:20px">Ready to see the verdict?</div>
-          <p class="card-sub" style="max-width:440px;color:var(--muted)">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it plays the roulette and shifts the app theme to match.</p>
-          <button class="btn-primary" id="btn-reveal-verdict" style="margin-top:6px">Reveal verdict</button>
+        <div class="verdict-locked-card">
+          <div class="spotlight-icon" aria-hidden="true">🎭</div>
+          <div class="mono" style="margin-bottom:8px">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
+          <h1 class="verdict-lock-title">Do you want to find out?</h1>
+          <p class="verdict-lock-sub">We keep this strictly locked so nothing is spoiled on other pages. Reveal to spin the roulette, pull real chat receipts, and morph the entire app into your verdict's world.</p>
+          <button type="button" class="btn-primary" id="btn-reveal-verdict" style="padding:13px 28px;font-size:15px">🎡 Reveal verdict</button>
         </div>
       </div>
     `;
@@ -1450,96 +1643,192 @@ function renderVerdict() {
   const popCls = state.verdictJustRevealed ? ' reveal-pop' : '';
   return `
     <div class="verdict-stage">
-      <header class="horizon-head" style="margin-bottom:8px">
-        <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
-        <h1 class="horizon-title">What are we?</h1>
-      </header>
-      <section class="verdict-card${popCls}">
-        ${(() => { const mm = moodMeta(s); return `<div class="mood-banner"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
-        <div class="row-between">
-          <span class="verdict-kicker">Verdict · ${esc(v.themeLabel)} theme</span>
+      <section class="verdict-poster-card${popCls}">
+        <div class="row-between" style="position:relative;z-index:1">
+          <span class="verdict-kicker">${esc(v.themeLabel)} world</span>
           <div class="row-gap">
             ${themeActive
-              ? `<button class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_NAMES[state.baseTheme] || state.baseTheme)} theme</button>`
-              : `<button class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
-            <button class="btn-xs" id="btn-hide-verdict">Hide</button>
+              ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
+              : `<button type="button" class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
+            <button type="button" class="btn-xs" id="btn-hide-verdict">Hide</button>
           </div>
         </div>
-        <h2 class="verdict-title">${esc(v.title)}</h2>
-        <p class="card-sub" style="font-size:15px;color:var(--text)">${esc(v.tagline)}</p>
-        ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
+
+        <div class="verdict-hero-center">
+          <div class="verdict-big-emoji" aria-hidden="true">${verdictEmoji(v.id)}</div>
+          <h1 class="verdict-title">${esc(v.title)}</h1>
+          <p class="verdict-tagline">${esc(v.tagline)}</p>
+          ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
+        </div>
+
         ${v.evidence?.length ? `
-          <div>
+          <div style="position:relative;z-index:1;margin-top:6px">
             <div class="mono" style="margin-bottom:8px">Receipts from your chat</div>
             <div class="verdict-receipts">
               ${v.evidence.map((e) => `
                 <div class="verdict-receipt">
-                  <button class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>
-                  <span>${esc(e.quote)}</span>
+                  <button type="button" class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>
+                  <span>“${esc(e.quote)}”</span>
                 </div>
               `).join('')}
             </div>
           </div>
         ` : ''}
-        <div class="card-sub" style="font-size:12px">${esc(v.caveat)}</div>
-      </section>
 
-      ${(() => {
-        const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode);
-        const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
-        const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
-        const summaryLines = [
-          `Afterglow Quiz · ${s.meta.youName} & ${s.meta.partnerName} (${s.meta.dayCount}d)`,
-          `Verdict: ${v.title} (${score}/${quiz.questions.length} guessed right)`,
-          ...quiz.questions.map((q, idx) => `${idx + 1}. ${q.prompt} -> Picked: ${state.quizAnswers[q.id] || '—'} (Actual: ${q.answer})`),
-        ].join('\n');
-        return `
-          <section class="quiz-card" id="quiz-section">
-            <div class="row-between">
-              <div>
-                <div class="card-title">Chat Quiz &amp; Shareable Summary</div>
-                <p class="card-sub">${s.meta.mode === 'solo' ? 'Test how well you remember your own notes, then copy a summary.' : `Answer for yourself and share the summary with ${esc(s.meta.partnerName)} to compare perspectives.`}</p>
-              </div>
-              <span class="mono">${answeredCount}/${quiz.questions.length}</span>
-            </div>
-            <div class="quiz-list">
-              ${quiz.questions.map((q, idx) => {
-                const picked = state.quizAnswers[q.id];
-                return `
-                  <div class="quiz-q">
-                    <div class="quiz-prompt">${idx + 1}. ${esc(q.prompt)}</div>
-                    <div class="quiz-opts">
-                      ${q.options.map((opt) => {
-                        const isPicked = picked === opt;
-                        const isRight = state.quizSubmitted && opt === q.answer;
-                        const isWrong = state.quizSubmitted && isPicked && opt !== q.answer;
-                        return `<button class="quiz-opt ${isPicked ? 'selected' : ''} ${isRight ? 'correct' : ''} ${isWrong ? 'wrong' : ''}" data-quiz-q="${esc(q.id)}" data-quiz-opt="${esc(opt)}" ${state.quizSubmitted ? 'disabled' : ''}>${esc(opt)}</button>`;
-                      }).join('')}
-                    </div>
-                    ${state.quizSubmitted ? `<div class="card-sub" style="margin-top:6px;font-size:12px">${esc(q.fact)}</div>` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-            <div class="row-gap">
-              ${!state.quizSubmitted
-                ? `<button class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>Check answers &amp; build summary</button>`
-                : `<button class="btn-secondary" id="btn-copy-quiz">Copy shareable summary</button><button class="btn-ghost" id="btn-reset-quiz">Retake quiz</button>`}
-            </div>
-            ${state.quizSubmitted ? `
-              <div class="quiz-summary" id="quiz-summary-box">
-                <div class="mono" style="margin-bottom:4px">Score: ${score}/${quiz.questions.length} · Reflection prompt</div>
-                <div class="card-sub" style="color:var(--text)">${esc(quiz.reflectionPrompt)}</div>
-                <pre class="quiz-pre" id="quiz-summary-text">${esc(summaryLines)}</pre>
-              </div>
-            ` : ''}
-          </section>
-        `;
-      })()}
+        <div class="row-between" style="position:relative;z-index:1;margin-top:22px;padding-top:14px;border-top:1px solid var(--border)">
+          <span class="card-sub" style="font-size:12px">${esc(v.caveat)}</span>
+          <button type="button" class="btn-secondary" id="btn-goto-quiz" style="padding:7px 14px;font-size:12.5px">Try the Chat Quiz →</button>
+        </div>
+      </section>
     </div>
   `;
 }
 
+/* ---------- VIEW 5: DEDICATED QUIZ & REFLECTION PAGE (Ishit!) ---------- */
+function renderQuiz() {
+  const s = hydrateArchive(state.skeleton);
+  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode);
+  const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
+  const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
+  const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
+  const vTitle = state.verdictRevealed && s.verdict?.title ? s.verdict.title : 'Unrevealed';
+  const summaryLines = [
+    `Afterglow Chat Quiz · ${s.meta.youName} & ${s.meta.partnerName} (${s.meta.dayCount}d)`,
+    `Score: ${score}/${quiz.questions.length} · Verdict: ${vTitle}`,
+    ...quiz.questions.map((q, idx) => `${idx + 1}. ${q.prompt} -> Picked: ${state.quizAnswers[q.id] || '—'} (Actual: ${q.answer})`),
+  ].join('\n');
+
+  const coachStarters = s.meta.mode === 'solo'
+    ? [
+        'Give me a gentle reflection prompt about my busiest week',
+        'What habits repeat when I write late at night?',
+        'Summarize my own energy shifts neutrally',
+      ]
+    : [
+        `Give us a guided reflection prompt for ${s.meta.youName} & ${s.meta.partnerName}`,
+        'What are 3 healthy conversation starters from our chat rhythm?',
+        'Help us unpack a moment when pacing felt mismatched',
+      ];
+
+  return `
+    <header class="quiz-page-head">
+      <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · Interactive Recap</div>
+      <h1 class="wrapped-title" style="font-size:clamp(28px,3.8vw,40px)">Chat Quiz &amp; Reflection</h1>
+    </header>
+
+    <div class="quiz-layout">
+      <section class="quiz-deck-card">
+        <div class="row-between">
+          <div>
+            <div class="card-title">How well do you remember this chat?</div>
+            <p class="card-sub">${s.meta.mode === 'solo' ? 'Test how well you recall your own notebook.' : `Play first, then send this summary to ${esc(s.meta.partnerName)} to compare!`}</p>
+          </div>
+          <span class="mono" style="color:var(--accent);font-weight:700">${answeredCount}/${quiz.questions.length}</span>
+        </div>
+
+        <div class="quiz-progress-track"><div class="quiz-progress-fill" style="width:${pct}%"></div></div>
+
+        <div class="quiz-list">
+          ${quiz.questions.map((q, idx) => {
+            const picked = state.quizAnswers[q.id];
+            return `
+              <div class="quiz-q">
+                <div class="quiz-prompt">${idx + 1}. ${esc(q.prompt)}</div>
+                <div class="quiz-opts">
+                  ${q.options.map((opt) => {
+                    const isPicked = picked === opt;
+                    const isRight = state.quizSubmitted && opt === q.answer;
+                    const isWrong = state.quizSubmitted && isPicked && opt !== q.answer;
+                    return `<button type="button" class="quiz-opt ${isPicked ? 'selected' : ''} ${isRight ? 'correct' : ''} ${isWrong ? 'wrong' : ''}" data-quiz-q="${esc(q.id)}" data-quiz-opt="${esc(opt)}" ${state.quizSubmitted ? 'disabled' : ''}>${esc(opt)}</button>`;
+                  }).join('')}
+                </div>
+                ${state.quizSubmitted ? `<div class="card-sub" style="margin-top:8px;font-size:12px">💡 ${esc(q.fact)}</div>` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+
+        <div class="row-gap">
+          ${!state.quizSubmitted
+            ? `<button type="button" class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>Check answers &amp; build summary</button>`
+            : `<button type="button" class="btn-primary" id="btn-copy-quiz">📋 Copy summary for ${esc(s.meta.mode === 'solo' ? 'notes' : s.meta.partnerName)}</button><button type="button" class="btn-ghost" id="btn-reset-quiz">Retake quiz</button>`}
+        </div>
+
+        ${state.quizSubmitted ? `
+          <div class="quiz-score-poster">
+            <div class="row-between">
+              <div>
+                <div class="mono">Your score</div>
+                <div class="quiz-score-big">${score} / ${quiz.questions.length} ${score === quiz.questions.length ? '🏆' : score >= 3 ? '🎉' : '✨'}</div>
+              </div>
+              <span class="verdict-kicker">${s.meta.mode === 'solo' ? 'Solo Recap' : `Send this to ${esc(s.meta.partnerName)}!`}</span>
+            </div>
+            <pre class="quiz-pre" id="quiz-summary-text">${esc(summaryLines)}</pre>
+          </div>
+        ` : ''}
+      </section>
+
+      <aside class="coach-card">
+        <div class="row-between">
+          <span class="verdict-kicker">Reflection Coach</span>
+          <span style="font-size:28px" aria-hidden="true">🧭</span>
+        </div>
+        <h2 class="card-title" style="font-size:22px">${s.meta.mode === 'solo' ? 'Guided self-reflection' : 'Couple check-in & prompts'}</h2>
+        <p class="card-sub" style="color:var(--text);opacity:.9">${esc(quiz.reflectionPrompt)}</p>
+        <div class="coach-prompts">
+          ${coachStarters.map((p) => `<button type="button" class="coach-chip" data-launch-coach="${esc(p)}">${esc(p)} →</button>`).join('')}
+        </div>
+        <button type="button" class="btn-primary" id="btn-launch-coach">Open Reflection Coach in Oracle ↗</button>
+        <div class="card-sub" style="font-size:11.5px">Stays completely private on this device unless you opt into an external AI provider.</div>
+      </aside>
+    </div>
+  `;
+}
+
+/* ---------- VIEW 6: FULL STUDIO ORACLE ---------- */
+function renderOracle() {
+  const pInfo = providerInfo();
+  const starters = ['What patterns do you see?', 'Give us a guided reflection prompt', 'How did our chat change over time?', 'What was our busiest day?', 'Who texts more?'];
+  return `
+    <div class="oracle-studio">
+      <div class="oracle-header">
+        <div class="row-between">
+          <div>
+            <h1 class="wrapped-title" style="font-size:28px;margin:0">Oracle Studio</h1>
+            <div class="card-sub">${esc(pInfo.badge)} · Ask about any date, shift, quote, or switch to Reflection Coach.</div>
+          </div>
+          <select class="select" id="sel-persona">
+            <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Archivist (Oracle)</option>
+            <option value="coach" ${state.oraclePersona === 'coach' ? 'selected' : ''}>Reflection Coach</option>
+            <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Analyst</option>
+            <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Plain friend</option>
+          </select>
+        </div>
+        <div class="prompt-chips">
+          ${starters.map((q) => `<button type="button" class="prompt-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="oracle-log" id="oracle-log">
+        ${state.oracleLog.length ? state.oracleLog.map((m) => `
+          <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
+        `).join('') : `<div class="oracle-empty">Ask anything about <strong>${esc(state.skeleton?.meta?.youName)} &amp; ${esc(state.skeleton?.meta?.partnerName)}</strong> — every answer cites real clickable dates.</div>`}
+        ${state.oracleBusy ? `<div class="msg-bot" style="opacity:.7">Searching your archive...</div>` : ''}
+      </div>
+
+      ${state.pendingAiAction?.type === 'oracle' ? renderConsentBanner(pInfo) : ''}
+
+      <form id="oracle-form" class="oracle-form">
+        <input type="text" class="input" id="oracle-input" style="flex:1" placeholder="Ask about a date, habit, or reflection prompt..." ${state.oracleBusy ? 'disabled' : ''} />
+        ${state.oracleBusy
+          ? `<button type="button" class="btn-secondary" id="btn-cancel-oracle">Cancel</button>`
+          : `<button type="submit" class="btn-primary">Ask</button>`}
+      </form>
+    </div>
+  `;
+}
+
+/* ---------- Event Binding ---------- */
 function bindDashboardEvents() {
   const inpSearch = document.getElementById('inp-search');
   if (inpSearch) inpSearch.oninput = (e) => {
@@ -1551,11 +1840,16 @@ function bindDashboardEvents() {
     if (el) { el.focus(); el.setSelectionRange(pos, pos); }
   };
 
-  document.getElementById('btn-splash')?.addEventListener('click', () => {
-    state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
-    const el = document.getElementById('btn-splash');
-    if (el) el.textContent = SPLASH_FACTS[state.splashIdx];
-  });
+  // Cube wall live hover preview bar
+  const cubePreviewBar = document.getElementById('cube-preview-bar');
+  if (cubePreviewBar) {
+    const baseHtml = cubePreviewBar.innerHTML;
+    appEl.querySelectorAll('.heat-cube[data-preview]').forEach((c) => {
+      c.onmouseenter = () => { cubePreviewBar.textContent = c.dataset.preview; };
+      c.onmouseleave = () => { cubePreviewBar.innerHTML = baseHtml; };
+    });
+  }
+
   document.getElementById('ripcord-btn')?.addEventListener('click', () => {
     const days = state.skeleton?.days || [];
     if (!days.length) return;
@@ -1567,8 +1861,10 @@ function bindDashboardEvents() {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     setTimeout(() => jumpToDate(pick.date), 260);
   });
+
   document.getElementById('btn-goto-story')?.addEventListener('click', () => { state.tab = 'story'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-goto-verdict')?.addEventListener('click', () => { state.tab = 'verdict'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.getElementById('btn-goto-quiz')?.addEventListener('click', () => { state.tab = 'quiz'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-load-more')?.addEventListener('click', () => { state.timelineLimit += 25; render(); });
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
@@ -1596,12 +1892,8 @@ function bindDashboardEvents() {
     render();
   };
 
-  document.querySelectorAll('[data-mode]').forEach((btn) => {
-    btn.onclick = () => reanalyzeNow(btn.dataset.mode, state.partnerFilter);
-  });
-  appEl.querySelectorAll('[data-partner]').forEach((btn) => {
-    btn.onclick = () => reanalyzeNow(state.modeOverride, btn.dataset.partner);
-  });
+  appEl.querySelectorAll('[data-mode]').forEach((btn) => { btn.onclick = () => reanalyzeNow(btn.dataset.mode, state.partnerFilter); });
+  appEl.querySelectorAll('[data-partner]').forEach((btn) => { btn.onclick = () => reanalyzeNow(state.modeOverride, btn.dataset.partner); });
   appEl.querySelectorAll('[data-override-word]').forEach((btn) => {
     btn.onclick = () => {
       state.phraseOverrides = { ...state.phraseOverrides, [btn.dataset.overrideWord]: 'banter' };
@@ -1640,11 +1932,9 @@ function bindDashboardEvents() {
       jumpToDate(days[nextIdx].date);
     };
   });
+  appEl.querySelectorAll('[data-month]').forEach((btn) => { btn.onclick = () => { state.monthFilter = btn.dataset.month; render(); }; });
 
-  appEl.querySelectorAll('[data-month]').forEach((btn) => {
-    btn.onclick = () => { state.monthFilter = btn.dataset.month; render(); };
-  });
-
+  // AI settings & polish
   document.getElementById('btn-ai-cfg')?.addEventListener('click', () => { state.showAiSettings = !state.showAiSettings; render(); });
   document.getElementById('btn-copy-json')?.addEventListener('click', () => { state.showClipboardModal = !state.showClipboardModal; render(); });
   document.getElementById('sel-engine')?.addEventListener('change', (e) => {
@@ -1660,21 +1950,15 @@ function bindDashboardEvents() {
   });
   document.getElementById('inp-gemini')?.addEventListener('change', (e) => {
     state.geminiKey = e.target.value.trim();
-    if (state.persistGeminiKey && state.geminiKey) {
-      localStorage.setItem('ag_gemini_key', state.geminiKey);
-    } else {
-      localStorage.removeItem('ag_gemini_key');
-    }
+    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
+    else localStorage.removeItem('ag_gemini_key');
     render();
   });
   document.getElementById('chk-persist-gemini')?.addEventListener('change', (e) => {
     state.persistGeminiKey = e.target.checked;
     localStorage.setItem('ag_persist_gemini_key', state.persistGeminiKey ? 'true' : 'false');
-    if (state.persistGeminiKey && state.geminiKey) {
-      localStorage.setItem('ag_gemini_key', state.geminiKey);
-    } else {
-      localStorage.removeItem('ag_gemini_key');
-    }
+    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
+    else localStorage.removeItem('ag_gemini_key');
     render();
   });
   document.getElementById('btn-clear-gemini')?.addEventListener('click', () => {
@@ -1684,13 +1968,11 @@ function bindDashboardEvents() {
     localStorage.removeItem('ag_persist_gemini_key');
     render();
   });
-
   document.getElementById('btn-copy-packet')?.addEventListener('click', async () => {
     await navigator.clipboard.writeText(buildClipboardPacket(state.skeleton));
     state.aiStatus = 'Prompt copied to clipboard.';
     render();
   });
-
   document.getElementById('btn-apply-json')?.addEventListener('click', () => {
     try {
       const raw = document.getElementById('txt-paste-json').value;
@@ -1752,10 +2034,10 @@ function bindDashboardEvents() {
     }
     executeAiPolish(false);
   });
-  document.getElementById('btn-cancel-ai')?.addEventListener('click', () => {
-    state.aiAbort?.abort();
-  });
+  document.getElementById('btn-cancel-ai')?.addEventListener('click', () => state.aiAbort?.abort());
+  bindConsentButtons(appEl, '', executeAiPolish);
 
+  // Quote & Moment drawers
   appEl.querySelectorAll('.q-chip').forEach((btn) => {
     btn.onclick = () => {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.qdate);
@@ -1797,15 +2079,10 @@ function bindDashboardEvents() {
     };
   });
 
-  appEl.querySelectorAll('[data-jump]').forEach((el) => {
-    el.onclick = () => jumpToDate(el.dataset.jump);
-  });
-  appEl.querySelectorAll('[data-range]').forEach((btn) => {
-    btn.onclick = () => { state.graphRange = btn.dataset.range; render(); };
-  });
-  appEl.querySelectorAll('[data-mood]').forEach((btn) => {
-    btn.onclick = () => { state.moodFilter = btn.dataset.mood; state.timelineLimit = 25; render(); };
-  });
+  appEl.querySelectorAll('[data-jump]').forEach((el) => { el.onclick = () => jumpToDate(el.dataset.jump); });
+  appEl.querySelectorAll('[data-range]').forEach((btn) => { btn.onclick = () => { state.graphRange = btn.dataset.range; render(); }; });
+  appEl.querySelectorAll('[data-mood]').forEach((btn) => { btn.onclick = () => { state.moodFilter = btn.dataset.mood; state.timelineLimit = 25; render(); }; });
+
   const hourReadout = document.getElementById('hour-readout');
   if (hourReadout) {
     const baseText = hourReadout.textContent;
@@ -1815,89 +2092,22 @@ function bindDashboardEvents() {
     });
   }
 
-  document.getElementById('sel-persona')?.addEventListener('change', (e) => { state.oraclePersona = e.target.value; });
-  const executeOracleQuery = async (q, engineOverride = null) => {
-    state.pendingAiAction = null;
-    const lastBot = [...state.oracleLog].reverse().find((m) => m.role === 'bot');
-    const lastDate = lastBot ? (/\[\[(\d{4}-\d{2}-\d{2})\]\]/.exec(lastBot.text)?.[1] || null) : null;
-    if (!state.oracleLog.length || state.oracleLog[state.oracleLog.length - 1]?.role !== 'user' || state.oracleLog[state.oracleLog.length - 1]?.text !== q) {
-      state.oracleLog.push({ role: 'user', text: q });
-    }
-    state.oracleAbort = new AbortController();
-    state.oracleBusy = true;
-    render();
-    try {
-      const reply = await askOracle({
-        query: q,
-        persona: state.oraclePersona,
-        skeleton: state.skeleton,
-        messages: state.parsed?.messages || [],
-        engine: engineOverride || state.engine,
-        workerUrl: state.workerUrl,
-        geminiKey: state.geminiKey,
-        lastDate,
-        signal: state.oracleAbort.signal,
-      });
-      state.oracleLog.push({ role: 'bot', text: reply });
-    } catch (err) {
-      state.oracleLog.push({
-        role: 'bot',
-        text: err.name === 'AbortError' ? 'Request cancelled.' : `[Oracle error: ${err.message}]`,
-      });
-    } finally {
-      state.oracleBusy = false;
-      state.oracleAbort = null;
-      render();
-      const inp = document.getElementById('oracle-input');
-      inp?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      inp?.focus();
-    }
-  };
-
-  const submitOracle = (q) => {
-    if (!q || state.oracleBusy) return;
-    const pInfo = providerInfo();
-    if (pInfo.external) {
-      state.oracleLog.push({ role: 'user', text: q });
-      state.pendingAiAction = { type: 'oracle', query: q };
-      render();
-      return;
-    }
-    executeOracleQuery(q);
-  };
-
-  document.getElementById('btn-confirm-ai')?.addEventListener('click', () => {
-    const act = state.pendingAiAction;
-    if (!act) return;
-    if (act.type === 'polish') executeAiPolish(false);
-    else if (act.type === 'oracle') executeOracleQuery(act.query, state.engine);
-  });
-  document.getElementById('btn-local-instead')?.addEventListener('click', () => {
-    const act = state.pendingAiAction;
-    if (!act) return;
-    if (act.type === 'polish') executeAiPolish(true);
-    else if (act.type === 'oracle') executeOracleQuery(act.query, 'local');
-  });
-  document.getElementById('btn-cancel-consent')?.addEventListener('click', () => {
-    state.pendingAiAction = null;
-    render();
-  });
-  document.getElementById('btn-cancel-oracle')?.addEventListener('click', () => {
-    state.oracleAbort?.abort();
-  });
+  // Verdict ghumi ghumi tantaraaaaa roulette reveal!
   document.getElementById('btn-reveal-verdict')?.addEventListener('click', () => {
     if (state.verdictAnimating) return;
     state.verdictAnimating = true;
     state.verdictJustRevealed = false;
     let step = 0;
-    state.verdictSpinText = ROULETTE_LABELS[0];
+    state.verdictSpinItem = ROULETTE_ITEMS[0];
     render();
     const spinTimer = setInterval(() => {
       step += 1;
-      state.verdictSpinText = ROULETTE_LABELS[step % ROULETTE_LABELS.length];
-      const el = document.getElementById('roulette-text');
-      if (el) el.textContent = state.verdictSpinText;
-    }, 130);
+      state.verdictSpinItem = ROULETTE_ITEMS[step % ROULETTE_ITEMS.length];
+      const txtEl = document.getElementById('roulette-text');
+      const emoEl = document.getElementById('roulette-emoji');
+      if (txtEl) txtEl.textContent = state.verdictSpinItem.label;
+      if (emoEl) emoEl.textContent = state.verdictSpinItem.emoji;
+    }, 125);
     setTimeout(() => {
       clearInterval(spinTimer);
       state.verdictAnimating = false;
@@ -1907,14 +2117,15 @@ function bindDashboardEvents() {
       if (v?.themeId) setTheme(v.themeId);
       render();
       spawnConfetti();
-      setTimeout(() => { state.verdictJustRevealed = false; }, 700);
-    }, 1450);
+      setTimeout(() => { state.verdictJustRevealed = false; }, 750);
+    }, 1600);
   });
+
   document.getElementById('btn-hide-verdict')?.addEventListener('click', () => {
     state.verdictRevealed = false;
     state.verdictAnimating = false;
     state.verdictJustRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'midnight');
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
@@ -1923,9 +2134,11 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'midnight');
+    setTheme(state.baseTheme || 'bubblegum');
     render();
   });
+
+  // Dedicated Quiz & Coach
   appEl.querySelectorAll('[data-quiz-q]').forEach((btn) => {
     btn.onclick = () => {
       state.quizAnswers = { ...state.quizAnswers, [btn.dataset.quizQ]: btn.dataset.quizOpt };
@@ -1935,6 +2148,7 @@ function bindDashboardEvents() {
   document.getElementById('btn-submit-quiz')?.addEventListener('click', () => {
     state.quizSubmitted = true;
     render();
+    spawnConfetti();
   });
   document.getElementById('btn-reset-quiz')?.addEventListener('click', () => {
     state.quizAnswers = {};
@@ -1946,88 +2160,174 @@ function bindDashboardEvents() {
     if (!txt) return;
     await navigator.clipboard.writeText(txt);
     const btn = document.getElementById('btn-copy-quiz');
-    if (btn) btn.textContent = 'Copied summary';
+    if (btn) btn.textContent = '✅ Copied summary!';
   });
-  appEl.querySelectorAll('[data-ask]').forEach((btn) => {
-    btn.onclick = () => submitOracle(btn.dataset.ask);
+  appEl.querySelectorAll('[data-launch-coach]').forEach((btn) => {
+    btn.onclick = () => {
+      state.oraclePersona = 'coach';
+      state.tab = 'oracle';
+      render();
+      submitOracle(btn.dataset.launchCoach);
+    };
   });
+  document.getElementById('btn-launch-coach')?.addEventListener('click', () => {
+    state.oraclePersona = 'coach';
+    state.tab = 'oracle';
+    render();
+    window.scrollTo({ top: 0 });
+  });
+
+  // Oracle Studio
+  document.getElementById('sel-persona')?.addEventListener('change', (e) => {
+    state.oraclePersona = e.target.value;
+    renderMuseDrawer();
+  });
+  document.getElementById('btn-cancel-oracle')?.addEventListener('click', () => state.oracleAbort?.abort());
+  appEl.querySelectorAll('[data-ask]').forEach((btn) => { btn.onclick = () => submitOracle(btn.dataset.ask); });
   document.getElementById('oracle-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
-    submitOracle(document.getElementById('oracle-input').value.trim());
+    submitOracle(document.getElementById('oracle-input')?.value.trim());
   });
+
+  const oLog = document.getElementById('oracle-log');
+  if (oLog) oLog.scrollTop = oLog.scrollHeight;
 
   hydrateLazyPhotos(appEl);
 }
 
-function renderSidebarControls(s) {
-  if (!sidebarEl) return;
-  sidebarEl.classList.remove('hidden');
-  if (sbArchiveEl) {
-    sbArchiveEl.innerHTML = `<strong>${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</strong>${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount}d`;
-  }
-  if (sbModeWrap) {
-    const modes = [['auto', 'Auto'], ['romantic', 'Romantic'], ['friends', 'Friends'], ['solo', 'Solo']];
-    const active = state.modeOverride || s.meta.modeOverride || 'auto';
-    sbModeWrap.innerHTML = `
-      <div class="sb-label">Context</div>
-      <div class="sb-mode-grid">
-        ${modes.map(([id, lbl]) => `<button class="mode-pill ${active === id ? 'active' : ''}" data-mode="${id}">${lbl}</button>`).join('')}
-      </div>
-    `;
-  }
-  const sbPrivacyEl = document.getElementById('sb-privacy');
-  if (sbPrivacyEl) sbPrivacyEl.textContent = providerInfo().badge;
-}
-
+/* ---------- Main Render Loop ---------- */
 function render() {
   if (!state.skeleton) return renderLanding();
   const s = state.skeleton;
   shellEl?.classList.add('has-archive');
-  tabBar.classList.remove('hidden');
-  btnExport.classList.remove('hidden');
-  btnNew.classList.remove('hidden');
-  headerMeta.textContent = `${s.meta.youName} & ${s.meta.partnerName} · ${s.meta.dayCount}d · ${providerInfo().badge}`;
-  renderSidebarControls(s);
+  dockNav?.classList.remove('hidden');
+  mobileDock?.classList.remove('hidden');
+  btnExport?.classList.remove('hidden');
+  btnNew?.classList.remove('hidden');
+
+  if (archiveStatusBar) {
+    archiveStatusBar.classList.remove('hidden');
+    archiveStatusBar.innerHTML = `<span>${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} (${s.meta.dayCount}d)</span><span>${esc(providerInfo().badge)}</span>`;
+  }
 
   document.querySelectorAll('[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === state.tab));
 
-  const museFab = document.getElementById('muse-fab');
-  if (museFab) {
-    museFab.classList.toggle('hidden', state.tab === 'oracle');
-    museFab.onclick = () => { state.tab = 'oracle'; render(); window.scrollTo({ top: 0 }); };
-  }
-
   let viewHtml = '';
-  if (state.tab === 'timeline') viewHtml = renderTimeline();
+  if (state.tab === 'story') viewHtml = renderStory();
+  else if (state.tab === 'timeline') viewHtml = renderTimeline();
   else if (state.tab === 'days') viewHtml = renderAllDays();
-  else if (state.tab === 'story') viewHtml = renderStory();
   else if (state.tab === 'verdict') viewHtml = renderVerdict();
+  else if (state.tab === 'quiz') viewHtml = renderQuiz();
   else viewHtml = renderOracle();
-  appEl.innerHTML = `<div class="view-enter" data-view="${esc(state.tab)}">${viewHtml}</div>`;
 
-  buildDayLineGraph(document.getElementById('day-line-graph'), state.skeleton.days);
+  appEl.innerHTML = `<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>`;
+
+  if (state.tab === 'timeline') {
+    buildDayLineGraph(document.getElementById('day-line-graph'), s.days);
+  }
+  renderMuseDrawer();
   bindDashboardEvents();
 }
 
-document.querySelectorAll('.th-btn').forEach((b) => { b.onclick = () => setTheme(b.dataset.th); });
-document.querySelectorAll('[data-tab]').forEach((b) => { b.onclick = () => { state.tab = b.dataset.tab; render(); window.scrollTo({ top: 0 }); }; });
-const doExport = () => state.skeleton && exportPortableHtml(state.skeleton);
-const doNew = async () => {
+/* ---------- Global Wiring ---------- */
+renderThemePopover();
+
+document.querySelectorAll('[data-tab]').forEach((b) => {
+  b.onclick = () => {
+    state.tab = b.dataset.tab;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+});
+
+brandHome?.addEventListener('click', () => {
+  if (state.skeleton) {
+    state.tab = 'timeline';
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+});
+
+dockSplash?.addEventListener('click', (e) => cycleSplash(e.currentTarget));
+
+btnThemeDrawer?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  const isHidden = themePopover?.classList.toggle('hidden');
+  btnThemeDrawer.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+});
+btnCloseThemes?.addEventListener('click', () => {
+  themePopover?.classList.add('hidden');
+  btnThemeDrawer?.setAttribute('aria-expanded', 'false');
+});
+document.addEventListener('click', (e) => {
+  if (themePopover && !themePopover.classList.contains('hidden')) {
+    if (!themePopover.contains(e.target) && !btnThemeDrawer?.contains(e.target)) {
+      themePopover.classList.add('hidden');
+      btnThemeDrawer?.setAttribute('aria-expanded', 'false');
+    }
+  }
+});
+
+// Muse Floating Bubble Wiring
+museFab?.addEventListener('click', () => {
+  state.museOpen = !state.museOpen;
+  renderMuseDrawer();
+  if (state.museOpen) setTimeout(() => museInput?.focus(), 120);
+});
+btnMuseClose?.addEventListener('click', () => {
+  state.museOpen = false;
+  renderMuseDrawer();
+});
+btnMuseExpand?.addEventListener('click', () => {
+  state.museOpen = false;
+  state.tab = 'oracle';
+  render();
+  window.scrollTo({ top: 0 });
+});
+musePersonaBar?.querySelectorAll('[data-muse-persona]').forEach((btn) => {
+  btn.onclick = () => {
+    state.oraclePersona = btn.dataset.musePersona;
+    renderMuseDrawer();
+  };
+});
+museForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const q = museInput?.value.trim();
+  if (!q) return;
+  museInput.value = '';
+  submitOracle(q);
+});
+
+// Save HTML & New chat
+btnExport?.addEventListener('click', () => state.skeleton && exportPortableHtml(state.skeleton));
+btnNew?.addEventListener('click', async () => {
   state.parsed?.mediaIndex?.revokeAll?.();
   state.parsed = null;
   state.skeleton = null;
   state.selectedDate = null;
   state.verdictRevealed = false;
-  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'midnight');
+  state.quizAnswers = {};
+  state.quizSubmitted = false;
+  state.oracleLog = [];
+  state.museOpen = false;
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
   await clearArchive();
   render();
-};
-btnExport.onclick = doExport;
-btnNew.onclick = doNew;
-if (sbExportBtn) sbExportBtn.onclick = doExport;
-if (sbNewBtn) sbNewBtn.onclick = doNew;
-lightbox.onclick = () => lightbox.classList.add('hidden');
+});
+
+// Lightbox
+lightbox?.addEventListener('click', () => lightbox.classList.add('hidden'));
+lbClose?.addEventListener('click', () => lightbox?.classList.add('hidden'));
+
+// Arrow-key stepping on Timeline + Escape closes popovers/drawers
 document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    themePopover?.classList.add('hidden');
+    btnThemeDrawer?.setAttribute('aria-expanded', 'false');
+    lightbox?.classList.add('hidden');
+    if (state.museOpen) { state.museOpen = false; renderMuseDrawer(); }
+    return;
+  }
   if (!state.skeleton || state.tab !== 'timeline') return;
   if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
   if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -2039,18 +2339,14 @@ document.addEventListener('keydown', (e) => {
   jumpToDate(days[nextIdx].date);
 });
 
+// Oneko companion pet
 const neko = initOneko();
-if (neko) {
-  const skinVal = neko.isEnabled() ? neko.getSkin() : 'off';
-  const syncPet = (val) => {
-    neko.setSkin(val);
-    if (selPet) selPet.value = val;
-    if (sbPet) sbPet.value = val;
-  };
-  if (selPet) { selPet.value = skinVal; selPet.onchange = () => syncPet(selPet.value); }
-  if (sbPet) { sbPet.value = skinVal; sbPet.onchange = () => syncPet(sbPet.value); }
+if (neko && selPet) {
+  selPet.value = neko.isEnabled() ? neko.getSkin() : 'off';
+  selPet.onchange = () => neko.setSkin(selPet.value);
 }
 
+/* ---------- Boot ---------- */
 setTheme(state.theme);
 render();
 loadArchive().then((saved) => {

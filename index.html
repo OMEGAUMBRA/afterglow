@@ -1,21 +1,27 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="midnight">
+<html lang="en" data-theme="bubblegum">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0b0812" />
+  <meta name="theme-color" content="#fff8f0" />
   <link rel="icon" type="image/png" href="assets/favicon.png" />
-  <title>Afterglow — Your old chats, kept like a notebook</title>
+  <title>Afterglow — Your chats, kept like a living scrapbook</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Caveat:wght@600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=61" />
+  <link rel="stylesheet" href="styles.css?v=70" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script type="module" src="src/app.js?v=61"></script>
+  <script type="module" src="src/app.js?v=70"></script>
 </head>
 <body>
+  <!-- Ambient theme backdrops & decorative layers -->
   <div class="aura" aria-hidden="true"></div>
   <div class="theme-bg" aria-hidden="true">
+    <div class="bg-pattern"></div>
+    <div class="bg-particles" id="bg-particles">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
     <svg class="motif motif-arc" viewBox="0 0 320 320" fill="none">
       <circle cx="160" cy="160" r="132" stroke="currentColor" stroke-width="1.5" stroke-dasharray="14 8" opacity="0.55" />
       <circle cx="160" cy="160" r="106" stroke="currentColor" stroke-width="2.5" opacity="0.7" />
@@ -36,133 +42,160 @@
   </div>
 
   <div class="shell" id="shell">
-    <aside class="sidebar hidden" id="sidebar" aria-label="Workspace navigation">
-      <div class="sb-head">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-              <circle class="pulse-dot" cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
-            </svg>
-          </span>
-          <span class="brand-name">Afterglow</span>
+    <!-- Sleek Floating Top Navigation Dock (Desktop & Compact Mobile Header) -->
+    <header class="top-dock-wrap" id="top-dock-wrap">
+      <div class="top-dock" id="top-dock">
+        <div class="dock-left">
+          <button type="button" class="brand" id="brand-home" title="Afterglow home">
+            <span class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                <circle class="pulse-dot" cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
+              </svg>
+            </span>
+            <span class="brand-name">Afterglow</span>
+          </button>
+          <button type="button" class="mini-splash" id="dock-splash" title="Click for another fact">Data stays on device!</button>
         </div>
-        <div class="sb-archive" id="sb-archive"></div>
-      </div>
 
-      <nav class="sb-nav" aria-label="Views">
-        <div class="sb-label">Pages</div>
-        <button class="sb-item" data-tab="story">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-          <span>Story &amp; insights</span>
-        </button>
-        <button class="sb-item active" data-tab="timeline">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          <span>Timeline</span>
-        </button>
-        <button class="sb-item" data-tab="days">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>Calendar grid</span>
-        </button>
-        <button class="sb-item" data-tab="verdict">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>
-          <span>What are we?</span>
-        </button>
-        <button class="sb-item" data-tab="oracle">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-          <span>Oracle</span>
-        </button>
-      </nav>
+        <nav class="dock-nav hidden" id="dock-nav" aria-label="Primary pages">
+          <button class="dock-tab" data-tab="story">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+            <span>Story</span>
+          </button>
+          <button class="dock-tab active" data-tab="timeline">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <span>Timeline</span>
+          </button>
+          <button class="dock-tab" data-tab="days">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+            <span>Calendar</span>
+          </button>
+          <button class="dock-tab" data-tab="verdict">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
+            <span>What are we?</span>
+          </button>
+          <button class="dock-tab" data-tab="quiz">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span>Quiz</span>
+          </button>
+          <button class="dock-tab" data-tab="oracle">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>Oracle</span>
+          </button>
+        </nav>
 
-      <div class="sb-section" id="sb-mode-wrap"></div>
+        <div class="dock-right">
+          <div class="theme-drawer-anchor">
+            <button type="button" class="dock-chip" id="btn-theme-drawer" aria-haspopup="true" aria-expanded="false" aria-controls="theme-popover" title="Change theme">
+              <span class="swatch-dot" id="current-theme-dot" style="background:#ff6b2b"></span>
+              <span class="dock-chip-lbl" id="current-theme-name">Bubblegum</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <div class="theme-popover hidden" id="theme-popover" role="dialog" aria-label="Theme gallery">
+              <div class="tp-head">
+                <div>
+                  <div class="tp-title">Themes &amp; Worlds</div>
+                  <div class="tp-sub">Every palette switches live across all pages</div>
+                </div>
+                <button type="button" class="icon-close" id="btn-close-themes" aria-label="Close themes">×</button>
+              </div>
+              <div class="tp-section-lbl">Base atmospheres</div>
+              <div class="tp-grid" id="tp-base-grid"></div>
+              <div class="tp-section-lbl" style="margin-top:12px">Verdict worlds</div>
+              <div class="tp-grid tp-grid-verdict" id="tp-verdict-grid"></div>
+            </div>
+          </div>
 
-      <div class="sb-footer">
-        <div class="sb-label">Atmosphere</div>
-        <div class="theme-chips" role="group" aria-label="Theme">
-          <button class="th-btn active" data-th="midnight" title="Midnight (Original Pink Pulse)" style="--sw:#ff6b9d">Midnight</button>
-          <button class="th-btn" data-th="sakura" title="Sakura" style="--sw:#f472b6">Sakura</button>
-          <button class="th-btn" data-th="cyber" title="Cyber" style="--sw:#22d3ee">Cyber</button>
-          <button class="th-btn" data-th="csm" title="Chainsaw Man" style="--sw:#e11d48">CSM</button>
-          <button class="th-btn" data-th="ironman" title="Iron Man" style="--sw:#f59e0b">Iron Man</button>
-          <button class="th-btn" data-th="spiderman" title="Spider-Man" style="--sw:#ef4444">Spider</button>
-          <button class="th-btn" data-th="aot" title="Survey Corps" style="--sw:#10b981">Survey</button>
-          <button class="th-btn" data-th="bubblegum" title="Pop" style="--sw:#ff5c00">Pop</button>
-          <button class="th-btn" data-th="paper" title="Paper" style="--sw:#e6dfd3">Paper</button>
-        </div>
-        <select class="select sb-select" id="sb-pet" aria-label="Companion skin">
-          <option value="classic">Cat: Classic</option>
-          <option value="tora">Cat: Tora</option>
-          <option value="maia">Cat: Maia</option>
-          <option value="dog">Dog</option>
-          <option value="vaporwave">Vaporwave</option>
-          <option value="off">Pet: Off</option>
-        </select>
-        <div class="sb-privacy" id="sb-privacy"></div>
-        <div class="sb-actions">
-          <button class="btn-ghost" id="sb-export" style="flex:1">Save HTML</button>
-          <button class="btn-ghost" id="sb-new" style="flex:1">New chat</button>
-        </div>
-      </div>
-    </aside>
-
-    <div class="workspace-col">
-      <header class="topbar" id="topbar">
-        <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none">
-              <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-              <circle class="pulse-dot" cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
-            </svg>
-          </span>
-          <span class="brand-name">Afterglow</span>
-          <span class="brand-meta" id="header-meta">Local browser workspace</span>
-        </div>
-        <div class="topbar-actions">
-          <select class="select tb-pet" id="sel-pet" aria-label="Companion skin">
-            <option value="classic">Cat: Classic</option>
-            <option value="tora">Cat: Tora</option>
-            <option value="maia">Cat: Maia</option>
-            <option value="dog">Dog</option>
-            <option value="vaporwave">Vaporwave</option>
+          <select class="dock-select" id="sel-pet" aria-label="Companion pet skin" title="Companion pet">
+            <option value="classic">🐾 Cat</option>
+            <option value="tora">🐯 Tora</option>
+            <option value="maia">🐈 Maia</option>
+            <option value="dog">🐶 Dog</option>
+            <option value="vaporwave">✨ Vapor</option>
             <option value="off">Pet: Off</option>
           </select>
-          <button class="btn-ghost hidden" id="btn-export">Save HTML</button>
-          <button class="btn-ghost hidden" id="btn-new">New chat</button>
+
+          <button type="button" class="dock-btn hidden" id="btn-export" title="Export portable HTML snapshot">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="btn-lbl-desk">Save HTML</span>
+          </button>
+          <button type="button" class="dock-btn dock-btn-subtle hidden" id="btn-new" title="Clear and load another chat">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+            <span class="btn-lbl-desk">New chat</span>
+          </button>
         </div>
-      </header>
+      </div>
+      <div class="archive-status-bar hidden" id="archive-status-bar"></div>
+    </header>
 
-      <main id="app" class="main"></main>
-      <button class="muse-fab hidden" id="muse-fab" aria-label="Ask Oracle">
-        <span class="fab-dot" aria-hidden="true"></span>
-        <span>Ask Oracle</span>
-      </button>
-    </div>
+    <main id="app" class="main"></main>
 
-    <nav class="tab-bar hidden" id="tab-bar" aria-label="Views">
-      <button class="tab-btn" data-tab="story">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+    <!-- Floating Bottom Glass Pill Dock (Mobile <= 860px) -->
+    <nav class="mobile-dock hidden" id="mobile-dock" aria-label="Mobile navigation">
+      <button class="m-tab" data-tab="story">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
         <span>Story</span>
       </button>
-      <button class="tab-btn active" data-tab="timeline">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      <button class="m-tab active" data-tab="timeline">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         <span>Timeline</span>
       </button>
-      <button class="tab-btn" data-tab="days">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+      <button class="m-tab" data-tab="days">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
         <span>Calendar</span>
       </button>
-      <button class="tab-btn" data-tab="verdict">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg>
+      <button class="m-tab" data-tab="verdict">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
         <span>Verdict</span>
       </button>
-      <button class="tab-btn" data-tab="oracle">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <button class="m-tab" data-tab="quiz">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Quiz</span>
+      </button>
+      <button class="m-tab" data-tab="oracle">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         <span>Oracle</span>
       </button>
     </nav>
   </div>
 
-  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true">
+  <!-- Instagram-Muse-Style Floating Quick-Ask Bubble + Slide-Up Glass Drawer -->
+  <button type="button" class="muse-fab hidden" id="muse-fab" aria-label="Ask Muse quick chat" aria-expanded="false" aria-controls="muse-drawer">
+    <span class="muse-fab-pulse" aria-hidden="true"></span>
+    <span class="muse-fab-icon" aria-hidden="true">✦</span>
+    <span>Ask Muse</span>
+  </button>
+
+  <section class="muse-drawer hidden" id="muse-drawer" role="dialog" aria-label="Ask Muse quick chat">
+    <div class="muse-head">
+      <div class="muse-head-left">
+        <span class="muse-badge">✦ Muse</span>
+        <span class="muse-sub" id="muse-privacy-badge">Local only</span>
+      </div>
+      <div class="muse-head-actions">
+        <button type="button" class="muse-expand-btn" id="btn-muse-expand" title="Expand to full Oracle">Expand ↗</button>
+        <button type="button" class="icon-close" id="btn-muse-close" aria-label="Close Muse">×</button>
+      </div>
+    </div>
+    <div class="muse-persona-bar" id="muse-persona-bar" role="group" aria-label="Muse voice">
+      <button type="button" class="muse-p-btn active" data-muse-persona="oracle">Oracle</button>
+      <button type="button" class="muse-p-btn" data-muse-persona="coach">Reflection Coach</button>
+      <button type="button" class="muse-p-btn" data-muse-persona="friend">Friend</button>
+      <button type="button" class="muse-p-btn" data-muse-persona="analyst">Analyst</button>
+    </div>
+    <div class="muse-chips" id="muse-chips"></div>
+    <div class="muse-log" id="muse-log"></div>
+    <div class="muse-consent hidden" id="muse-consent"></div>
+    <form class="muse-form" id="muse-form">
+      <input type="text" class="input muse-input" id="muse-input" placeholder="Ask about a date, vibe, or habit..." autocomplete="off" />
+      <button type="submit" class="btn-primary muse-send" id="muse-send">Send</button>
+    </form>
+  </section>
+
+  <!-- Photo Lightbox -->
+  <div class="lightbox hidden" id="lightbox" role="dialog" aria-modal="true" aria-label="Photo viewer">
+    <button type="button" class="lb-close" id="lb-close" aria-label="Close photo">×</button>
     <img id="lb-img" alt="Expanded chat photo" />
     <div class="lb-cap" id="lb-cap"></div>
   </div>
