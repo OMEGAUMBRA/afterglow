@@ -85,10 +85,13 @@ const SPLASH_FACTS = [
 const EXPORT_GUIDES = {
   whatsapp: {
     name: 'WhatsApp',
-    fmt: '.txt / .zip',
-    color: '#16a34a',
+    fmt: 'TXT or ZIP export',
+    color: '#25D366',
+    bg: '#25D366',
+    helpUrl: 'https://faq.whatsapp.com/1180414079177245/',
+    helpLabel: 'Official WhatsApp guide ↗',
     output: 'WhatsApp Chat with [Name].zip  or  .txt',
-    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.46 15.05L2.3 21.7l4.79-1.25A9.9 9.9 0 1 0 12.04 2zm0 18.08a8.18 8.18 0 0 1-4.17-1.14l-.3-.18-2.84.74.76-2.77-.2-.31a8.18 8.18 0 1 1 6.75 3.66zm4.49-6.13c-.25-.12-1.46-.72-1.69-.8-.22-.09-.39-.12-.55.12-.16.25-.63.8-.78.97-.14.16-.28.18-.53.06-.25-.12-1.04-.38-1.98-1.22a7.4 7.4 0 0 1-1.37-1.7c-.14-.24-.02-.38.1-.5.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.22.25-.85.83-.85 2.02s.87 2.34.99 2.5c.12.16 1.71 2.61 4.15 3.66.58.25 1.03.4 1.38.51.58.18 1.11.16 1.53.1.47-.07 1.46-.6 1.66-1.17.2-.57.2-1.07.14-1.17-.06-.1-.22-.16-.47-.28z"/></svg>`,
+    logo: `<svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413Z"/></svg>`,
     note: 'Android exports a raw .txt file; iOS exports a .zip containing _chat.txt. Afterglow reads both instantly.',
     steps: [
       { img: 'assets/guides/wa-1.svg', title: 'Open the chat you want', desc: 'Tap the contact or group name at the top (iPhone), or tap ⋮ in the top-right corner (Android).' },
@@ -99,10 +102,13 @@ const EXPORT_GUIDES = {
   },
   instagram: {
     name: 'Instagram',
-    fmt: 'message_1.json',
-    color: '#e1306c',
+    fmt: 'JSON ZIP archive',
+    color: '#E1306C',
+    bg: 'radial-gradient(circle at 30% 107%, #fdf497 0%, #fdf497 5%, #fd5949 45%, #d6249f 60%, #285AEB 90%)',
+    helpUrl: 'https://accountscenter.meta.com/info_and_permissions/dyi/',
+    helpLabel: 'Open Accounts Center ↗',
     output: 'messages/inbox/[chat]/message_1.json',
-    logo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
+    logo: `<svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zM12 0C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 1 0 0 12.324 6.162 6.162 0 0 0 0-12.324zM12 16a4 4 0 1 1 0-8 4 4 0 0 1 0 8zm6.406-11.845a1.44 1.44 0 1 0 0 2.881 1.44 1.44 0 0 0 0-2.881z"/></svg>`,
     note: 'Meta emails a download link inside 4 days. Drop the entire .zip and use our built-in chat picker.',
     steps: [
       { img: 'assets/guides/ig-1.svg', title: 'Open Accounts Center', desc: 'Go to Profile → ☰ → Accounts Center on mobile, or open accountscenter.meta.com directly.' },
@@ -113,10 +119,13 @@ const EXPORT_GUIDES = {
   },
   snapchat: {
     name: 'Snapchat',
-    fmt: 'chat_history.json',
-    color: '#ca8a04',
+    fmt: 'Saved chats JSON',
+    color: '#D4A800',
+    bg: '#FFFC00',
+    helpUrl: 'https://accounts.snapchat.com/',
+    helpLabel: 'Open My Data portal ↗',
     output: 'json/chat_history.json',
-    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.2 2c2.8 0 4.8 1.9 5.1 4.8.1.9 0 1.8-.1 2.6.4.2.9.2 1.3.1.4-.1.8.1.9.5.1.4-.2.8-.6 1-.5.2-1.1.4-1.5.7-.2.2-.2.5 0 .8.6 1.2 1.6 2.2 2.9 2.7.4.2.6.6.4 1-.2.4-.7.6-1.2.6-.5 0-1 .2-1.2.6-.2.4-.3.8-.8.9-.6.1-1.3-.1-2 .1-.7.2-1.3.9-2.2 1.4-.4.2-.8.3-1.2.3s-.8-.1-1.2-.3c-.9-.5-1.5-1.2-2.2-1.4-.7-.2-1.4 0-2-.1-.5-.1-.6-.5-.8-.9-.2-.4-.7-.6-1.2-.6-.5 0-1-.2-1.2-.6-.2-.4 0-.8.4-1 1.3-.5 2.3-1.5 2.9-2.7.2-.3.2-.6 0-.8-.4-.3-1-.5-1.5-.7-.4-.2-.7-.6-.6-1 .1-.4.5-.6.9-.5.4.1.9.1 1.3-.1-.1-.8-.2-1.7-.1-2.6C7.4 3.9 9.4 2 12.2 2z"/></svg>`,
+    logo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#FFFFFF" stroke="#000000" stroke-width="1.4" stroke-linejoin="round" d="M12.166 2.5c2.775 0 4.65 1.946 4.922 4.783.095.984-.014 1.787-.096 2.478.268.187.742.28 1.242.192.416-.074.82.133.902.477.08.342-.16.72-.572.885-.474.19-1.08.348-1.444.66-.195.166-.244.442-.033.763.64 1.003 1.703 2.025 3.047 2.546.37.143.553.473.44.822-.116.36-.534.588-1.064.656-.474.06-.92.226-1.093.642-.137.33-.27.716-.752.785-.557.08-1.158-.09-1.855.1-.66.18-1.26.86-2.126 1.375-.433.257-.972.37-1.482.37s-1.05-.113-1.482-.37c-.866-.515-1.466-1.195-2.126-1.375-.697-.19-1.298-.02-1.855-.1-.482-.07-.615-.455-.752-.785-.173-.416-.62-.582-1.093-.642-.53-.068-.948-.296-1.064-.656-.113-.35.07-.68.44-.822 1.344-.52 2.407-1.543 3.047-2.546.21-.32.162-.597-.033-.763-.364-.312-.97-.47-1.444-.66-.412-.165-.653-.543-.572-.885.08-.344.486-.55.902-.477.5.088.974-.005 1.242-.192-.082-.69-.191-1.494-.096-2.478C7.516 4.446 9.391 2.5 12.166 2.5z"/></svg>`,
     note: 'Snapchat only includes saved chats in My Data exports — expired/unsaved messages are not stored by Snapchat.',
     steps: [
       { img: 'assets/guides/snap-1.svg', title: 'Open My Data settings', desc: 'In Snapchat go to Profile → Settings ⚙️ → My Data, or sign in at accounts.snapchat.com.' },
@@ -126,10 +135,13 @@ const EXPORT_GUIDES = {
   },
   telegram: {
     name: 'Telegram',
-    fmt: 'result.json',
-    color: '#0284c7',
+    fmt: 'Desktop JSON',
+    color: '#26A5E4',
+    bg: '#26A5E4',
+    helpUrl: 'https://desktop.telegram.org/',
+    helpLabel: 'Get Telegram Desktop ↗',
     output: 'ChatExport_YYYY-MM-DD/result.json',
-    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.2a1 1 0 0 0-1.08-.17L2.6 11.4c-.9.36-.88 1.65.03 1.98l4.46 1.6 1.66 5.26a1 1 0 0 0 1.68.42l2.63-2.54 4.6 3.38a1 1 0 0 0 1.56-.59l2.9-15.6a1 1 0 0 0-.22-1.11zM8.5 14.3l9.2-6.1-7.4 7.3-.3 3.1-1.5-4.3z"/></svg>`,
+    logo: `<svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M19.86 4.35c.74-.3 1.48.35 1.32 1.13l-2.6 12.66c-.19.9-.93 1.25-1.7.83l-3.83-2.82-1.85 1.78c-.21.21-.39.39-.79.39l.27-3.9 7.1-6.41c.31-.27-.07-.43-.48-.16l-8.77 5.52-3.78-1.18c-.82-.26-.84-.82.17-1.22L19.86 4.35z"/></svg>`,
     note: 'Exporting requires the free Telegram Desktop app (not mobile or web). Secret Chats cannot be exported.',
     steps: [
       { img: 'assets/guides/tg-1.svg', title: 'Open in Telegram Desktop', desc: 'Open the target chat in Telegram Desktop, click ⋮ in the top right, and choose Export chat history.' },
@@ -1061,7 +1073,7 @@ function renderLanding() {
         <div class="platform-tabs" role="tablist" aria-label="Chat platforms">
           ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
             <button type="button" role="tab" aria-selected="${state.guidePlatform === id ? 'true' : 'false'}" class="plat-btn ${state.guidePlatform === id ? 'active' : ''}" data-guide="${id}" style="--plat-color:${g.color}">
-              <span class="plat-logo" style="background:${g.color}" aria-hidden="true">${g.logo}</span>
+              <span class="plat-logo" style="background:${g.bg}" aria-hidden="true">${g.logo}</span>
               <span class="plat-meta">
                 <span class="plat-name">${esc(g.name)}</span>
                 <span class="plat-fmt">${esc(g.fmt)}</span>
@@ -1093,7 +1105,7 @@ function renderLanding() {
           </div>
 
           <div class="guide-note">
-            <span><strong>Tip:</strong> ${esc(activeGuide.note)}</span>
+            <span><strong>Tip:</strong> ${esc(activeGuide.note)} <a href="${activeGuide.helpUrl}" target="_blank" rel="noopener noreferrer" style="font-weight:700;margin-left:4px">${esc(activeGuide.helpLabel)}</a></span>
             <button type="button" class="btn-primary" id="btn-scroll-upload" style="padding:7px 14px;font-size:12.5px">Got my file — upload ↑</button>
           </div>
         </div>

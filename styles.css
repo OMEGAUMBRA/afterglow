@@ -189,7 +189,21 @@
 .editorial-report-head { display: none; }
 
 /* ---------- Reset & Base ---------- */
-*, *::before, *::after { box-sizing: border-box; }
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+.dropzone:focus:not(:focus-visible) {
+  outline: none;
+}
+button:focus-visible,
+a:focus-visible,
+.dropzone:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 html, body {
   margin: 0;
   padding: 0;
@@ -2631,18 +2645,19 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
   box-shadow: 0 8px 20px -10px var(--plat-color, var(--accent));
 }
 .plat-logo {
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border-radius: 11px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
   color: #ffffff;
+  box-shadow: 0 4px 12px -4px rgba(0, 0, 0, 0.22);
 }
-.plat-logo svg { width: 22px; height: 22px; }
-.plat-meta { display: flex; flex-direction: column; min-width: 0; }
-.plat-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--text); line-height: 1.15; }
-.plat-fmt { font-family: var(--font-mono); font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plat-logo svg { width: 24px; height: 24px; }
+.plat-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.plat-name { font-family: var(--font-body); font-weight: 700; font-size: 14.5px; color: var(--text); line-height: 1.15; letter-spacing: -0.01em; }
+.plat-fmt { font-family: var(--font-body); font-size: 11.5px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0; }
 
 .guide-panel {
   padding: 20px;
@@ -2738,11 +2753,51 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
 }
 .jump-link:hover { text-decoration: underline; text-underline-offset: 3px; }
 
+@media (max-width: 1024px) {
+  .landing-grid { grid-template-columns: 1fr; gap: 24px; }
+  .feature-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .guide-steps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .theme-side-art { opacity: 0.34 !important; }
+  .ambient-stickers { opacity: 0.2 !important; }
+}
+
 @media (max-width: 860px) {
   .how-grid { grid-template-columns: 1fr; }
-  .platform-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .platform-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
   .how-section, .export-guide-section { padding: 18px; }
   .guide-panel { padding: 14px; }
+  .ambient-stickers { display: none; }
+  .plat-btn { padding: 11px 12px; gap: 9px; }
+  .plat-logo { width: 34px; height: 34px; border-radius: 9px; }
+  .plat-logo svg { width: 20px; height: 20px; }
+  .plat-name { font-size: 13.5px; }
+  .plat-fmt { font-size: 11px; }
+  .preview-seal-sticker { right: 10px; top: -11px; font-size: 9.5px; }
+  .guide-file-badge { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
+  .guide-note { flex-direction: column; align-items: stretch; }
+  .guide-note .btn-primary { width: 100%; }
+  .landing-jump-row { gap: 8px 12px; font-size: 12.5px; }
+  .hero-actions .btn-primary,
+  .hero-actions .btn-secondary { flex: 1 1 140px; }
+}
+
+@media (max-width: 560px) {
+  .guide-steps-grid { grid-template-columns: 1fr; }
+  .main { padding-left: 10px; padding-right: 10px; }
+  .top-dock { gap: 6px; padding: 6px 8px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; }
+  .brand-name { font-size: 14.5px; }
+  .dock-select { max-width: 82px; font-size: 11px; }
+  .dropzone { padding: 15px; }
+  .url-row { padding: 10px; }
+  .hero-h1 { font-size: 31px; }
+  .hero-copy { font-size: 14.5px; }
+  .trust-strip { justify-content: flex-start; gap: 8px 14px; font-size: 12px; }
+  .theme-side-art { opacity: 0.24 !important; }
+  .plat-btn { padding: 10px; gap: 8px; }
+  .plat-logo { width: 32px; height: 32px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
