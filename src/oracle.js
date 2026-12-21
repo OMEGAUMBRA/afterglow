@@ -120,17 +120,17 @@ function formatPsychNarrative(skeleton, persona) {
         persona,
         skeleton.insufficientReason || `Not enough data across ${dayCount} day(s) to summarize multi-week patterns.`,
         `Insufficient sample (${dayCount} days). Observable message stats only — no pattern summary computed.`,
-        `There isn't enough history here yet (${dayCount} day(s)) to draw real pattern conclusions without guessing.`,
+        `Not enough chat history yet (${dayCount} day(s)) to spot bigger trends without guessing.`,
       ),
-      `Observed counts so far: ${youName} averages ${stats.youAvgChars ?? 0} chars/msg (${stats.youQuestionPct ?? 0}% questions), ${partnerName} averages ${stats.partnerAvgChars ?? 0} chars/msg (${stats.partnerQuestionPct ?? 0}% questions), with a median reply gap of ${stats.medianReplyMins ?? 0} min. Note: text counts miss tone, sarcasm, voice notes, and offline context.`,
+      `So far: ${youName} averages ${stats.youAvgChars ?? 0} letters/msg (${stats.youQuestionPct ?? 0}% questions), ${partnerName} averages ${stats.partnerAvgChars ?? 0} letters/msg (${stats.partnerQuestionPct ?? 0}% questions), and you usually reply in about ${stats.medianReplyMins ?? 0} min. Texts don’t show tone, jokes, or real-life context.`,
     ].join('\n\n');
   }
 
   const opener = voiceIntro(
     persona,
-    `Across ${dayCount} days between ${youName} and ${partnerName}, here are the measurable communication habits observed in the exported text (as optional lenses, not diagnoses):`,
-    `Timing & text metrics across ${dayCount} days: avg length ${stats.youAvgChars ?? 0}/${stats.partnerAvgChars ?? 0} chars (${youName}/${partnerName}), median reply ${stats.medianReplyMins ?? 0} min, conversation starts ${stats.youInitPct ?? 50}% ${youName}.`,
-    `Zooming out across ${dayCount} days, here's what stands out in the message timing and word patterns:`,
+    `Over ${dayCount} days between ${youName} and ${partnerName}, here’s what stood out most in your chat:`,
+    `Quick stats across ${dayCount} days: avg length ${stats.youAvgChars ?? 0}/${stats.partnerAvgChars ?? 0} letters (${youName}/${partnerName}), typical reply ${stats.medianReplyMins ?? 0} min, started by ${youName} ${stats.youInitPct ?? 50}% of the time.`,
+    `Looking across ${dayCount} days, here’s what really stands out about how you two text:`,
   );
 
   const sections = cards.map((c) => {
@@ -146,7 +146,7 @@ function formatPsychNarrative(skeleton, persona) {
     }));
   }
 
-  sections.push('Note: Text metrics only track what was written; sarcasm, cultural context, media, and in-person life are outside the export.');
+  sections.push('Of course, texts don’t capture tone, sarcasm, voice notes, or real life — take it all lightly.');
 
   return [opener, ...sections].join('\n\n');
 }
@@ -170,21 +170,21 @@ function formatSuperlativeNarrative(kind, days, skeleton, persona) {
     ),
     best: voiceIntro(
       persona,
-      `The warmest stretch peaked on [[${top.date}]] (${top.score}/10 — ${top.tone_tag}).`,
-      `Highest composite warmth & engagement occurred on [[${top.date}]] (${top.score}/10 across ${top.total} msgs).`,
-      `If you want to know when things felt easiest and closest, look at [[${top.date}]] (${top.score}/10).`,
+      `The warmest, easiest day was [[${top.date}]] (${top.score}/10 — ${top.tone_tag}).`,
+      `Highest score landed on [[${top.date}]] (${top.score}/10 across ${top.total} msgs).`,
+      `When things felt easiest and closest? Check out [[${top.date}]] (${top.score}/10).`,
     ),
     worst: voiceIntro(
       persona,
-      `The roughest or quietest dip landed on [[${top.date}]] (${top.score}/10 across ${top.total} msgs — ${top.tone_tag}).`,
-      `Lowest engagement/warmth index fell on [[${top.date}]] (${top.score}/10, ${top.total} msgs).`,
-      `The driest, heaviest day to sit through was [[${top.date}]] (${top.score}/10).`,
+      `The quietest or toughest day was [[${top.date}]] (${top.score}/10 across ${top.total} msgs — ${top.tone_tag}).`,
+      `Lowest score landed on [[${top.date}]] (${top.score}/10, ${top.total} msgs).`,
+      `The driest, quietest day in the chat was [[${top.date}]] (${top.score}/10).`,
     ),
     late: voiceIntro(
       persona,
-      `Late-night hours (12 AM–4 AM) hit hardest on [[${top.date}]] (${top.rhythm.late_pct}% of ${top.total} msgs).`,
-      `Peak circadian drift occurred on [[${top.date}]]: ${top.rhythm.late_pct}% between 00:00 and 04:59.`,
-      `You two were wide awake when you shouldn't have been on [[${top.date}]] (${top.rhythm.late_pct}% after midnight).`,
+      `Late-night chatting peaked on [[${top.date}]] (${top.rhythm.late_pct}% after midnight).`,
+      `Most after-midnight messages landed on [[${top.date}]]: ${top.rhythm.late_pct}% between 12–5 AM.`,
+      `You two were definitely up past bedtime on [[${top.date}]] (${top.rhythm.late_pct}% after midnight).`,
     ),
   };
 
@@ -298,12 +298,12 @@ function buildLocalAnswer(query, rawSkeleton, messages, persona = 'oracle', last
     return [
       voiceIntro(
         persona,
-        `Here's the big picture across ${days.length} active days between ${youName} and ${partnerName}. ${skeleton.arc?.summary || ''}`,
-        `Archive snapshot: ${skeleton.meta.messageCount.toLocaleString()} messages across ${days.length} days. Mode: ${skeleton.meta.mode || 'friends'}. ${skeleton.arc?.summary || ''}`,
-        `Alright, looking across ${days.length} days between ${youName} and ${partnerName}: ${skeleton.arc?.summary || ''}`,
+        `Here’s the big picture across ${days.length} days between ${youName} and ${partnerName}. ${skeleton.arc?.summary || ''}`,
+        `Quick snapshot: ${skeleton.meta.messageCount.toLocaleString()} messages across ${days.length} days. ${skeleton.arc?.summary || ''}`,
+        `Looking across ${days.length} days between ${youName} and ${partnerName}: ${skeleton.arc?.summary || ''}`,
       ),
-      leadCard ? `Strongest observable lens: ${leadCard.concept} — ${leadCard.signal}.` : '',
-      topDay ? `Highest-activity day was [[${topDay.date}]] (${topDay.score}/10). Ask about specific dates, timing patterns, or search exact words.` : '',
+      leadCard ? `Biggest thing we noticed: ${leadCard.concept} — ${leadCard.signal}.` : '',
+      topDay ? `Your brightest day was [[${topDay.date}]] (${topDay.score}/10). Ask about any date, timing habit, or word.` : '',
     ].filter(Boolean).join('\n\n');
   }
 

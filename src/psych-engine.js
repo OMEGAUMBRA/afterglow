@@ -178,12 +178,12 @@ export function discoverNewPatterns(days, messages, topTopics = [], phraseOverri
         discoveries.push({
           id: `topic-low-${t.word}`,
           triggerWord: t.word,
-          concept: `Word cluster on lower-activity days: "${t.word}"`,
-          source: 'Text Frequency Note (Topic Association)',
+          concept: `Word that showed up on quieter days: "${t.word}"`,
+          source: 'Word Spotter',
           kind: 'flood',
-          signal: `${inLow} of ${t.count} mentions of "${t.word}" appeared on days scoring below 5.5`,
+          signal: `${inLow} of ${t.count} times "${t.word}" came up on quieter days`,
           evidenceDates: lowDays.filter((d) => d.moments.some((m) => re.test(m)) || d.topics.includes(t.word)).slice(0, 3).map((d) => d.date),
-          meaning: `Messages mentioning "${t.word}" clustered more often on shorter or tense-worded days. This is a word association only and may simply reflect practical events or inside jokes.`,
+          meaning: `"${t.word}" popped up more on quieter or shorter days — could just be a practical errand, a busy week, or an inside joke.`,
           fix: '',
         });
         break;
@@ -253,7 +253,7 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
       mode,
       stats,
       insufficientData: true,
-      insufficientReason: `This archive spans ${days.length} active day(s) and ${messages.length.toLocaleString()} text messages. Pattern lenses require at least 7 active days and 150 messages so short bursts aren't mistaken for long-term habits.`,
+      insufficientReason: `Only ${days.length} day(s) and ${messages.length.toLocaleString()} messages so far. We wait for at least 7 active days and 150 messages so a quick burst doesn't give the wrong picture.`,
       cards: [],
       discovered: [],
       verdict: buildVerdict(days, messages, stats, youName, partnerName, mode, totalLateShort, lateAvgShort),
@@ -303,18 +303,18 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
 
   const cards = [];
 
-  // 1. Reply length & question balance (purely factual comparison)
+  // 1. Reply length & question balance
   cards.push({
     id: 'length-questions',
-    concept: 'Message Length & Question Counts',
-    source: 'Observed Text Statistics',
+    concept: 'Long Texts vs Short Replies',
+    source: 'Message Style',
     kind: 'bids',
-    signal: `${youName}: avg ${stats.youAvgChars} chars (${stats.youQuestionPct}% questions) · ${partnerName}: avg ${stats.partnerAvgChars} chars (${stats.partnerQuestionPct}% questions)`,
+    signal: `${youName}: ~${stats.youAvgChars} letters/msg (${stats.youQuestionPct}% questions) · ${partnerName}: ~${stats.partnerAvgChars} letters/msg (${stats.partnerQuestionPct}% questions)`,
     evidenceDates: days.slice().sort((a, b) => b.total - a.total).slice(0, 3).map((d) => d.date),
     meaning: Math.abs(stats.youAvgChars - stats.partnerAvgChars) >= 18
-      ? `Messages differ in average length by ~${Math.abs(stats.youAvgChars - stats.partnerAvgChars)} characters. Shorter texts often reflect busy typing rather than disinterest.`
-      : `Both speakers keep similar average message lengths and question rates across text messages.`,
-    fix: 'Note: Text averages exclude voice notes, images, and offline conversations.',
+      ? `One of you tends to write longer messages by about ${Math.abs(stats.youAvgChars - stats.partnerAvgChars)} letters — short replies usually just mean someone is busy or typing fast.`
+      : `You both write about the same length and ask questions at a similar pace.`,
+    fix: 'Voice notes, photos, and real-life talks aren’t counted here.',
   });
 
   // 2. Brief replies after questions or long messages
@@ -322,14 +322,14 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
     const briefPct = Math.round((stats.briefRepliesAfterPrompt / stats.promptsChecked) * 100);
     cards.push({
       id: 'brief-replies',
-      concept: 'Short Replies After Questions or Longer Texts',
-      source: 'Turn-by-Turn Cadence',
+      concept: 'Quick One-Word Replies',
+      source: 'Back-and-Forth Flow',
       kind: 'bids',
-      signal: `${stats.briefRepliesAfterPrompt} of ${stats.promptsChecked} prompts/long messages (${briefPct}%) followed by a 1-word or <=6-char reply`,
+      signal: `${stats.briefRepliesAfterPrompt} of ${stats.promptsChecked} questions or longer texts (${briefPct}%) got a quick 1-word reply`,
       evidenceDates: days.slice().sort((a, b) => b.total - a.total).slice(0, 3).map((d) => d.date),
       meaning: briefPct >= 25
-        ? `Roughly ${briefPct}% of longer messages or questions received brief replies (like "ok", "hmm", or <=6 chars). Quick replies can happen while multitasking.`
-        : `Most questions and longer notes (${100 - briefPct}%) were met with fuller multi-word responses.`,
+        ? `About ${briefPct}% of longer notes got a quick "ok" or "hmm" style reply — pretty normal when multitasking.`
+        : `Most questions and longer notes (${100 - briefPct}%) got full, thoughtful replies back.`,
       fix: '',
     });
   }
@@ -337,14 +337,14 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   // 3. Consecutive messages & turn pacing
   cards.push({
     id: 'turn-pacing',
-    concept: 'Consecutive Messages & Reply Spacing',
-    source: 'Turn Alternation Count',
+    concept: 'Rapid-Fire Texts & Reply Speed',
+    source: 'Texting Flow',
     kind: 'pacing',
-    signal: `${youName}: ${stats.youMsgsPerTurn} msgs/turn · ${partnerName}: ${stats.partnerMsgsPerTurn} msgs/turn · median reply gap ${stats.medianReplyMins}m`,
+    signal: `${youName}: ${stats.youMsgsPerTurn} in a row · ${partnerName}: ${stats.partnerMsgsPerTurn} in a row · usually replies in ${stats.medianReplyMins}m`,
     evidenceDates: days.slice().sort((a, b) => b.total - a.total).slice(0, 2).map((d) => d.date),
     meaning: Math.abs(stats.youMsgsPerTurn - stats.partnerMsgsPerTurn) >= 0.7
-      ? `One side tends to break thoughts into several short messages in a row while the other replies in fewer, single blocks.`
-      : `Turn sizes and median reply times (${stats.medianReplyMins} minutes within same-day exchanges) stay relatively symmetrical.`,
+      ? `One of you sends a bunch of quick texts in a row while the other usually replies in one message.`
+      : `You both trade messages at a similar pace, usually replying within ${stats.medianReplyMins} minutes.`,
     fix: '',
   });
 
@@ -355,12 +355,12 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
     const evidence = [...repairDays.slice(0, 2), ...lowDays.slice(0, 2)].map((d) => d.date).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
     cards.push({
       id: 'apology-friction',
-      concept: 'Apology & Friction Word Occurrences',
-      source: 'Keyword Match Count (English & Hinglish)',
+      concept: 'Making Up & Tougher Days',
+      source: 'Word Check',
       kind: 'repair',
-      signal: `${repairDays.length} day(s) with apology/reassurance words · ${lowDays.length} lower-scoring day(s)`,
+      signal: `${repairDays.length} day(s) with "sorry" or reassuring words · ${lowDays.length} quieter or lower-scoring day(s)`,
       evidenceDates: evidence,
-      meaning: `Counts days where apology words ("sorry", "maaf", "my bad") or tension keywords appeared. Text keywords can miss sarcasm or private context.`,
+      meaning: `Counts days where words like "sorry", "maaf", or "my bad" showed up — text alone can’t tell jokes apart from real moments.`,
       fix: '',
     });
   }
@@ -377,12 +377,12 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   if (lateAvg >= 15 || swings >= 3) {
     cards.push({
       id: 'late-night-activity',
-      concept: 'Late-Night Hours & Day-to-Day Variation',
-      source: 'Clock Timestamp Summary',
+      concept: 'Late-Night Chats & Mood Swings',
+      source: 'Clock & Timing',
       kind: 'flood',
-      signal: `${totalLate.toLocaleString()} msgs (${lateAvg}%) between 12 AM–4:59 AM · ${swings} sharp day-to-day index swings`,
+      signal: `${totalLate.toLocaleString()} texts (${lateAvg}%) between midnight–5 AM · ${swings} big day-to-day jumps`,
       evidenceDates: swingDates.length ? swingDates : days.slice().sort((a, b) => (b.rhythm?.late_pct || 0) - (a.rhythm?.late_pct || 0)).slice(0, 3).map((d) => d.date),
-      meaning: `${lateAvg}% of messages carried local timestamps between 00:00 and 04:59${swings ? `, alongside ${swings} day-to-day index jumps >= 2.2 pts` : ''}. Export timestamps reflect device clock settings and schedules.`,
+      meaning: `${lateAvg}% of your messages were sent after midnight${swings ? `, with ${swings} big mood shifts between back-to-back days` : ''}.`,
       fix: '',
     });
   }

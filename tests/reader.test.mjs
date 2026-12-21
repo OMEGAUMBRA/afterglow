@@ -77,7 +77,7 @@ test('multi-week archive produces neutral observable lenses with evidence dates 
   assert.ok(skel.meta.mediaSummary.omitted >= 1);
   const allCopy = skel.psychology.map((c) => `${c.concept} ${c.source} ${c.meaning} ${c.fix}`).join('\n');
   assert.doesNotMatch(allCopy, /FBI|Gottman|Levine|anxious-avoidant|What helps/i);
-  assert.match(skel.psychology[0].concept, /Message Length|Turn-Taking|Conversation Starts/i);
+  assert.match(skel.psychology[0].concept, /Long Texts|Message Length|Turn-Taking|Conversation Starts/i);
 });
 
 test('local reader adapts cleanly to solo/self-chat archives without romantic assumptions', () => {
