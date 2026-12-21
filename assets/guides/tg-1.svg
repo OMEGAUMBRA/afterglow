@@ -1,28 +1,61 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250" width="360" height="250" fill="none">
-  <defs>
-    <filter id="sh" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.14"/>
-    </filter>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.12"/>
-      <stop offset="100%" stop-color="#0284c7" stop-opacity="0.03"/>
-    </linearGradient>
-  </defs>
-  <rect width="360" height="250" rx="18" fill="url(#bg)"/>
-  <g filter="url(#sh)">
-    <rect x="44" y="20" width="272" height="212" rx="22" fill="#ffffff" stroke="rgba(15,23,42,0.10)" stroke-width="1.5"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 480" width="640" height="480" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <rect width="640" height="480" fill="#ffffff"/>
+  <!-- Desktop window drop shadow -->
+  <rect x="46" y="46" width="552" height="394" rx="16" fill="#000000" opacity="0.14"/>
+  <!-- Telegram Desktop dark window -->
+  <rect x="44" y="40" width="552" height="394" rx="14" fill="#0e1621" stroke="#232e3c" stroke-width="1.5"/>
+  <!-- Title bar -->
+  <rect x="44" y="40" width="552" height="32" rx="14" fill="#17212b"/>
+  <rect x="44" y="58" width="552" height="14" fill="#17212b"/>
+  <circle cx="66" cy="56" r="5.5" fill="#ff5f57"/>
+  <circle cx="84" cy="56" r="5.5" fill="#febc2e"/>
+  <circle cx="102" cy="56" r="5.5" fill="#28c840"/>
+  <text x="320" y="61" text-anchor="middle" fill="#8b9dad" font-size="11.5" font-weight="600">Telegram Desktop</text>
+  <!-- Left sidebar -->
+  <rect x="44" y="72" width="164" height="362" fill="#17212b"/>
+  <line x1="208" y1="72" x2="208" y2="434" stroke="#0e1621" stroke-width="2"/>
+  <rect x="58" y="88" width="136" height="30" rx="15" fill="#242f3d"/>
+  <text x="74" y="107" fill="#6c7d8e" font-size="11.5">Search</text>
+  <!-- Active chat row -->
+  <rect x="44" y="132" width="164" height="58" fill="#2b5278"/>
+  <circle cx="74" cy="161" r="19" fill="#5288c1"/>
+  <text x="74" y="166" text-anchor="middle" fill="#ffffff" font-size="13" font-weight="700">A</text>
+  <text x="102" y="156" fill="#ffffff" font-size="12.5" font-weight="700">Alex</text>
+  <text x="102" y="174" fill="#cbd5e1" font-size="10.5">See you tonight!</text>
+  <!-- Chat header -->
+  <rect x="208" y="72" width="388" height="56" fill="#17212b"/>
+  <line x1="208" y1="128" x2="596" y2="128" stroke="#0e1621" stroke-width="1.5"/>
+  <circle cx="238" cy="100" r="17" fill="#5288c1"/>
+  <circle cx="238" cy="95" r="5" fill="#e2e8f0"/>
+  <path d="M229 109 C229 103 247 103 247 109" fill="#e2e8f0"/>
+  <text x="266" y="96" fill="#ffffff" font-size="13.5" font-weight="700">Alex</text>
+  <text x="266" y="113" fill="#64b5f6" font-size="10.5">online</text>
+  <!-- 3-dot icon -->
+  <g fill="#a4b1be">
+    <circle cx="569" cy="92" r="2.2"/>
+    <circle cx="569" cy="100" r="2.2"/>
+    <circle cx="569" cy="108" r="2.2"/>
   </g>
-  <rect x="148" y="29" width="64" height="5" rx="2.5" fill="#64748b" opacity="0.35"/>
-  <rect x="58" y="42" width="244" height="30" rx="9" fill="#f1f5f9"/>
-  <circle cx="75" cy="57" r="7" fill="#0284c7"/>
-  <text x="89" y="61" font-family="system-ui,-apple-system,sans-serif" font-size="11.5" font-weight="700" fill="#111827">Telegram Desktop</text>
-  <g><rect x="64" y="88" width="232" height="32" rx="9" fill="#f0f9ff" stroke="#bae6fd"/><text x="76" y="108" font-family="system-ui,sans-serif" font-size="10.5" font-weight="700" fill="#0c4a6e">Open chat → Click ⋮ (top right)</text><rect x="60" y="132" width="240" height="34" rx="9" fill="#0284c722" stroke="#0284c7" stroke-width="1.8"/>
-    <text x="78" y="146" font-family="system-ui,sans-serif" font-size="11" font-weight="700" fill="#0f172a">Export chat history</text>
-    <text x="78" y="158" font-family="system-ui,sans-serif" font-size="9" fill="#64748b">Desktop app only (not mobile)</text>
-    <text x="288" y="147" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" fill="#0284c7">›</text><rect x="60" y="172" width="240" height="34" rx="9" fill="#f8fafc" stroke="#e2e8f0" stroke-width="1"/>
-    <text x="78" y="186" font-family="system-ui,sans-serif" font-size="11" font-weight="600" fill="#0f172a">Select single chat or group</text>
-    <text x="78" y="198" font-family="system-ui,sans-serif" font-size="9" fill="#64748b">Secret Chats cannot export</text>
-    <text x="288" y="187" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" fill="#64748b">›</text><circle cx="286" cy="57" r="12" fill="#ef4444" fill-opacity="0.16" stroke="#ef4444" stroke-width="2.2"/><circle cx="286" cy="57" r="4.5" fill="#ef4444"/><text x="180" y="218" text-anchor="middle" font-family="system-ui,sans-serif" font-size="9.5" fill="#64748b">Free app: desktop.telegram.org</text></g>
-  <rect x="250" y="28" width="54" height="19" rx="9.5" fill="#0284c7"/>
-  <text x="277" y="41" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" fill="#ffffff">STEP 1</text>
+  <!-- Dummy chat bubbles -->
+  <rect x="230" y="154" width="166" height="36" rx="12" fill="#182533"/>
+  <rect x="244" y="169" width="110" height="7" rx="3.5" fill="#3a4d60"/>
+  <rect x="378" y="206" width="190" height="36" rx="12" fill="#2b5278"/>
+  <rect x="394" y="221" width="132" height="7" rx="3.5" fill="#7aa6d1"/>
+  <!-- Dropdown menu -->
+  <rect x="366" y="118" width="212" height="196" rx="10" fill="#17212b" stroke="#2f3f52" stroke-width="1.5"/>
+  <g fill="#e2e8f0" font-size="13" font-weight="500">
+    <text x="390" y="150">Search</text>
+    <text x="390" y="186">View profile</text>
+    <text x="390" y="222">Mute notifications</text>
+    <!-- Highlighted item -->
+    <rect x="374" y="238" width="196" height="36" rx="8" fill="#243447"/>
+    <text x="390" y="261" fill="#ffffff" font-weight="700">Export chat history</text>
+    <text x="390" y="296" fill="#f87171">Clear history</text>
+  </g>
+  <!-- Red-pink highlight ring -->
+  <rect x="371" y="235" width="202" height="42" rx="10" fill="none" stroke="#f43f5e" stroke-width="3.5"/>
+  <!-- Crisp pointer cursor -->
+  <g transform="translate(534,264)">
+    <path d="M0 0 L0 21 L5.5 16 L9.5 23 L12.5 21.2 L8.5 14.5 L15 14.5 Z" fill="#0e1621" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>
+  </g>
 </svg>

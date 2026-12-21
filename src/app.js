@@ -129,9 +129,9 @@ const EXPORT_GUIDES = {
     logo: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#FFFFFF" stroke="#000000" stroke-width="1.4" stroke-linejoin="round" d="M12.166 2.5c2.775 0 4.65 1.946 4.922 4.783.095.984-.014 1.787-.096 2.478.268.187.742.28 1.242.192.416-.074.82.133.902.477.08.342-.16.72-.572.885-.474.19-1.08.348-1.444.66-.195.166-.244.442-.033.763.64 1.003 1.703 2.025 3.047 2.546.37.143.553.473.44.822-.116.36-.534.588-1.064.656-.474.06-.92.226-1.093.642-.137.33-.27.716-.752.785-.557.08-1.158-.09-1.855.1-.66.18-1.26.86-2.126 1.375-.433.257-.972.37-1.482.37s-1.05-.113-1.482-.37c-.866-.515-1.466-1.195-2.126-1.375-.697-.19-1.298-.02-1.855-.1-.482-.07-.615-.455-.752-.785-.173-.416-.62-.582-1.093-.642-.53-.068-.948-.296-1.064-.656-.113-.35.07-.68.44-.822 1.344-.52 2.407-1.543 3.047-2.546.21-.32.162-.597-.033-.763-.364-.312-.97-.47-1.444-.66-.412-.165-.653-.543-.572-.885.08-.344.486-.55.902-.477.5.088.974-.005 1.242-.192-.082-.69-.191-1.494-.096-2.478C7.516 4.446 9.391 2.5 12.166 2.5z"/></svg>`,
     note: 'Snapchat only includes saved chats in My Data exports — expired/unsaved messages are not stored by Snapchat.',
     steps: [
-      { img: 'assets/guides/snap-1.svg', title: 'Open My Data settings', desc: 'In Snapchat go to Profile → Settings ⚙️ → My Data, or sign in at accounts.snapchat.com.' },
-      { img: 'assets/guides/snap-real-ui.webp', title: 'Toggle Chat History + JSON', desc: 'Check Chat History and turn on Export JSON files so raw message data is included, then submit.' },
-      { img: 'assets/guides/snap-3.svg', title: 'Drop chat_history.json', desc: 'Download the .zip from your email and drop either the .zip or json/chat_history.json into Afterglow.' },
+      { img: 'assets/guides/snap-1.svg?v=104', title: 'Open My Data settings', desc: 'In Snapchat go to Profile → Settings ⚙️ → My Data, or sign in at accounts.snapchat.com.' },
+      { img: 'assets/guides/snap-step-2.webp?v=104', title: 'Toggle Chat History + JSON', desc: 'Check Chat History and turn on Export JSON files so raw message data is included, then submit.' },
+      { img: 'assets/guides/snap-step-3.webp?v=104', title: 'Drop chat_history.json', desc: 'Download the .zip from your email and drop either the .zip or json/chat_history.json into Afterglow.' },
     ],
   },
   telegram: {
@@ -145,9 +145,9 @@ const EXPORT_GUIDES = {
     logo: `<svg viewBox="0 0 24 24" fill="#ffffff" aria-hidden="true"><path d="M19.86 4.35c.74-.3 1.48.35 1.32 1.13l-2.6 12.66c-.19.9-.93 1.25-1.7.83l-3.83-2.82-1.85 1.78c-.21.21-.39.39-.79.39l.27-3.9 7.1-6.41c.31-.27-.07-.43-.48-.16l-8.77 5.52-3.78-1.18c-.82-.26-.84-.82.17-1.22L19.86 4.35z"/></svg>`,
     note: 'Exporting requires the free Telegram Desktop app (not mobile or web). Secret Chats cannot be exported.',
     steps: [
-      { img: 'assets/guides/tg-1.svg', title: 'Open in Telegram Desktop', desc: 'Open the target chat in Telegram Desktop, click ⋮ in the top right, and choose Export chat history.' },
-      { img: 'assets/guides/tg-real-ui.webp', title: 'Switch to Machine-readable JSON', desc: 'Uncheck large media for speed, switch Format to Machine-readable JSON, and hit Export.' },
-      { img: 'assets/guides/tg-3.svg', title: 'Drop result.json above', desc: 'Open the exported ChatExport folder and drop result.json right into Afterglow.' },
+      { img: 'assets/guides/tg-1.svg?v=104', title: 'Open in Telegram Desktop', desc: 'Open the target chat in Telegram Desktop, click ⋮ in the top right, and choose Export chat history.' },
+      { img: 'assets/guides/tg-step-2.webp?v=104', title: 'Switch to Machine-readable JSON', desc: 'Uncheck large media for speed, switch Format to Machine-readable JSON, and hit Export.' },
+      { img: 'assets/guides/tg-step-3.webp?v=104', title: 'Drop result.json above', desc: 'Open the exported ChatExport folder and drop result.json right into Afterglow.' },
     ],
   },
 };
