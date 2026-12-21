@@ -97,7 +97,7 @@ const EXPORT_GUIDES = {
       { img: 'assets/guides/wa-step-1.webp', title: 'Open menu → Tap More', desc: 'Open the chat, tap ⋮ in the top-right corner, and tap More ▸. (On iPhone, tap the contact name at the top.)' },
       { img: 'assets/guides/wa-step-2.webp', title: 'Tap Export chat', desc: 'Inside the More menu, select Export chat. (On iPhone, scroll down the Contact Info screen to Export Chat.)' },
       { img: 'assets/guides/wa-step-3.webp', title: 'Choose Without media', desc: 'Tap Without media so the file stays tiny and Afterglow reads years of messages in seconds.' },
-      { img: 'assets/guides/wa-4.svg', title: 'Save and drop it above', desc: 'Save the .txt or .zip file to your phone or laptop, then drop it into the box at the top.' },
+      { img: 'assets/guides/wa-4.svg?v=101', title: 'Save and drop it above', desc: 'Save the .txt or .zip file to your phone or laptop, then drop it into the box at the top.' },
     ],
   },
   instagram: {
