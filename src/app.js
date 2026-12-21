@@ -957,10 +957,19 @@ function renderLanding() {
           <div class="url-hint">Works for direct public raw URLs; private Drive or Dropbox links usually block CORS.</div>
         </div>
 
-        <div class="landing-jump-row">
-          <a href="#how-it-works" class="jump-link">How it works ↓</a>
-          <span style="color:var(--dim)">·</span>
-          <a href="#export-guide" class="jump-link">How to export your chat (step-by-step) ↓</a>
+        <div class="quick-export-bar" aria-label="Chat export guides">
+          <div class="qeb-label">
+            <strong>Need your chat file? Tap an app for the step-by-step guide</strong>
+            <a href="#how-it-works" class="jump-link" style="font-size:11.5px">How it works ↓</a>
+          </div>
+          <div class="qeb-pills">
+            ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
+              <button type="button" class="qeb-pill" data-jump-guide="${id}">
+                <span class="qeb-dot" style="background:${g.bg}" aria-hidden="true">${g.logo}</span>
+                <span>${esc(g.name)}</span>
+              </button>
+            `).join('')}
+          </div>
         </div>
       </section>
 
@@ -1113,6 +1122,13 @@ function renderLanding() {
     </div>
   `;
 
+  appEl.querySelectorAll('[data-jump-guide]').forEach((btn) => {
+    btn.onclick = () => {
+      state.guidePlatform = btn.dataset.jumpGuide;
+      render();
+      setTimeout(() => document.getElementById('export-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+    };
+  });
   appEl.querySelectorAll('.platform-tabs [data-guide]').forEach((btn) => {
     btn.onclick = () => {
       state.guidePlatform = btn.dataset.guide;
