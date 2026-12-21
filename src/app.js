@@ -17,7 +17,7 @@ import {
 } from './ai-engine.js?v=29';
 import { askOracle } from './oracle.js?v=35';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
-import { initOneko } from './oneko.js?v=80';
+import { initOneko } from './oneko.js?v=109';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -181,7 +181,7 @@ const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'tr
 const savedEngine = localStorage.getItem('ag_engine');
 const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
 const rawSavedTheme = localStorage.getItem('ag_theme_v90');
-const initialTheme = BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'anime';
+const initialTheme = BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'bubblegum';
 
 const state = {
   parsed: null,
@@ -364,7 +364,7 @@ function renderThemePopover() {
 function setTheme(theme) {
   const legacyMap = { 'verdict-senpai': 'anime', 'verdict-married': 'cafe', 'verdict-chaotic': 'bubblegum', 'verdict-owls': 'cafe', 'verdict-dads': 'cafe', 'verdict-romance': 'anime' };
   const mapped = legacyMap[theme] || theme;
-  const normalized = THEME_MAP[mapped] ? mapped : 'anime';
+  const normalized = THEME_MAP[mapped] ? mapped : 'bubblegum';
   state.theme = normalized;
   document.documentElement.setAttribute('data-theme', normalized);
   state.baseTheme = normalized;
@@ -1139,7 +1139,6 @@ function renderLanding() {
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('file-input');
   document.getElementById('hero-splash')?.addEventListener('click', (e) => { e.stopPropagation(); cycleSplash(e.currentTarget); });
-  appEl.querySelectorAll('.preview-theme-strip [data-th]').forEach((b) => { b.onclick = () => setTheme(b.dataset.th); });
   document.getElementById('btn-choose')?.addEventListener('click', (e) => { e.stopPropagation(); fi?.click(); });
   dz?.addEventListener('click', () => fi?.click());
   if (fi) fi.onchange = (e) => handleFiles(e.target.files);

@@ -27,8 +27,8 @@ const SKINS = {
 export function initOneko() {
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
 
-  let skin = localStorage.getItem('ag_neko_skin_v80') || 'classic';
-  if (!SKINS[skin]) skin = 'classic';
+  let skin = localStorage.getItem('ag_neko_skin_v80') || 'maia';
+  if (!SKINS[skin]) skin = 'maia';
 
   const nekoEl = document.createElement('div');
   nekoEl.id = 'oneko';
@@ -48,7 +48,7 @@ export function initOneko() {
   let idleAnimation = null;
   let idleAnimationFrame = 0;
   let lastTimestamp = 0;
-  let enabled = localStorage.getItem('ag_neko_v80') === 'on';
+  let enabled = localStorage.getItem('ag_neko_v80') !== 'off';
 
   const setSprite = (name, frame) => {
     const list = SPRITE_SETS[name] || SPRITE_SETS.idle;

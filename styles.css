@@ -1067,7 +1067,7 @@ a { color: var(--accent); }
 .bubble.you { background: var(--accent-soft); border: 1px solid var(--border-strong); border-bottom-right-radius: 5px; justify-self: end; color: var(--text); }
 
 .preview-theme-strip {
-  display: flex;
+  display: none !important;
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
