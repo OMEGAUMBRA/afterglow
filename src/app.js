@@ -610,6 +610,8 @@ async function finalizeSkeleton(youName, partnerName) {
   state.timelineLimit = 25;
   state.monthFilter = 'all';
   state.parsingBusy = true;
+  const startedAt = performance.now();
+  window.__afterglowIntro?.showProcessing?.(state.parsed?.messages?.length || 0);
   render();
   try {
     state.skeleton = await runWorkerBuild({
@@ -622,8 +624,11 @@ async function finalizeSkeleton(youName, partnerName) {
     });
     state.oracleLog = [];
     await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
+    const elapsed = performance.now() - startedAt;
+    if (elapsed < 1050) await new Promise((r) => setTimeout(r, 1050 - elapsed));
   } finally {
     state.parsingBusy = false;
+    window.__afterglowIntro?.hideProcessing?.();
     render();
   }
 }
