@@ -59,12 +59,12 @@ const savedRawTheme = localStorage.getItem('ag_theme');
 const initialTheme = savedRawTheme === 'night' ? 'midnight' : (BASE_THEMES.includes(savedRawTheme) ? savedRawTheme : 'midnight');
 
 const SPLASH_FACTS = [
-  'Data stays on your device!',
-  '9 atmospheres — tap a dot!',
-  'Pull the Ripcord for a random day!',
-  'Zero sign-up needed!',
-  'Verdict roulette unlocked inside!',
-  'Tap anywhere — cat follows!',
+  'No upload, no account',
+  '9 color themes below',
+  'Pull Ripcord for a random day',
+  'Click any underlined quote',
+  'Optional verdict tab inside',
+  'Tap anywhere for the cat',
 ];
 
 const ROULETTE_LABELS = [
@@ -206,12 +206,12 @@ function setTheme(theme) {
     localStorage.setItem('ag_theme', normalized);
   }
   const themeColors = {
-    midnight: '#07080c', sakura: '#0c070b', cyber: '#030508', csm: '#09070a',
+    midnight: '#0b0812', sakura: '#0c070b', cyber: '#030508', csm: '#09070a',
     ironman: '#070507', spiderman: '#04050a', aot: '#050a08', slate: '#13161d',
     bubblegum: '#f6f4ef', paper: '#f6f3ec',
   };
   const metaTheme = document.querySelector('meta[name="theme-color"]');
-  if (metaTheme) metaTheme.setAttribute('content', themeColors[normalized] || '#07080c');
+  if (metaTheme) metaTheme.setAttribute('content', themeColors[normalized] || '#0b0812');
   document.querySelectorAll('.th-btn').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
@@ -315,18 +315,13 @@ function buildDayLineGraph(container, allDays) {
   const photoRing = getComputedStyle(document.documentElement).getPropertyValue('--photo-ring').trim() || '#a855f7';
   const defs = el('defs', {});
   const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
-  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.32' }, grad);
-  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.02' }, grad);
-  const glow = el('filter', { id: 'ag-line-glow', x: '-10%', y: '-30%', width: '120%', height: '160%' }, defs);
-  el('feGaussianBlur', { stdDeviation: '3.2', result: 'blur' }, glow);
-  const merge = el('feMerge', {}, glow);
-  el('feMergeNode', { in: 'blur' }, merge);
-  el('feMergeNode', { in: 'SourceGraphic' }, merge);
+  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.2' }, grad);
+  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.01' }, grad);
 
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
     el('line', { x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, stroke: 'rgba(148,163,184,0.16)', 'stroke-dasharray': '2 4' });
-    const t = el('text', { x: PAD_L - 8, y: y + 3, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-family': 'Inter, -apple-system, sans-serif' });
+    const t = el('text', { x: PAD_L - 8, y: y + 3, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
     t.textContent = v;
   });
 
@@ -343,7 +338,7 @@ function buildDayLineGraph(container, allDays) {
       const firstX = xAt(seg[0]).toFixed(1);
       const lastX = xAt(seg[seg.length - 1]).toFixed(1);
       el('path', { d: `${pts} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`, fill: 'url(#ag-area-grad)' });
-      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', filter: 'url(#ag-line-glow)' });
+      el('path', { class: 'ag-line-anim', d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.4', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     }
     seg = [];
   };
@@ -379,7 +374,7 @@ function buildDayLineGraph(container, allDays) {
     const showTick = isSel || (i % labelEvery === 0 && (labelEvery === 1 || selIdx < 0 || Math.abs(i - selIdx) >= 2));
     if (showTick) {
       const lbl = new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '600' : '400', 'font-family': 'Inter, -apple-system, sans-serif' });
+      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '600' : '400', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
       t.textContent = lbl;
     }
     if ((d.photos || []).length > 0) {
@@ -590,9 +585,9 @@ function renderLanding() {
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
-        <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>100% local · WhatsApp &amp; Instagram exports</div>
-        <h1>Your chat history, remembered <span class="hl">as a story</span></h1>
-        <p>Turn an exported chat into a moody timeline, glowing rhythm curves, searchable threads, and an optional Wrapped-style verdict. Everything stays on your device.</p>
+        <div class="eyebrow">Runs in your browser — WhatsApp and Instagram exports stay on this device</div>
+        <h1>Every late-night chat, kept <span class="hl">like a notebook</span></h1>
+        <p>Drop an export to read it day by day, see when you actually talk, search old threads, and pull up exact quotes. Nothing leaves this device.</p>
 
         <div class="dropzone" id="dropzone" tabindex="0">
           <div class="dropzone-top">
@@ -612,16 +607,13 @@ function renderLanding() {
           <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
         </div>
 
-        <details class="link-disclosure">
-          <summary>Or import from a public link (best-effort)</summary>
-          <div class="url-card" style="margin-bottom:0">
-            <div class="card-sub">Works with direct public raw links (.txt, .json, .zip). Google Drive, Dropbox, and private links usually block browser CORS access.</div>
-            <form class="url-form" id="url-form">
-              <input class="input" id="inp-chat-url" placeholder="https://raw.githubusercontent.com/.../sample_chat.txt" />
-              <button class="btn-secondary" type="submit" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
-            </form>
-          </div>
-        </details>
+        <div class="url-row">
+          <form class="url-form" id="url-form">
+            <input class="input" id="inp-chat-url" placeholder="Paste a public raw link (.txt, .json, .zip)" />
+            <button class="btn-secondary" type="submit" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
+          </form>
+          <div class="card-sub" style="margin-top:6px;font-size:12px">Best-effort for direct public raw URLs; Drive, Dropbox, and private links usually block CORS.</div>
+        </div>
       </section>
 
       <div class="preview-col">
@@ -638,7 +630,7 @@ function renderLanding() {
                   </linearGradient>
                 </defs>
                 <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26L320 52L0 52Z" fill="url(#pvGrad)"/>
-                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="filter:drop-shadow(0 0 7px var(--accent))"/>
+                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
                 <circle cx="172" cy="10" r="6" fill="none" stroke="var(--photo-ring)" stroke-width="1.6" opacity="0.85"/>
                 <circle cx="172" cy="10" r="3.6" fill="#FFFFFF"/>
               </svg>
@@ -658,16 +650,16 @@ function renderLanding() {
         </aside>
         <div class="preview-themes">
           <span class="mono" style="font-size:11px">Preview atmosphere</span>
-          <div class="theme-dots" role="group" aria-label="Preview theme">
-            <button class="th-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" title="Midnight" style="--sw:#ff6b9d"></button>
-            <button class="th-btn ${state.theme === 'sakura' ? 'active' : ''}" data-th="sakura" title="Sakura" style="--sw:#f472b6"></button>
-            <button class="th-btn ${state.theme === 'cyber' ? 'active' : ''}" data-th="cyber" title="Cyber" style="--sw:#22d3ee"></button>
-            <button class="th-btn ${state.theme === 'csm' ? 'active' : ''}" data-th="csm" title="Chainsaw Man" style="--sw:#e11d48"></button>
-            <button class="th-btn ${state.theme === 'ironman' ? 'active' : ''}" data-th="ironman" title="Iron Man" style="--sw:#f59e0b"></button>
-            <button class="th-btn ${state.theme === 'spiderman' ? 'active' : ''}" data-th="spiderman" title="Spider-Man" style="--sw:#ef4444"></button>
-            <button class="th-btn ${state.theme === 'aot' ? 'active' : ''}" data-th="aot" title="Survey Corps" style="--sw:#10b981"></button>
-            <button class="th-btn ${state.theme === 'bubblegum' ? 'active' : ''}" data-th="bubblegum" title="Pop" style="--sw:#ff5c00"></button>
-            <button class="th-btn ${state.theme === 'paper' ? 'active' : ''}" data-th="paper" title="Paper" style="--sw:#e6dfd3"></button>
+          <div class="theme-chips" role="group" aria-label="Preview theme">
+            <button class="th-btn ${state.theme === 'midnight' ? 'active' : ''}" data-th="midnight" style="--sw:#ff6b9d">Midnight</button>
+            <button class="th-btn ${state.theme === 'sakura' ? 'active' : ''}" data-th="sakura" style="--sw:#f472b6">Sakura</button>
+            <button class="th-btn ${state.theme === 'cyber' ? 'active' : ''}" data-th="cyber" style="--sw:#22d3ee">Cyber</button>
+            <button class="th-btn ${state.theme === 'csm' ? 'active' : ''}" data-th="csm" style="--sw:#e11d48">CSM</button>
+            <button class="th-btn ${state.theme === 'ironman' ? 'active' : ''}" data-th="ironman" style="--sw:#f59e0b">Iron Man</button>
+            <button class="th-btn ${state.theme === 'spiderman' ? 'active' : ''}" data-th="spiderman" style="--sw:#ef4444">Spider</button>
+            <button class="th-btn ${state.theme === 'aot' ? 'active' : ''}" data-th="aot" style="--sw:#10b981">Survey</button>
+            <button class="th-btn ${state.theme === 'bubblegum' ? 'active' : ''}" data-th="bubblegum" style="--sw:#ff5c00">Pop</button>
+            <button class="th-btn ${state.theme === 'paper' ? 'active' : ''}" data-th="paper" style="--sw:#e6dfd3">Paper</button>
           </div>
         </div>
       </div>
@@ -675,20 +667,20 @@ function renderLanding() {
 
     <section class="feature-bento" aria-label="Key features">
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-        <strong>100% Local</strong>Parses in a Web Worker &amp; saves in IndexedDB. Zero accounts or uploads.
+        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+        <strong>Stays on device</strong>Parses in a Web Worker and saves in IndexedDB. No accounts or uploads.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
-        <strong>Pulse Timeline</strong>Glowing day curve, photo markers, inline quote drawers &amp; Ripcord jump.
+        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></span>
+        <strong>Day-by-day timeline</strong>Activity curve, photo markers, inline quote drawers, and Ripcord jump.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg></span>
-        <strong>What are we? Verdict</strong>Opt-in archetype roulette, confetti burst, mood theme morph &amp; Chat Quiz.
+        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.5 1.5c0 1.5-2 2-2 3.5"/><circle cx="12" cy="17" r=".5" fill="currentColor"/></svg></span>
+        <strong>Verdict &amp; quiz</strong>Optional archetype roulette, confetti reveal, and a shareable chat quiz.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-        <strong>Oracle &amp; Coach</strong>Evidence-backed search, clickable date citations &amp; reflection prompts.
+        <span class="feat-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+        <strong>Search &amp; Oracle</strong>Ask about timing, shifts, or exact dates with clickable citations.
       </div>
     </section>
   `;
@@ -918,6 +910,7 @@ function renderTimeline() {
           <h1 class="horizon-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
           <div class="mode-strip" role="group" aria-label="Chat context mode">
             ${modes.map(([id, lbl]) => `<button class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+            ${(() => { const mm = moodMeta(s); return `<span class="mood-pill" title="${esc(mm.label)}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;color:var(--muted)"><span aria-hidden="true">${mm.emoji}</span><span>${esc(mm.label.split(' — ')[0])}</span></span>`; })()}
           </div>
         </div>
         <div class="row-gap" style="gap:10px">
@@ -952,7 +945,7 @@ function renderTimeline() {
       <div class="kpi-cell">
         <div class="kpi-lbl">Story &amp; Habits</div>
         <div class="kpi-val" style="font-size:15px;line-height:1.35;margin-top:2px">${s.insufficientData ? 'Short sample' : `${s.psychology?.length || 0} lenses ready`}</div>
-        <button class="signal-link" id="btn-goto-story">Open Story &amp; Insights →</button>
+        <button class="signal-link" id="btn-goto-story">Open Story &amp; Insights</button>
       </div>
     </div>
 
@@ -1135,6 +1128,7 @@ function renderStory() {
           <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
           <h1 class="horizon-title">Story &amp; insights</h1>
         </div>
+        <button class="signal-link" id="btn-goto-verdict" style="white-space:nowrap">What are we? Verdict &amp; Chat Quiz</button>
       </div>
       ${(() => { const mm = moodMeta(s); return `<div class="mood-banner" style="margin-top:12px"><div class="row-gap" style="gap:10px;flex-wrap:nowrap"><span class="mood-emoji">${mm.emoji}</span><span>${esc(mm.label)}</span></div></div>`; })()}
       ${s.arc?.summary ? `<p class="horizon-summary">${esc(s.arc.summary)}</p>` : ''}
@@ -1226,9 +1220,9 @@ function renderStory() {
             ${s.arc?.metrics ? `
               <div class="milestone-grid">
                 <div class="milestone-btn" style="cursor:default"><div class="milestone-val">${s.arc.metrics.longestStreak}d</div><div class="milestone-lbl">Longest streak</div></div>
-                <button class="milestone-btn" data-jump="${s.arc.metrics.biggestFlood.date}"><div class="milestone-val">${s.arc.metrics.biggestFlood.total}</div><div class="milestone-lbl">Busiest day (${s.arc.metrics.biggestFlood.date.slice(5)}) →</div></button>
+                <button class="milestone-btn" data-jump="${s.arc.metrics.biggestFlood.date}"><div class="milestone-val">${s.arc.metrics.biggestFlood.total}</div><div class="milestone-lbl">Busiest day (${s.arc.metrics.biggestFlood.date.slice(5)})</div></button>
                 <div class="milestone-btn" style="cursor:default"><div class="milestone-val">${s.arc.metrics.nightOwlAvg}%</div><div class="milestone-lbl">00:00–04:59 share</div></div>
-                ${s.arc.metrics.whiplash ? `<button class="milestone-btn" data-jump="${s.arc.metrics.whiplash.date}"><div class="milestone-val">${s.arc.metrics.whiplash.drop}</div><div class="milestone-lbl">Index dip (${s.arc.metrics.whiplash.date.slice(5)}) →</div></button>` : ''}
+                ${s.arc.metrics.whiplash ? `<button class="milestone-btn" data-jump="${s.arc.metrics.whiplash.date}"><div class="milestone-val">${s.arc.metrics.whiplash.drop}</div><div class="milestone-lbl">Index dip (${s.arc.metrics.whiplash.date.slice(5)})</div></button>` : ''}
               </div>
             ` : ''}
           </div>
@@ -1428,7 +1422,7 @@ function renderVerdict() {
         </header>
         <div class="verdict-roulette" role="status" aria-live="polite">
           <div class="roulette-ring" aria-hidden="true"></div>
-          <div class="mono" style="color:#0F0F0F;font-weight:700">Reading message balance, peaks &amp; banter...</div>
+          <div class="mono" style="color:var(--muted);font-weight:600">Reading message balance, peaks &amp; banter...</div>
           <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinText)}</div>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
@@ -1445,7 +1439,7 @@ function renderVerdict() {
         </header>
         <div class="verdict-locked">
           <div class="card-title" style="font-size:20px">Ready to see the verdict?</div>
-          <p class="card-sub" style="max-width:440px;color:#0F0F0F">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it plays the roulette and shifts the app theme to match.</p>
+          <p class="card-sub" style="max-width:440px;color:var(--muted)">We matched your message balance, reply timing, and banter cues to a playful Wrapped-style archetype with real chat receipts. Revealing it plays the roulette and shifts the app theme to match.</p>
           <button class="btn-primary" id="btn-reveal-verdict" style="margin-top:6px">Reveal verdict</button>
         </div>
       </div>
@@ -1574,6 +1568,7 @@ function bindDashboardEvents() {
     setTimeout(() => jumpToDate(pick.date), 260);
   });
   document.getElementById('btn-goto-story')?.addEventListener('click', () => { state.tab = 'story'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  document.getElementById('btn-goto-verdict')?.addEventListener('click', () => { state.tab = 'verdict'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-load-more')?.addEventListener('click', () => { state.timelineLimit += 25; render(); });
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
