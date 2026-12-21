@@ -410,6 +410,135 @@ function cycleSplash(el) {
   }
 }
 
+function verdictCrestSvg(kind = 'locked') {
+  const shapes = {
+    locked: `<path d="M32 6L52 24L32 58L12 24L32 6Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.75)" stroke-width="1.4"/><path d="M12 24H52M32 6L24 24L32 58L40 24L32 6Z" stroke="rgba(255,255,255,0.42)" stroke-width="1.1" fill="none"/>`,
+    owls: `<path d="M40 10a22 22 0 1 0 14 38.8A18 18 0 1 1 40 10Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.75)" stroke-width="1.4"/><circle cx="44" cy="20" r="2.2" fill="#fff"/><path d="M50 14l1.2 3.2L54.4 18.4l-3.2 1.2L50 22.8l-1.2-3.2-3.2-1.2 3.2-1.2Z" fill="#fff"/>`,
+    romance: `<path d="M32 54C12 40 8 28 8 20.5A12.5 12.5 0 0 1 32 15.2a12.5 12.5 0 0 1 24 5.3C56 28 52 40 32 54Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4"/><path d="M18 22a6 6 0 0 1 6-6" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+    chaotic: `<path d="M36 6L12 36h17l-4 22 27-32H34L36 6Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.8)" stroke-width="1.4" stroke-linejoin="round"/>`,
+    senpai: `<path d="M32 6l6.8 18.2L58 31l-19.2 6.8L32 56l-6.8-18.2L6 31l19.2-6.8L32 6Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.82)" stroke-width="1.3"/><circle cx="32" cy="31" r="4.2" fill="#fff"/>`,
+    married: `<circle cx="24" cy="33" r="14" fill="none" stroke="url(#vc-grad)" stroke-width="5"/><circle cx="40" cy="33" r="14" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="3.6"/><circle cx="40" cy="33" r="14" fill="none" stroke="url(#vc-grad)" stroke-width="2.2"/>`,
+    default: `<path d="M32 7l7.5 15.2L56 24.6 44 36.2 46.8 53 32 45 17.2 53 20 36.2 8 24.6l16.5-2.4L32 7Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4" stroke-linejoin="round"/>`,
+  };
+  const body = shapes[kind] || shapes.default;
+  const uid = `vc-${kind}`;
+  return `<svg class="verdict-crest-svg" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="${uid}" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#fff8e1"/>
+        <stop offset="38%" stop-color="var(--accent-3, #ffd166)"/>
+        <stop offset="76%" stop-color="var(--accent, #ff6b2b)"/>
+        <stop offset="100%" stop-color="var(--accent-2, #3b82f6)"/>
+      </linearGradient>
+    </defs>
+    ${body.replace(/vc-grad/g, uid)}
+  </svg>`;
+}
+
+function verdictCrestKind(id = '') {
+  if (id === 'overthinkers' || id === 'night-owls') return 'owls';
+  if (id === 'married-already' || id === 'soft-romance') return 'romance';
+  if (id === 'chaotic-besties') return 'chaotic';
+  if (id === 'senpai-kohai') return 'senpai';
+  if (id === 'old-married') return 'married';
+  return 'default';
+}
+
+function spawnSparklers(originEl) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const canvas = document.createElement('canvas');
+  canvas.className = 'sparkler-canvas';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  canvas.width = Math.round(W * dpr);
+  canvas.height = Math.round(H * dpr);
+  canvas.style.cssText = `position:fixed;inset:0;width:${W}px;height:${H}px;pointer-events:none;z-index:9999;`;
+  document.body.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+
+  const rect = originEl?.getBoundingClientRect?.();
+  const ox = rect ? rect.left + rect.width / 2 : W / 2;
+  const oy = rect ? rect.top + rect.height * 0.36 : H * 0.42;
+
+  const palettes = {
+    bubblegum: ['#fffdf4', '#ffe599', '#ff9e44', '#ff5ca8', '#7cc4ff'],
+    anime:     ['#fff9fc', '#ffd6ea', '#f472b6', '#fde68a', '#93c5fd'],
+    cafe:      ['#fff8eb', '#f6d594', '#e07a5f', '#d4a373', '#a3cbb8'],
+  };
+  const colors = palettes[state.theme] || palettes.bubblegum;
+  const particles = [];
+
+  for (let i = 0; i < 120; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const speed = (i < 42 ? 1.8 + Math.random() * 5.2 : 3.2 + Math.random() * 8.6);
+    particles.push({
+      x: ox + (Math.random() - 0.5) * 18,
+      y: oy + (Math.random() - 0.5) * 14,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - (1.8 + Math.random() * 2.2),
+      life: 1,
+      decay: 0.008 + Math.random() * 0.012,
+      size: 1.2 + Math.random() * 2.4,
+      color: colors[i % colors.length],
+      twinkle: Math.random() * Math.PI * 2,
+      trail: [],
+    });
+  }
+
+  let rafId = 0;
+  function frame() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'lighter';
+    let alive = 0;
+    for (const p of particles) {
+      if (p.life <= 0) continue;
+      alive += 1;
+      p.trail.push([p.x, p.y]);
+      if (p.trail.length > 6) p.trail.shift();
+      p.vx *= 0.975;
+      p.vy = p.vy * 0.978 + 0.14;
+      p.x += p.vx;
+      p.y += p.vy;
+      p.life -= p.decay;
+      p.twinkle += 0.28;
+      const alpha = Math.max(0, p.life * (0.65 + 0.35 * Math.sin(p.twinkle)));
+
+      if (p.trail.length > 1) {
+        ctx.beginPath();
+        ctx.moveTo(p.trail[0][0], p.trail[0][1]);
+        for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k][0], p.trail[k][1]);
+        ctx.strokeStyle = p.color;
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.lineWidth = p.size * 0.75;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      ctx.globalAlpha = alpha;
+      const r = p.size * (0.9 + 0.35 * Math.sin(p.twinkle));
+      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.2);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.32, p.color);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, r * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    if (alive > 0) {
+      rafId = requestAnimationFrame(frame);
+    } else {
+      cancelAnimationFrame(rafId);
+      canvas.remove();
+    }
+  }
+  rafId = requestAnimationFrame(frame);
+  setTimeout(() => { cancelAnimationFrame(rafId); canvas.remove(); }, 3400);
+}
+
 function spawnConfetti() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
@@ -1851,12 +1980,14 @@ function renderVerdict() {
     return `
       <div class="verdict-stage">
         <div class="verdict-roulette-card" role="status" aria-live="polite">
-          <div class="mono" style="margin-bottom:14px">ghumi ghumi tantaraaaaa...</div>
-          <div class="roulette-wheel">
-            <span class="roulette-emoji" id="roulette-emoji">${state.verdictSpinItem.emoji}</span>
+          <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="verdict-kicker" style="margin-bottom:14px">Reading your vibe…</div>
+          <div class="roulette-wheel roulette-wheel-luxe">
+            <span class="roulette-halo" aria-hidden="true"></span>
+            <span class="roulette-core">${verdictCrestSvg(verdictCrestKind(state.verdictSpinItem?.id || 'locked'))}</span>
           </div>
           <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinItem.label)}</div>
-          <p class="card-sub" style="margin-top:8px">Checking your late-night texts, reply speed &amp; inside jokes...</p>
+          <p class="card-sub" style="margin-top:8px">Scanning your late-night texts, reply speed &amp; inside jokes…</p>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
       </div>
@@ -1867,11 +1998,12 @@ function renderVerdict() {
     return `
       <div class="verdict-stage">
         <div class="verdict-locked-card">
-          <div class="spotlight-icon" aria-hidden="true">🎭</div>
+          <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="verdict-crest-wrap" aria-hidden="true">${verdictCrestSvg('locked')}</div>
           <div class="mono" style="margin-bottom:8px">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
           <h1 class="verdict-lock-title">Do you want to find out?</h1>
           <p class="verdict-lock-sub">We keep this hidden so nothing gets spoiled on other pages. Tap below to spin the wheel, pull real quotes from your chat, and see your match.</p>
-          <button type="button" class="btn-primary" id="btn-reveal-verdict" style="padding:13px 28px;font-size:15px">🎡 Reveal verdict</button>
+          <button type="button" class="btn-primary btn-reveal-luxe" id="btn-reveal-verdict" style="padding:13px 30px;font-size:15px">Reveal verdict</button>
         </div>
       </div>
     `;
@@ -1882,8 +2014,9 @@ function renderVerdict() {
   return `
     <div class="verdict-stage">
       <section class="verdict-poster-card${popCls}">
+        <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="row-between" style="position:relative;z-index:1">
-          <span class="verdict-kicker">${esc(v.themeLabel)} world</span>
+          <span class="verdict-kicker">${esc(v.themeLabel)} match</span>
           <div class="row-gap">
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
@@ -1893,7 +2026,7 @@ function renderVerdict() {
         </div>
 
         <div class="verdict-hero-center">
-          <div class="verdict-big-emoji" aria-hidden="true">${verdictEmoji(v.id)}</div>
+          <div class="verdict-crest-wrap verdict-crest-lg" aria-hidden="true">${verdictCrestSvg(verdictCrestKind(v.id))}</div>
           <h1 class="verdict-title">${esc(v.title)}</h1>
           <p class="verdict-tagline">${esc(v.tagline)}</p>
           ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
@@ -2345,10 +2478,10 @@ function bindDashboardEvents() {
       step += 1;
       state.verdictSpinItem = ROULETTE_ITEMS[step % ROULETTE_ITEMS.length];
       const txtEl = document.getElementById('roulette-text');
-      const emoEl = document.getElementById('roulette-emoji');
+      const coreEl = document.querySelector('.roulette-core');
       if (txtEl) txtEl.textContent = state.verdictSpinItem.label;
-      if (emoEl) emoEl.textContent = state.verdictSpinItem.emoji;
-    }, 125);
+      if (coreEl) coreEl.innerHTML = verdictCrestSvg(verdictCrestKind(state.verdictSpinItem.id || ['owls', 'romance', 'chaotic', 'senpai', 'married'][step % 5]));
+    }, 145);
     setTimeout(() => {
       clearInterval(spinTimer);
       state.verdictAnimating = false;
@@ -2357,7 +2490,7 @@ function bindDashboardEvents() {
       const v = state.skeleton?.verdict;
       if (v?.themeId) setTheme(v.themeId);
       render();
-      spawnConfetti();
+      spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
       setTimeout(() => { state.verdictJustRevealed = false; }, 750);
     }, 1600);
   });
