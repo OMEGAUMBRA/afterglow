@@ -414,7 +414,12 @@ function spawnConfetti() {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   const layer = document.createElement('div');
   layer.className = 'confetti-layer';
-  const colors = ['#ff6b9d', '#3b82f6', '#ffe066', '#34d399', '#ff6b2b', '#c084fc'];
+  const palettes = {
+    anime:     ['#ec4899', '#f472b6', '#3b82f6', '#fde047', '#fbcfe8'],
+    bubblegum: ['#ff6b2b', '#ff5ca8', '#3b82f6', '#4ade80', '#ffe066'],
+    cafe:      ['#e07a5f', '#f2cc8f', '#81b29a', '#f7efe6', '#d4a373'],
+  };
+  const colors = palettes[state.theme] || palettes.bubblegum;
   for (let i = 0; i < 42; i++) {
     const p = document.createElement('span');
     p.className = 'confetti-piece';
@@ -428,6 +433,32 @@ function spawnConfetti() {
   }
   document.body.appendChild(layer);
   setTimeout(() => layer.remove(), 3000);
+}
+
+function typingBubbleHtml(label = 'Thinking...') {
+  return `<div class="msg-bot msg-typing" role="status" aria-label="${esc(label)}"><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="typing-lbl">${esc(label)}</span></div>`;
+}
+
+function animateStatCounters(root) {
+  if (!root || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    root?.querySelectorAll('[data-count-to]').forEach((el) => {
+      el.textContent = `${Number(el.dataset.countTo).toLocaleString()}${el.dataset.suffix || ''}`;
+    });
+    return;
+  }
+  root.querySelectorAll('[data-count-to]').forEach((el) => {
+    const target = Number(el.dataset.countTo) || 0;
+    const suffix = el.dataset.suffix || '';
+    const start = performance.now();
+    const dur = 500;
+    const tick = (now) => {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = `${Math.round(target * eased).toLocaleString()}${suffix}`;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
 }
 
 function jumpToDate(dateStr) {
@@ -494,7 +525,7 @@ function buildDayLineGraph(container, allDays) {
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
     el('line', { x1: PAD_L, y1: y, x2: W - PAD_R, y2: y, stroke: 'rgba(148,163,184,0.18)', 'stroke-dasharray': '2 4' });
-    const t = el('text', { x: PAD_L - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
+    const t = el('text', { x: PAD_L - 8, y: y + 4, 'text-anchor': 'end', fill: 'var(--dim)', 'font-size': '11', 'font-weight': '600', 'font-family': 'DM Sans, system-ui, sans-serif' });
     t.textContent = v;
   });
 
@@ -540,7 +571,7 @@ function buildDayLineGraph(container, allDays) {
     const showTick = isSel || (i % labelEvery === 0 && (labelEvery === 1 || selIdx < 0 || Math.abs(i - selIdx) >= 2));
     if (showTick) {
       const lbl = new Date(`${d.date}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '700' : '400', 'font-family': 'JetBrains Mono, ui-monospace, monospace' });
+      const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '700' : '500', 'font-family': 'DM Sans, system-ui, sans-serif' });
       t.textContent = lbl;
     }
     if ((d.photos || []).length > 0) {
@@ -760,11 +791,11 @@ function renderMuseDrawer() {
 
   if (museLogEl) {
     if (!state.oracleLog.length) {
-      museLogEl.innerHTML = `<div class="oracle-empty" style="font-size:12.5px">Ask about any date, emoji spike, or switch to <strong>Reflection Coach</strong> — answers stay right here over the page you're viewing.</div>`;
+      museLogEl.innerHTML = `<div class="oracle-empty" style="font-size:12.5px">Ask about any day, top emoji, or switch to <strong>Reflection Coach</strong> — answers pop up right here.</div>`;
     } else {
       museLogEl.innerHTML = state.oracleLog.map((m) => `
         <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
-      `).join('') + (state.oracleBusy ? `<div class="msg-bot" style="opacity:.7">Thinking...</div>` : '');
+      `).join('') + (state.oracleBusy ? typingBubbleHtml('Thinking') : '');
       museLogEl.scrollTop = museLogEl.scrollHeight;
       museLogEl.querySelectorAll('[data-jump]').forEach((btn) => {
         btn.onclick = () => {
@@ -1215,8 +1246,8 @@ function renderAiPanel() {
   const pInfo = providerInfo();
   const enrichedCount = s.days.filter((d) => d.aiEnriched).length;
   const statusLine = state.aiStatus || (enrichedCount
-    ? `${enrichedCount}/${s.days.length} days rewritten with AI · ${pInfo.badge}`
-    : `${pInfo.badge} · Optional AI summaries off by default`);
+    ? `${enrichedCount} of ${s.days.length} days refreshed with AI · ${pInfo.badge}`
+    : `${pInfo.badge} · AI summaries are off unless you turn them on`);
   return `
     <div class="ai-bar">
       <div class="row-gap" style="min-width:0">
@@ -1227,40 +1258,40 @@ function renderAiPanel() {
         <button type="button" class="btn-ghost" id="btn-ai-cfg" style="padding:5px 11px;font-size:12px">AI &amp; privacy</button>
         ${state.aiBusy
           ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>`
-          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">Polish with AI</button>`}
+          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">Refresh with AI</button>`}
       </div>
       ${state.aiBusy || state.aiPct > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
       ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
       ${state.showAiSettings ? `
         <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:12px">
           <div class="row-gap">
-            <label class="mono" style="min-width:110px">AI provider</label>
+            <label class="mono" style="min-width:110px">AI option</label>
             <select class="select" id="sel-engine" style="max-width:320px">
-              <option value="local" ${state.engine === 'local' ? 'selected' : ''}>Local only (default · stays on device)</option>
-              <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Chrome on-device AI (if supported)</option>
-              <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini API (sends to Google)</option>
-              <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Custom Cloudflare Worker</option>
-              <option value="puter" ${state.engine === 'puter' ? 'selected' : ''}>Puter cloud AI (third-party)</option>
+              <option value="local" ${state.engine === 'local' ? 'selected' : ''}>On this device only (default · private)</option>
+              <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Built-in Chrome AI (if available)</option>
+              <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini (shares chat lines)</option>
+              <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Your own server link</option>
+              <option value="puter" ${state.engine === 'puter' ? 'selected' : ''}>Puter AI (external service)</option>
             </select>
           </div>
-          <div class="card-sub" style="font-size:12px">Active target: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)}</div>
+          <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)}</div>
           <div style="display:grid;gap:6px">
             <div class="row-gap">
               <label class="mono" style="min-width:110px">Gemini key</label>
-              <input class="input" id="inp-gemini" type="password" style="flex:1;min-width:180px" placeholder="Optional API key (session memory by default)" value="${esc(state.geminiKey)}" />
+              <input class="input" id="inp-gemini" type="password" style="flex:1;min-width:180px" placeholder="Optional key (clears when tab closes)" value="${esc(state.geminiKey)}" />
               ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button type="button" class="btn-xs" id="btn-clear-gemini">Clear key</button>` : ''}
             </div>
             <label class="card-sub" style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
               <input type="checkbox" id="chk-persist-gemini" ${state.persistGeminiKey ? 'checked' : ''} />
-              Remember key in browser localStorage across refreshes (unchecked = cleared when tab closes)
+              Keep this key saved on this device (unchecked = forgotten when you close this tab)
             </label>
           </div>
           <div class="row-gap">
-            <label class="mono" style="min-width:110px">Worker URL</label>
-            <input class="input" id="inp-worker" style="flex:1;min-width:180px" placeholder="Optional self-hosted Cloudflare Worker URL" value="${esc(state.workerUrl)}" />
+            <label class="mono" style="min-width:110px">Server link</label>
+            <input class="input" id="inp-worker" style="flex:1;min-width:180px" placeholder="Optional custom server link" value="${esc(state.workerUrl)}" />
           </div>
           <div class="row-gap">
-            <button type="button" class="btn-ghost" id="btn-copy-json">${state.showClipboardModal ? 'Hide' : 'Use'} manual copy-paste packet (no API key)</button>
+            <button type="button" class="btn-ghost" id="btn-copy-json">${state.showClipboardModal ? 'Hide' : 'Use'} manual copy &amp; paste (no key needed)</button>
           </div>
         </div>
       ` : ''}
@@ -1350,10 +1381,10 @@ function renderStory() {
       </div>
 
       <div class="wrapped-stats-row">
-        <div class="wrapped-stat"><div class="ws-val">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
-        <div class="wrapped-stat"><div class="ws-val">${s.meta.dayCount}</div><div class="ws-lbl">Active days</div></div>
+        <div class="wrapped-stat"><div class="ws-val" data-count-to="${s.meta.messageCount}">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
+        <div class="wrapped-stat"><div class="ws-val" data-count-to="${s.meta.dayCount}">${s.meta.dayCount}</div><div class="ws-lbl">Active days</div></div>
         <div class="wrapped-stat"><div class="ws-val">${esc(peakHr.label)}</div><div class="ws-lbl">Peak hour (${peakHr.total})</div></div>
-        <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Median reply gap</div></div>
+        <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Typical reply time</div></div>
       </div>
     </section>
 
@@ -1361,8 +1392,8 @@ function renderStory() {
       <div class="card">
         <div class="row-between">
           <div>
-            <div class="card-title">24-hour rhythm clock</div>
-            <p class="card-sub" id="hour-readout">Hover any bar to spotlight that hour across all days</p>
+            <div class="card-title">When you talk most</div>
+            <p class="card-sub" id="hour-readout">Hover any bar to see messages sent in that hour</p>
           </div>
           <div class="row-gap mono">
             <span style="color:var(--you)">● ${esc(s.meta.youName)}</span>
@@ -1374,8 +1405,9 @@ function renderStory() {
             const yH = x.total ? Math.max(2, Math.round((x.you / maxHour) * 100)) : 0;
             const pH = x.total ? Math.max(2, Math.round((x.partner / maxHour) * 100)) : 0;
             const hh = String(x.h).padStart(2, '0');
+            const isPeak = peakHr.label === `${hh}:00`;
             return `
-              <div class="hour-col" data-hour="${hh}:00 · ${x.total} msgs (${esc(s.meta.youName)} ${x.you}, ${esc(s.meta.partnerName)} ${x.partner})">
+              <div class="hour-col${isPeak ? ' is-peak' : ''}" data-hour="${hh}:00 · ${x.total} msgs (${esc(s.meta.youName)} ${x.you}, ${esc(s.meta.partnerName)} ${x.partner})">
                 <div class="hour-stack">
                   ${pH ? `<div class="bar-partner" style="height:${pH}%"></div>` : ''}
                   ${yH ? `<div class="bar-you" style="height:${yH}%"></div>` : ''}
@@ -1388,8 +1420,8 @@ function renderStory() {
       </div>
 
       <div class="card">
-        <div class="card-title">Speaker balance</div>
-        <div class="card-sub">${esc(s.meta.youName)} (${st.youMsgsPerTurn ?? 1}/turn) vs ${esc(s.meta.partnerName)} (${st.partnerMsgsPerTurn ?? 1}/turn)</div>
+        <div class="card-title">Who texts more</div>
+        <div class="card-sub">${esc(s.meta.youName)} (${st.youMsgsPerTurn ?? 1} in a row) vs ${esc(s.meta.partnerName)} (${st.partnerMsgsPerTurn ?? 1} in a row)</div>
         <div class="donut-wrap">
           <div class="donut-ring">
             <svg width="120" height="120" viewBox="0 0 120 120">
@@ -1580,7 +1612,7 @@ function renderTimeline() {
   const s = hydrateArchive(state.skeleton);
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
   const visibleDays = days.slice(0, state.timelineLimit);
-  const filters = [['all', 'All'], ['high', 'High 8+'], ['tension', 'Friction'], ['repair', 'Apology'], ['late', 'Late night']];
+  const filters = [['all', 'All'], ['high', 'Great days (8+)'], ['tension', 'Tense'], ['repair', 'Made up'], ['late', 'Late night']];
   const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['romantic', 'Romantic'], ['friends', 'Friends'], ['solo', 'Solo']];
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const tpChips = (s.arc?.turning_points || []).map((tp) => {
@@ -1612,9 +1644,9 @@ function renderTimeline() {
             </div>
           </div>
           <div class="row-gap" style="gap:10px">
-            <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Pull to jump to a random day">
+            <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Jump to a random day">
               <span class="ripcord-ring">↻</span>
-              <span class="ripcord-lbl">Ripcord</span>
+              <span class="ripcord-lbl">Surprise day</span>
             </button>
           </div>
         </div>
@@ -1625,24 +1657,24 @@ function renderTimeline() {
 
     <div class="kpi-ribbon">
       <div class="kpi-cell"><div class="kpi-lbl">Messages</div><div class="kpi-val">${s.meta.messageCount.toLocaleString()}</div><div class="kpi-meta">${avgPerDay}/day avg</div></div>
-      <div class="kpi-cell"><div class="kpi-lbl">Median Reply</div><div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="kpi-meta">Between speakers</div></div>
-      <div class="kpi-cell"><div class="kpi-lbl">Peak Hour</div><div class="kpi-val">${esc(peakHr.label)}</div><div class="kpi-meta">${peakHr.total} msgs archive-wide</div></div>
+      <div class="kpi-cell"><div class="kpi-lbl">Typical Reply</div><div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="kpi-meta">Between you two</div></div>
+      <div class="kpi-cell"><div class="kpi-lbl">Peak Hour</div><div class="kpi-val">${esc(peakHr.label)}</div><div class="kpi-meta">${peakHr.total} msgs overall</div></div>
       <div class="kpi-cell">
-        <div class="kpi-lbl">Story &amp; Habits</div>
-        <div class="kpi-val" style="font-size:16px;margin-top:5px">${s.insufficientData ? 'Short sample' : `${s.psychology?.length || 0} lenses ready`}</div>
-        <button type="button" class="signal-link" id="btn-goto-story">Open Story poster →</button>
+        <div class="kpi-lbl">Your Story</div>
+        <div class="kpi-val" style="font-size:16px;margin-top:5px">${s.insufficientData ? 'Need more days' : `${s.psychology?.length || 0} patterns found`}</div>
+        <button type="button" class="signal-link" id="btn-goto-story">See full Story →</button>
       </div>
     </div>
 
-    ${unAnalyzedMedia > 0 ? `<div class="media-note">Note: ${unAnalyzedMedia.toLocaleString()} non-text or omitted media item(s) (voice notes, stickers, shared links, or WhatsApp &lt;Media omitted&gt;) are counted in totals, not analyzed as text.</div>` : ''}
+    ${unAnalyzedMedia > 0 ? `<div class="media-note">Note: ${unAnalyzedMedia.toLocaleString()} media items (voice notes, stickers, links, or omitted photos/videos) are counted in your totals, not read as text.</div>` : ''}
 
     ${renderAiPanel()}
 
     <div class="graph-card">
       <div class="row-between" style="margin-bottom:8px">
         <div>
-          <div class="card-title">Day-by-day activity curve</div>
-          <div class="card-sub">Click any dot or use left/right arrow keys</div>
+          <div class="card-title">Mood &amp; activity over time</div>
+          <div class="card-sub">Tap any dot, or use your arrow keys to jump between days</div>
         </div>
         <div class="row-gap">
           <div class="seg-group" role="group" aria-label="Range">
@@ -1751,8 +1783,8 @@ function renderAllDays() {
     <section class="cube-wall-card">
       <div class="row-between">
         <div>
-          <h1 class="card-title" style="font-size:26px">Mood cube wall (${allDays.length} days)</h1>
-          <p class="card-sub">Hover any beveled cube to preview, click to open that day on Timeline</p>
+          <h1 class="card-title" style="font-size:26px">Every day at a glance (${allDays.length} days)</h1>
+          <p class="card-sub">Hover a square to peek at that day, or click to read it</p>
         </div>
         <div class="row-gap mono">
           <span style="color:var(--green)">● 8+</span>
@@ -1762,7 +1794,7 @@ function renderAllDays() {
         </div>
       </div>
       <div class="cube-preview-bar" id="cube-preview-bar">
-        <span>Hover a cube to inspect its tone tag, score &amp; message count</span>
+        <span>Hover a square to see the vibe, score, and message count</span>
         <span style="color:var(--accent)">${filtered.length} visible</span>
       </div>
       <div class="cube-wall">
@@ -1824,7 +1856,7 @@ function renderVerdict() {
             <span class="roulette-emoji" id="roulette-emoji">${state.verdictSpinItem.emoji}</span>
           </div>
           <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinItem.label)}</div>
-          <p class="card-sub" style="margin-top:8px">Matching your rhythm, late-night habits &amp; banter cues...</p>
+          <p class="card-sub" style="margin-top:8px">Checking your late-night texts, reply speed &amp; inside jokes...</p>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
       </div>
@@ -1838,7 +1870,7 @@ function renderVerdict() {
           <div class="spotlight-icon" aria-hidden="true">🎭</div>
           <div class="mono" style="margin-bottom:8px">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
           <h1 class="verdict-lock-title">Do you want to find out?</h1>
-          <p class="verdict-lock-sub">We keep this strictly locked so nothing is spoiled on other pages. Reveal to spin the roulette, pull real chat receipts, and morph the entire app into your verdict's world.</p>
+          <p class="verdict-lock-sub">We keep this hidden so nothing gets spoiled on other pages. Tap below to spin the wheel, pull real quotes from your chat, and see your match.</p>
           <button type="button" class="btn-primary" id="btn-reveal-verdict" style="padding:13px 28px;font-size:15px">🎡 Reveal verdict</button>
         </div>
       </div>
@@ -1871,8 +1903,9 @@ function renderVerdict() {
           <div style="position:relative;z-index:1;margin-top:6px">
             <div class="mono" style="margin-bottom:8px">Receipts from your chat</div>
             <div class="verdict-receipts">
-              ${v.evidence.map((e) => `
+              ${v.evidence.map((e, i) => `
                 <div class="verdict-receipt">
+                  <span class="receipt-idx">${String(i + 1).padStart(2, '0')}</span>
                   <button type="button" class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>
                   <span>“${esc(e.quote)}”</span>
                 </div>
@@ -1918,8 +1951,8 @@ function renderQuiz() {
 
   return `
     <header class="quiz-page-head">
-      <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · Interactive Recap</div>
-      <h1 class="wrapped-title" style="font-size:clamp(28px,3.8vw,40px)">Chat Quiz &amp; Reflection</h1>
+      <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · Just for Fun</div>
+      <h1 class="wrapped-title" style="font-size:clamp(28px,3.8vw,40px)">Chat Quiz &amp; Check-In</h1>
     </header>
 
     <div class="quiz-layout">
@@ -1932,7 +1965,7 @@ function renderQuiz() {
           <span class="mono" style="color:var(--accent);font-weight:700">${answeredCount}/${quiz.questions.length}</span>
         </div>
 
-        <div class="quiz-progress-track"><div class="quiz-progress-fill" style="width:${pct}%"></div></div>
+        <div class="quiz-progress-track"><div class="quiz-progress-fill${pct >= 100 ? ' is-complete' : ''}" style="width:${pct}%"></div></div>
 
         <div class="quiz-list">
           ${quiz.questions.map((q, idx) => {
@@ -1956,7 +1989,7 @@ function renderQuiz() {
 
         <div class="row-gap">
           ${!state.quizSubmitted
-            ? `<button type="button" class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>Check answers &amp; build summary</button>`
+            ? `<button type="button" class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>See my score</button>`
             : `<button type="button" class="btn-primary" id="btn-copy-quiz">📋 Copy summary for ${esc(s.meta.mode === 'solo' ? 'notes' : s.meta.partnerName)}</button><button type="button" class="btn-ghost" id="btn-reset-quiz">Retake quiz</button>`}
         </div>
 
@@ -1979,13 +2012,13 @@ function renderQuiz() {
           <span class="verdict-kicker">Reflection Coach</span>
           <span style="font-size:28px" aria-hidden="true">🧭</span>
         </div>
-        <h2 class="card-title" style="font-size:22px">${s.meta.mode === 'solo' ? 'Guided self-reflection' : 'Couple check-in & prompts'}</h2>
+        <h2 class="card-title" style="font-size:22px">${s.meta.mode === 'solo' ? 'Questions to think on' : 'Prompts to talk through'}</h2>
         <p class="card-sub" style="color:var(--text);opacity:.9">${esc(quiz.reflectionPrompt)}</p>
         <div class="coach-prompts">
           ${coachStarters.map((p) => `<button type="button" class="coach-chip" data-launch-coach="${esc(p)}">${esc(p)} →</button>`).join('')}
         </div>
-        <button type="button" class="btn-primary" id="btn-launch-coach">Open Reflection Coach in Oracle ↗</button>
-        <div class="card-sub" style="font-size:11.5px">Stays completely private on this device unless you opt into an external AI provider.</div>
+        <button type="button" class="btn-primary" id="btn-launch-coach">Ask the Coach ↗</button>
+        <div class="card-sub" style="font-size:11.5px">Stays private on your device unless you pick an online AI.</div>
       </aside>
     </div>
   `;
@@ -2000,14 +2033,14 @@ function renderOracle() {
       <div class="oracle-header">
         <div class="row-between">
           <div>
-            <h1 class="wrapped-title" style="font-size:28px;margin:0">Oracle Studio</h1>
-            <div class="card-sub">${esc(pInfo.badge)} · Ask about any date, shift, quote, or switch to Reflection Coach.</div>
+            <h1 class="wrapped-title" style="font-size:28px;margin:0">Ask your chat</h1>
+            <div class="card-sub">${esc(pInfo.badge)} · Ask about any day, vibe shift, quote, or get a prompt to talk through.</div>
           </div>
           <select class="select" id="sel-persona">
-            <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Archivist (Oracle)</option>
+            <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Chat Detective</option>
             <option value="coach" ${state.oraclePersona === 'coach' ? 'selected' : ''}>Reflection Coach</option>
-            <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Analyst</option>
-            <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Plain friend</option>
+            <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Stats Nerd</option>
+            <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Honest Friend</option>
           </select>
         </div>
         <div class="prompt-chips">
@@ -2019,13 +2052,13 @@ function renderOracle() {
         ${state.oracleLog.length ? state.oracleLog.map((m) => `
           <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
         `).join('') : `<div class="oracle-empty">Ask anything about <strong>${esc(state.skeleton?.meta?.youName)} &amp; ${esc(state.skeleton?.meta?.partnerName)}</strong> — every answer cites real clickable dates.</div>`}
-        ${state.oracleBusy ? `<div class="msg-bot" style="opacity:.7">Searching your archive...</div>` : ''}
+        ${state.oracleBusy ? typingBubbleHtml('Looking through your chat') : ''}
       </div>
 
       ${state.pendingAiAction?.type === 'oracle' ? renderConsentBanner(pInfo) : ''}
 
       <form id="oracle-form" class="oracle-form">
-        <input type="text" class="input" id="oracle-input" style="flex:1" placeholder="Ask about a date, habit, or reflection prompt..." ${state.oracleBusy ? 'disabled' : ''} />
+        <input type="text" class="input" id="oracle-input" style="flex:1" placeholder="Ask about a day, pattern, or quote..." ${state.oracleBusy ? 'disabled' : ''} />
         ${state.oracleBusy
           ? `<button type="button" class="btn-secondary" id="btn-cancel-oracle">Cancel</button>`
           : `<button type="submit" class="btn-primary">Ask</button>`}
@@ -2257,8 +2290,9 @@ function bindDashboardEvents() {
         return;
       }
       drawer.dataset.openKey = key;
+      const youName = state.skeleton?.meta?.youName || 'You';
       drawer.innerHTML = msgs.map((m) => `
-        <div class="ctx-bubble ${m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
+        <div class="ctx-bubble ${m.sender === youName || m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
           <div class="ctx-meta">${esc(m.sender)} · ${esc(m.time)}</div>
           <div>${esc(m.text)}</div>
         </div>
@@ -2275,8 +2309,9 @@ function bindDashboardEvents() {
       if (!drawer || !d || !label) return;
       if (!drawer.classList.contains('hidden')) return drawer.classList.add('hidden');
       const msgs = d.contexts[label] || [];
+      const youName = state.skeleton?.meta?.youName || 'You';
       drawer.innerHTML = msgs.map((m) => `
-        <div class="ctx-bubble ${m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
+        <div class="ctx-bubble ${m.sender === youName || m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
           <div class="ctx-meta">${esc(m.sender)} · ${esc(m.time)}</div>
           <div>${esc(m.text)}</div>
         </div>
@@ -2366,7 +2401,11 @@ function bindDashboardEvents() {
     if (!txt) return;
     await navigator.clipboard.writeText(txt);
     const btn = document.getElementById('btn-copy-quiz');
-    if (btn) btn.textContent = '✅ Copied summary!';
+    if (btn) {
+      const prev = btn.textContent;
+      btn.textContent = 'Copied summary!';
+      setTimeout(() => { if (btn.isConnected) btn.textContent = prev; }, 1800);
+    }
   });
   appEl.querySelectorAll('[data-launch-coach]').forEach((btn) => {
     btn.onclick = () => {
@@ -2430,6 +2469,8 @@ function render() {
 
   if (state.tab === 'timeline') {
     buildDayLineGraph(document.getElementById('day-line-graph'), s.days);
+  } else if (state.tab === 'story') {
+    animateStatCounters(appEl);
   }
   renderMuseDrawer();
   bindDashboardEvents();
