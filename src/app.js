@@ -169,13 +169,26 @@ function renderAmbientStickers(themeId) {
 }
 
 const ROULETTE_ITEMS = [
-  { emoji: '🌙', label: '3 AM Overthinkers' },
-  { emoji: '💘', label: 'Just Get Married Already' },
-  { emoji: '⚡', label: 'Chaotic Besties' },
-  { emoji: '🌸', label: 'Senpai–Kohai Duo' },
-  { emoji: '☕', label: 'Old Married Couple' },
-  { emoji: '🤠', label: 'Two Old Divorced Dads' },
+  { id: 'night-owls',         label: '3 AM Overthinkers' },
+  { id: 'should-get-married', label: 'Just Get Married Already' },
+  { id: 'chaotic-besties',    label: 'Chaotic Besties' },
+  { id: 'senpai-kohai',       label: 'Senpai–Kohai Duo' },
+  { id: 'married-couple',     label: 'Old Married Couple' },
+  { id: 'divorced-dads',      label: 'Two Old Divorced Dads' },
+  { id: 'solo-vault',         label: 'The Quiet Archive' },
 ];
+
+let activeSparklerStop = null;
+let verdictSpinTimer = 0;
+let verdictRevealTimer = 0;
+let verdictPopTimer = 0;
+
+function cancelVerdictEffects() {
+  if (verdictSpinTimer) { clearTimeout(verdictSpinTimer); verdictSpinTimer = 0; }
+  if (verdictRevealTimer) { clearTimeout(verdictRevealTimer); verdictRevealTimer = 0; }
+  if (verdictPopTimer) { clearTimeout(verdictPopTimer); verdictPopTimer = 0; }
+  if (activeSparklerStop) { activeSparklerStop(); activeSparklerStop = null; }
+}
 
 const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
 const savedEngine = localStorage.getItem('ag_engine');
@@ -361,14 +374,16 @@ function renderThemePopover() {
   });
 }
 
-function setTheme(theme) {
+function setTheme(theme, { persistBase = true } = {}) {
   const legacyMap = { 'verdict-senpai': 'anime', 'verdict-married': 'cafe', 'verdict-chaotic': 'bubblegum', 'verdict-owls': 'cafe', 'verdict-dads': 'cafe', 'verdict-romance': 'anime' };
   const mapped = legacyMap[theme] || theme;
   const normalized = THEME_MAP[mapped] ? mapped : 'bubblegum';
   state.theme = normalized;
   document.documentElement.setAttribute('data-theme', normalized);
-  state.baseTheme = normalized;
-  localStorage.setItem('ag_theme_v90', normalized);
+  if (persistBase) {
+    state.baseTheme = normalized;
+    localStorage.setItem('ag_theme_v90', normalized);
+  }
   const info = THEME_MAP[normalized] || THEME_MAP.anime;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', info.meta);
@@ -418,6 +433,8 @@ function verdictCrestSvg(kind = 'locked') {
     chaotic: `<path d="M36 6L12 36h17l-4 22 27-32H34L36 6Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.8)" stroke-width="1.4" stroke-linejoin="round"/>`,
     senpai: `<path d="M32 6l6.8 18.2L58 31l-19.2 6.8L32 56l-6.8-18.2L6 31l19.2-6.8L32 6Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.82)" stroke-width="1.3"/><circle cx="32" cy="31" r="4.2" fill="#fff"/>`,
     married: `<circle cx="24" cy="33" r="14" fill="none" stroke="url(#vc-grad)" stroke-width="5"/><circle cx="40" cy="33" r="14" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="3.6"/><circle cx="40" cy="33" r="14" fill="none" stroke="url(#vc-grad)" stroke-width="2.2"/>`,
+    vault: `<rect x="16" y="10" width="32" height="44" rx="7" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4"/><path d="M24 23h16M24 31h16M24 39h10" stroke="rgba(255,255,255,0.85)" stroke-width="2.2" stroke-linecap="round"/>`,
+    dads: `<path d="M10 38c0-9 10-16 22-16s22 7 22 16" fill="none" stroke="url(#vc-grad)" stroke-width="4.5" stroke-linecap="round"/><path d="M18 38c0-5 6.3-9 14-9s14 4 14 9" fill="none" stroke="rgba(255,255,255,0.75)" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="46" r="3.4" fill="url(#vc-grad)"/>`,
     default: `<path d="M32 7l7.5 15.2L56 24.6 44 36.2 46.8 53 32 45 17.2 53 20 36.2 8 24.6l16.5-2.4L32 7Z" fill="url(#vc-grad)" stroke="rgba(255,255,255,0.78)" stroke-width="1.4" stroke-linejoin="round"/>`,
   };
   const body = shapes[kind] || shapes.default;
@@ -436,31 +453,35 @@ function verdictCrestSvg(kind = 'locked') {
 }
 
 function verdictCrestKind(id = '') {
-  if (id === 'overthinkers' || id === 'night-owls') return 'owls';
-  if (id === 'married-already' || id === 'soft-romance') return 'romance';
-  if (id === 'chaotic-besties') return 'chaotic';
-  if (id === 'senpai-kohai') return 'senpai';
-  if (id === 'old-married') return 'married';
+  if (id === 'night-owls' || id === 'overthinkers' || id === 'owls') return 'owls';
+  if (id === 'should-get-married' || id === 'married-already' || id === 'soft-romance' || id === 'romance') return 'romance';
+  if (id === 'chaotic-besties' || id === 'chaotic') return 'chaotic';
+  if (id === 'senpai-kohai' || id === 'senpai') return 'senpai';
+  if (id === 'married-couple' || id === 'old-married' || id === 'married') return 'married';
+  if (id === 'solo-vault' || id === 'vault') return 'vault';
+  if (id === 'divorced-dads' || id === 'dads') return 'dads';
+  if (id === 'locked') return 'locked';
   return 'default';
 }
 
 function spawnSparklers(originEl) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  if (activeSparklerStop) { activeSparklerStop(); activeSparklerStop = null; }
+
   const canvas = document.createElement('canvas');
   canvas.className = 'sparkler-canvas';
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const W = window.innerWidth;
   const H = window.innerHeight;
+  const dpr = Math.min(W < 640 ? 1.5 : 2, window.devicePixelRatio || 1);
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
-  canvas.style.cssText = `position:fixed;inset:0;width:${W}px;height:${H}px;pointer-events:none;z-index:9999;`;
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d');
   ctx.scale(dpr, dpr);
 
   const rect = originEl?.getBoundingClientRect?.();
   const ox = rect ? rect.left + rect.width / 2 : W / 2;
-  const oy = rect ? rect.top + rect.height * 0.36 : H * 0.42;
+  const oy = rect ? rect.top + rect.height * 0.38 : H * 0.42;
 
   const palettes = {
     bubblegum: ['#fffdf4', '#ffe599', '#ff9e44', '#ff5ca8', '#7cc4ff'],
@@ -468,75 +489,124 @@ function spawnSparklers(originEl) {
     cafe:      ['#fff8eb', '#f6d594', '#e07a5f', '#d4a373', '#a3cbb8'],
   };
   const colors = palettes[state.theme] || palettes.bubblegum;
-  const particles = [];
 
-  for (let i = 0; i < 120; i++) {
+  const spriteSize = 28;
+  const half = spriteSize / 2;
+  const sprites = colors.map((col) => {
+    const c = document.createElement('canvas');
+    c.width = spriteSize;
+    c.height = spriteSize;
+    const gctx = c.getContext('2d');
+    const g = gctx.createRadialGradient(half, half, 0, half, half, half);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.28, col);
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, spriteSize, spriteSize);
+    return c;
+  });
+
+  const count = W < 640 ? 52 : 76;
+  const TRAIL_LEN = 4;
+  const particles = Array.from({ length: count }, (_, i) => {
     const angle = Math.random() * Math.PI * 2;
-    const speed = (i < 42 ? 1.8 + Math.random() * 5.2 : 3.2 + Math.random() * 8.6);
-    particles.push({
-      x: ox + (Math.random() - 0.5) * 18,
-      y: oy + (Math.random() - 0.5) * 14,
+    const speed = i < count * 0.35 ? 2.0 + Math.random() * 4.8 : 3.6 + Math.random() * 8.2;
+    const tx = new Float32Array(TRAIL_LEN);
+    const ty = new Float32Array(TRAIL_LEN);
+    const sx = ox + (Math.random() - 0.5) * 14;
+    const sy = oy + (Math.random() - 0.5) * 10;
+    tx.fill(sx); ty.fill(sy);
+    return {
+      x: sx, y: sy,
       vx: Math.cos(angle) * speed,
-      vy: Math.sin(angle) * speed - (1.8 + Math.random() * 2.2),
+      vy: Math.sin(angle) * speed - (1.8 + Math.random() * 2.1),
       life: 1,
-      decay: 0.008 + Math.random() * 0.012,
-      size: 1.2 + Math.random() * 2.4,
+      decay: 0.009 + Math.random() * 0.013,
+      size: 1.4 + Math.random() * 2.2,
+      colorIdx: i % colors.length,
       color: colors[i % colors.length],
       twinkle: Math.random() * Math.PI * 2,
-      trail: [],
-    });
-  }
+      tx, ty, head: 0,
+    };
+  });
 
   let rafId = 0;
-  function frame() {
+  let last = performance.now();
+  const started = last;
+  let stopped = false;
+
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    cancelAnimationFrame(rafId);
+    canvas.remove();
+    if (activeSparklerStop === stop) activeSparklerStop = null;
+  };
+  activeSparklerStop = stop;
+
+  function frame(now) {
+    if (stopped) return;
+    const dt = Math.min(2, Math.max(0.4, (now - last) / 16.67));
+    last = now;
+    const age = now - started;
+
     ctx.clearRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
+
+    if (age < 220) {
+      const k = age / 220;
+      const ease = 1 - Math.pow(1 - k, 3);
+      ctx.globalAlpha = (1 - ease) * 0.42;
+      ctx.strokeStyle = colors[1];
+      ctx.lineWidth = (1 - ease) * 6 + 1;
+      ctx.beginPath();
+      ctx.arc(ox, oy, 26 + ease * 115, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     let alive = 0;
-    for (const p of particles) {
+    for (let i = 0; i < count; i++) {
+      const p = particles[i];
       if (p.life <= 0) continue;
       alive += 1;
-      p.trail.push([p.x, p.y]);
-      if (p.trail.length > 6) p.trail.shift();
-      p.vx *= 0.975;
-      p.vy = p.vy * 0.978 + 0.14;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life -= p.decay;
-      p.twinkle += 0.28;
-      const alpha = Math.max(0, p.life * (0.65 + 0.35 * Math.sin(p.twinkle)));
 
-      if (p.trail.length > 1) {
-        ctx.beginPath();
-        ctx.moveTo(p.trail[0][0], p.trail[0][1]);
-        for (let k = 1; k < p.trail.length; k++) ctx.lineTo(p.trail[k][0], p.trail[k][1]);
-        ctx.strokeStyle = p.color;
-        ctx.globalAlpha = alpha * 0.55;
-        ctx.lineWidth = p.size * 0.75;
-        ctx.lineCap = 'round';
-        ctx.stroke();
-      }
+      const drag = Math.pow(0.952, dt);
+      p.tx[p.head] = p.x;
+      p.ty[p.head] = p.y;
+      p.head = (p.head + 1) % TRAIL_LEN;
+      p.vx *= drag;
+      p.vy = p.vy * drag + 0.14 * dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.life -= p.decay * dt;
+      p.twinkle += 0.3 * dt;
 
-      ctx.globalAlpha = alpha;
-      const r = p.size * (0.9 + 0.35 * Math.sin(p.twinkle));
-      const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 3.2);
-      g.addColorStop(0, '#ffffff');
-      g.addColorStop(0.32, p.color);
-      g.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = g;
+      const twinkleFade = p.life < 0.38 ? (0.55 + 0.45 * Math.sin(p.twinkle)) : 1;
+      const alpha = Math.max(0, p.life * twinkleFade);
+
+      const tailIdx = p.head;
       ctx.beginPath();
-      ctx.arc(p.x, p.y, r * 3.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(p.tx[tailIdx], p.ty[tailIdx]);
+      ctx.lineTo(p.x, p.y);
+      ctx.strokeStyle = p.color;
+      ctx.globalAlpha = alpha * 0.58;
+      ctx.lineWidth = p.size * 0.78;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      const drawR = p.size * 5.2 * (p.life < 0.38 ? 0.8 + 0.35 * Math.sin(p.twinkle) : 1);
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sprites[p.colorIdx], p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
     }
+
     ctx.globalCompositeOperation = 'source-over';
-    if (alive > 0) {
+    if (alive > 0 && age < 3200) {
       rafId = requestAnimationFrame(frame);
     } else {
-      cancelAnimationFrame(rafId);
-      canvas.remove();
+      stop();
     }
   }
   rafId = requestAnimationFrame(frame);
-  setTimeout(() => { cancelAnimationFrame(rafId); canvas.remove(); }, 3400);
 }
 
 function spawnConfetti() {
@@ -591,6 +661,7 @@ function animateStatCounters(root) {
 }
 
 function jumpToDate(dateStr) {
+  cancelVerdictEffects();
   state.tab = 'timeline';
   state.selectedDate = dateStr;
   state.moodFilter = 'all';
@@ -2013,7 +2084,9 @@ function renderVerdict() {
   const popCls = state.verdictJustRevealed ? ' reveal-pop' : '';
   return `
     <div class="verdict-stage">
-      <section class="verdict-poster-card${popCls}">
+      <section class="verdict-poster-card${popCls}" id="verdict-poster-card">
+        <div class="verdict-glare" aria-hidden="true"></div>
+        <div class="verdict-foil" aria-hidden="true"></div>
         <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="row-between" style="position:relative;z-index:1">
           <span class="verdict-kicker">${esc(v.themeLabel)} match</span>
@@ -2466,49 +2539,99 @@ function bindDashboardEvents() {
     });
   }
 
-  // Verdict ghumi ghumi tantaraaaaa roulette reveal!
+  // Verdict reveal: deceleration roulette + anticipation beat + zero-lag sparkler canvas
   document.getElementById('btn-reveal-verdict')?.addEventListener('click', () => {
     if (state.verdictAnimating) return;
+    cancelVerdictEffects();
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      state.verdictAnimating = false;
+      state.verdictRevealed = true;
+      state.verdictJustRevealed = false;
+      const v = state.skeleton?.verdict;
+      if (v?.themeId) setTheme(v.themeId, { persistBase: false });
+      render();
+      return;
+    }
+
     state.verdictAnimating = true;
     state.verdictJustRevealed = false;
     let step = 0;
+    const delays = [60, 70, 82, 98, 122, 155, 195, 248, 320];
     state.verdictSpinItem = ROULETTE_ITEMS[0];
     render();
-    const spinTimer = setInterval(() => {
+
+    const tick = () => {
       step += 1;
-      state.verdictSpinItem = ROULETTE_ITEMS[step % ROULETTE_ITEMS.length];
+      const item = ROULETTE_ITEMS[step % ROULETTE_ITEMS.length];
+      state.verdictSpinItem = item;
       const txtEl = document.getElementById('roulette-text');
       const coreEl = document.querySelector('.roulette-core');
-      if (txtEl) txtEl.textContent = state.verdictSpinItem.label;
-      if (coreEl) coreEl.innerHTML = verdictCrestSvg(verdictCrestKind(state.verdictSpinItem.id || ['owls', 'romance', 'chaotic', 'senpai', 'married'][step % 5]));
-    }, 145);
-    setTimeout(() => {
-      clearInterval(spinTimer);
-      state.verdictAnimating = false;
-      state.verdictRevealed = true;
-      state.verdictJustRevealed = true;
-      const v = state.skeleton?.verdict;
-      if (v?.themeId) setTheme(v.themeId);
-      render();
-      spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
-      setTimeout(() => { state.verdictJustRevealed = false; }, 750);
-    }, 1600);
+      if (txtEl) {
+        txtEl.textContent = item.label;
+        txtEl.classList.remove('roulette-tick');
+        void txtEl.offsetWidth;
+        txtEl.classList.add('roulette-tick');
+      }
+      if (coreEl) coreEl.innerHTML = verdictCrestSvg(verdictCrestKind(item.id));
+
+      if (step < delays.length) {
+        verdictSpinTimer = setTimeout(tick, delays[step]);
+      } else {
+        verdictRevealTimer = setTimeout(() => {
+          state.verdictAnimating = false;
+          state.verdictRevealed = true;
+          state.verdictJustRevealed = true;
+          const v = state.skeleton?.verdict;
+          if (v?.themeId) setTheme(v.themeId, { persistBase: false });
+          render();
+          spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
+          verdictPopTimer = setTimeout(() => { state.verdictJustRevealed = false; }, 1150);
+        }, 200);
+      }
+    };
+    verdictSpinTimer = setTimeout(tick, delays[0]);
   });
 
+  // Subtle Apple-Card 3D tilt + moving glare on desktop fine pointers only
+  const posterCard = document.getElementById('verdict-poster-card');
+  if (posterCard && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
+    let tiltRaf = 0;
+    posterCard.addEventListener('pointermove', (e) => {
+      if (tiltRaf) return;
+      tiltRaf = requestAnimationFrame(() => {
+        tiltRaf = 0;
+        const r = posterCard.getBoundingClientRect();
+        const px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+        const py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+        const rx = ((0.5 - py) * 7).toFixed(2);
+        const ry = ((px - 0.5) * 7).toFixed(2);
+        posterCard.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
+        posterCard.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
+        posterCard.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
+      });
+    });
+    posterCard.addEventListener('pointerleave', () => {
+      if (tiltRaf) { cancelAnimationFrame(tiltRaf); tiltRaf = 0; }
+      posterCard.style.transform = '';
+    });
+  }
+
   document.getElementById('btn-hide-verdict')?.addEventListener('click', () => {
+    cancelVerdictEffects();
     state.verdictRevealed = false;
     state.verdictAnimating = false;
     state.verdictJustRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
+    if (state.theme !== state.baseTheme) setTheme(state.baseTheme || 'bubblegum', { persistBase: false });
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
     const v = state.skeleton?.verdict;
-    if (v?.themeId) setTheme(v.themeId);
+    if (v?.themeId) setTheme(v.themeId, { persistBase: false });
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'anime');
+    setTheme(state.baseTheme || 'bubblegum', { persistBase: false });
     render();
   });
 
@@ -2614,10 +2737,15 @@ renderThemePopover();
 
 document.querySelectorAll('[data-tab]').forEach((b) => {
   b.onclick = () => {
+    cancelVerdictEffects();
     state.tab = b.dataset.tab;
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelVerdictEffects();
 });
 
 brandHome?.addEventListener('click', () => {
