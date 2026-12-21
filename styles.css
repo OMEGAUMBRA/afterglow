@@ -748,12 +748,13 @@ a { color: var(--accent); }
   white-space: nowrap;
   transition: transform 0.18s ease;
 }
+.shell.has-archive .mini-splash { display: none; }
 .mini-splash:hover { transform: rotate(0deg) scale(1.06); }
 
 .dock-nav {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 3px;
   border-radius: 999px;
   background: var(--surface-2);
@@ -762,10 +763,10 @@ a { color: var(--accent); }
 .dock-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
+  gap: 5px;
+  padding: 6px 10px;
   border-radius: 999px;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
@@ -817,14 +818,15 @@ a { color: var(--accent); }
 .dock-btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 11px;
+  gap: 5px;
+  padding: 6px 9px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--text);
+  white-space: nowrap;
   transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease;
 }
 .dock-btn:hover { border-color: var(--border-strong); background: var(--surface-hover); }
@@ -858,6 +860,18 @@ a { color: var(--accent); }
   box-shadow: var(--shadow-lg);
   z-index: 90;
   animation: popIn 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+@media (max-width: 720px) {
+  .theme-popover {
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
+    max-height: 76dvh;
+    overflow-y: auto;
+  }
 }
 .tp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
 .tp-title { font-family: var(--font-display); font-weight: 700; font-size: 16px; }
@@ -993,15 +1007,15 @@ a { color: var(--accent); }
 .card-sub { font-size: 13.5px; color: var(--muted); margin: 0; line-height: 1.5; }
 
 /* ---------- Minecraft Classic Yellow Tilted Splash Text (Devang!) ---------- */
-.hero-title-wrap { position: relative; display: inline-block; padding-right: 12px; }
+.hero-title-wrap { position: relative; display: flex; flex-direction: column; align-items: flex-start; padding-top: 26px; }
 .splash-tag {
   position: absolute;
-  top: -18px;
-  right: -12px;
+  top: -6px;
+  right: 0;
   z-index: 6;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 15px;
+  font-size: 14px;
   line-height: 1.05;
   letter-spacing: -0.01em;
   color: #ffe066;
@@ -1011,9 +1025,9 @@ a { color: var(--accent); }
     0 5px 14px rgba(0, 0, 0, 0.5);
   background: transparent;
   padding: 4px 6px;
-  transform: rotate(-14deg);
+  transform: rotate(-8deg);
   transform-origin: center;
-  max-width: 210px;
+  max-width: 220px;
   text-align: center;
   animation: splashBounce 1.15s ease-in-out infinite alternate;
   user-select: none;
@@ -1603,6 +1617,7 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
 .tp-strip { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; position: relative; z-index: 1; }
 .tp-chip, .date-chip {
   display: inline-flex; align-items: center; gap: 5px;
+  white-space: nowrap; flex-shrink: 0;
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface);
@@ -2582,8 +2597,8 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
   .archive-status-bar { padding: 0 6px; font-size: 10.5px; }
 
   .landing-grid { grid-template-columns: 1fr; gap: 22px; padding-top: 10px; }
-  .hero-title-wrap { padding-right: 0; }
-  .splash-tag { top: -18px; right: -2px; font-size: 12.5px; max-width: 165px; transform: rotate(-10deg); }
+  .hero-title-wrap { padding-top: 0; padding-right: 0; }
+  .splash-tag { position: static; display: inline-block; margin: 0 0 10px; font-size: 13px; max-width: 100%; transform: rotate(-4deg); align-self: flex-end; }
   .url-form { flex-direction: column; align-items: stretch; }
   .feature-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
