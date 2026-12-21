@@ -2839,6 +2839,7 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
 @media (max-width: 860px) {
   /* Navigation & Top Chrome */
   .dock-nav { display: none !important; }
+  .preview-theme-strip { display: none !important; }
   .mobile-dock:not(.hidden) { display: grid; }
   .archive-status-bar { display: none !important; }
   .top-dock-wrap {
