@@ -58,148 +58,70 @@
   --motif-color: var(--accent);
 }
 
-/* ---------- DEFAULT THEME 1: Editorial Burgundy (Warm Parchment & Wine Berry) ---------- */
-[data-theme="editorial"] {
-  --font-display: 'Fraunces', Georgia, serif;
+/* =====================================================================
+   3 APPROVED THEMES: Anime Sakura (Default), Bubblegum Pop, Cozy Café
+   ===================================================================== */
+
+/* ---------- THEME 1 (DEFAULT): Anime Sakura (Ruled Notebook + Falling Petals) ---------- */
+[data-theme="anime"] {
+  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
   --font-hand: 'Caveat', cursive;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --bg: #faf7f2;
-  --bg-2: #f3eee6;
-  --surface: #ffffff;
+  --bg: #fef6fb;
+  --bg-2: #f8e8f3;
+  --surface: rgba(255, 255, 255, 0.9);
   --surface-solid: #ffffff;
-  --surface-2: #fdf4f5;
-  --surface-hover: #f4ece8;
-  --glass: rgba(250, 247, 242, 0.94);
-  --border: #e6dadf;
-  --border-strong: #d5bcc5;
+  --surface-2: #fcebf5;
+  --surface-hover: #f8ddec;
+  --glass: rgba(254, 246, 251, 0.88);
+  --border: rgba(45, 27, 46, 0.12);
+  --border-strong: rgba(244, 114, 182, 0.52);
 
-  --text: #1f171a;
-  --muted: #625559;
-  --dim: #8c7e83;
+  --text: #2d1b2e;
+  --muted: #654769;
+  --dim: #8a6b8e;
 
-  --accent: #9b2242;
-  --accent-2: #4a6580;
-  --accent-3: #c78b3b;
-  --accent-soft: #fdf0f3;
+  --accent: #ec4899;
+  --accent-2: #3b82f6;
+  --accent-3: #f59e0b;
+  --accent-soft: rgba(236, 72, 153, 0.14);
   --accent-ink: #ffffff;
 
-  --you: #9b2242;
-  --partner: #4a6580;
-  --photo-ring: #9b2242;
-  --green: #2c7a5b;
-  --amber: #b07428;
-  --rose: #9b2242;
-  --peach: #f6e1e5;
-  --crosshair: rgba(31, 23, 26, 0.22);
+  --you: #ec4899;
+  --partner: #3b82f6;
+  --photo-ring: #f472b6;
+  --green: #16a34a;
+  --amber: #d97706;
+  --rose: #e11d48;
+  --peach: #ffe4f2;
+  --crosshair: rgba(45, 27, 46, 0.26);
 
-  --aura-1: rgba(155, 34, 66, 0.04);
-  --aura-2: rgba(213, 188, 197, 0.08);
-  --aura-3: transparent;
+  --aura-1: rgba(244, 114, 182, 0.2);
+  --aura-2: rgba(96, 165, 250, 0.15);
+  --aura-3: rgba(254, 240, 138, 0.18);
 
-  --hero-grad: #fdf4f5;
-  --shadow-lg: 0 12px 32px -18px rgba(31, 23, 26, 0.14);
-  --shadow-md: 0 4px 14px -8px rgba(31, 23, 26, 0.1);
-  --shadow-sm: 0 1px 4px rgba(31, 23, 26, 0.05);
-  --card-border-style: 1px solid #e6dadf;
-  --btn-pop-shadow: none;
-  --motif-color: #9b2242;
-}
-
-/* Calm, serious editorial restraint in default Editorial mode (no game gimmicks!) */
-[data-theme="editorial"] .bg-particles,
-[data-theme="editorial"] .motif,
-[data-theme="editorial"] .mini-splash,
-[data-theme="editorial"] .mood-fx-float,
-[data-theme="editorial"] .mood-scene-fx {
-  display: none !important;
-}
-[data-theme="editorial"] .top-dock {
-  background: rgba(250, 247, 242, 0.96);
-  border-color: #e6dadf;
-  box-shadow: 0 1px 0 rgba(31, 23, 26, 0.06);
-}
-[data-theme="editorial"] .dock-tab.active {
-  background: #f0ebe5;
-  color: #1f171a;
-  box-shadow: none;
-  border: 1px solid #dfd6d1;
-}
-[data-theme="editorial"] .btn-primary {
-  background: #9b2242;
-  color: #ffffff;
-  box-shadow: none;
-}
-[data-theme="editorial"] .btn-primary:hover {
-  background: #811b36;
-  transform: none;
-}
-[data-theme="editorial"] .hero-h1 {
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-[data-theme="editorial"] .hero-h1 .hl {
-  font-style: normal;
-  color: #9b2242;
-}
-[data-theme="editorial"] .preview-card {
-  background: #fdf4f5;
-  border: 1px solid #e8cdd3;
-  box-shadow: 0 8px 24px -16px rgba(31, 23, 26, 0.14);
-}
-[data-theme="editorial"] .bubble.partner {
-  background: #ffffff;
-  border: 1px solid #e6dadf;
-}
-[data-theme="editorial"] .bubble.you {
-  background: #f8e5ea;
-  border: 1px solid #e4c4cd;
-  color: #1f171a;
-}
-[data-theme="editorial"] .wrapped-poster {
-  background: #fdf4f5;
-  border: 1px solid #e8cdd3;
-  box-shadow: none;
-}
-[data-theme="editorial"] .eyebrow {
-  background: transparent;
-  border: none;
-  padding: 0;
-  color: #9b2242;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-[data-theme="editorial"] .eyebrow-dot { display: none; }
-[data-theme="editorial"] .hero-title-wrap { padding-top: 0; }
-[data-theme="editorial"] .preview-visual-wrap { display: none; }
-[data-theme="editorial"] .editorial-report-head { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #ead6db; }
-.editorial-report-head { display: none; }
-.er-kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; color: #8c7e83; text-transform: uppercase; }
-.er-title { font-family: var(--font-serif); font-size: 28px; font-weight: 700; color: #1f171a; line-height: 1.08; letter-spacing: -0.02em; margin: 0; }
-.er-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #1f171a; }
-.er-meta span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; color: #8c7e83; margin-right: 4px; text-transform: uppercase; }
-[data-theme="editorial"] .muse-fab {
-  background: #9b2242;
-  color: #ffffff;
-  border: none;
-  box-shadow: 0 8px 20px -6px rgba(155, 34, 66, 0.45);
+  --hero-grad: linear-gradient(135deg, #ffd6ea 0%, #fff2f8 45%, #dbeafe 100%);
+  --shadow-lg: 0 18px 42px -18px rgba(45, 27, 46, 0.16);
+  --shadow-md: 0 8px 24px -12px rgba(45, 27, 46, 0.12);
+  --shadow-sm: 0 3px 10px -5px rgba(45, 27, 46, 0.09);
+  --card-border-style: 1.5px solid rgba(244, 114, 182, 0.22);
+  --btn-pop-shadow: 0 3px 0 rgba(236, 72, 153, 0.24);
 }
 
-/* ---------- BASE THEME 2: Bubblegum / Pop (Devang & Tashi Funky Pop!) ---------- */
+/* ---------- THEME 2: Bubblegum Pop (Cream, Tangerine, Pink, Blue, Mint) ---------- */
 [data-theme="bubblegum"] {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
   --bg: #fff8f0;
   --bg-2: #ffefe0;
-  --surface: rgba(255, 255, 255, 0.94);
+  --surface: rgba(255, 255, 255, 0.92);
   --surface-solid: #ffffff;
   --surface-2: #fef1e6;
   --surface-hover: #ffe6d1;
   --glass: rgba(255, 250, 244, 0.88);
-  --border: rgba(29, 22, 36, 0.14);
+  --border: rgba(29, 22, 36, 0.13);
   --border-strong: rgba(255, 107, 43, 0.55);
 
   --text: #1d1624;
@@ -209,7 +131,7 @@
   --accent: #ff6b2b;
   --accent-2: #3b82f6;
   --accent-3: #ff5ca8;
-  --accent-soft: rgba(255, 107, 43, 0.15);
+  --accent-soft: rgba(255, 107, 43, 0.14);
   --accent-ink: #ffffff;
 
   --you: #ff5ca8;
@@ -221,222 +143,33 @@
   --peach: #b9f6c3;
   --crosshair: rgba(29, 22, 36, 0.28);
 
-  --aura-1: rgba(255, 92, 168, 0.24);
-  --aura-2: rgba(59, 130, 246, 0.2);
-  --aura-3: rgba(185, 246, 195, 0.48);
+  --aura-1: rgba(255, 92, 168, 0.2);
+  --aura-2: rgba(59, 130, 246, 0.16);
+  --aura-3: rgba(185, 246, 195, 0.4);
 
   --hero-grad: linear-gradient(135deg, #ffe0f0 0%, #fff0d8 48%, #d7f9dc 100%);
-  --shadow-lg: 0 18px 40px -16px rgba(29, 22, 36, 0.18), 4px 4px 0 rgba(29, 22, 36, 0.08);
-  --shadow-md: 0 8px 22px -10px rgba(29, 22, 36, 0.14), 3px 3px 0 rgba(29, 22, 36, 0.07);
-  --shadow-sm: 0 3px 10px -4px rgba(29, 22, 36, 0.1);
-  --card-border-style: 2px solid rgba(29, 22, 36, 0.12);
+  --shadow-lg: 0 18px 40px -16px rgba(29, 22, 36, 0.16), 4px 4px 0 rgba(29, 22, 36, 0.08);
+  --shadow-md: 0 8px 22px -10px rgba(29, 22, 36, 0.13), 3px 3px 0 rgba(29, 22, 36, 0.06);
+  --shadow-sm: 0 3px 10px -4px rgba(29, 22, 36, 0.09);
+  --card-border-style: 2px solid rgba(29, 22, 36, 0.11);
   --btn-pop-shadow: 0 3px 0 rgba(29, 22, 36, 0.22);
-  --motif-color: #ff5ca8;
 }
 
-/* ---------- BASE THEME 3: Cyber Grid ---------- */
-[data-theme="cyber"] {
-  --font-display: 'Space Grotesk', system-ui, sans-serif;
-  --bg: #050911;
-  --bg-2: #0a1220;
-  --surface: rgba(11, 19, 34, 0.86);
-  --surface-solid: #0b1424;
-  --surface-2: rgba(18, 32, 56, 0.82);
-  --surface-hover: rgba(24, 42, 72, 0.92);
-  --glass: rgba(7, 13, 24, 0.84);
-  --border: rgba(34, 211, 238, 0.18);
-  --border-strong: rgba(34, 211, 238, 0.5);
-  --text: #ecfeff;
-  --muted: #98b8d0;
-  --dim: #64849e;
-  --accent: #22d3ee;
-  --accent-2: #a855f7;
-  --accent-3: #4ade80;
-  --accent-soft: rgba(34, 211, 238, 0.16);
-  --accent-ink: #04151c;
-  --you: #22d3ee;
-  --partner: #a855f7;
-  --photo-ring: #4ade80;
-  --aura-1: rgba(34, 211, 238, 0.2);
-  --aura-2: rgba(168, 85, 247, 0.2);
-  --aura-3: rgba(74, 222, 128, 0.1);
-  --hero-grad: linear-gradient(135deg, rgba(34, 211, 238, 0.24), rgba(168, 85, 247, 0.22));
-  --motif-color: #22d3ee;
-}
-
-/* ---------- BASE THEME 4: Chainsaw Man ---------- */
-[data-theme="csm"] {
-  --bg: #0d080a;
-  --bg-2: #170d11;
-  --surface: rgba(26, 15, 19, 0.88);
-  --surface-solid: #1b0f13;
-  --surface-2: rgba(44, 22, 29, 0.82);
-  --surface-hover: rgba(58, 28, 37, 0.92);
-  --glass: rgba(17, 9, 12, 0.85);
-  --border: rgba(244, 63, 94, 0.2);
-  --border-strong: rgba(244, 63, 94, 0.55);
-  --text: #fdf4f5;
-  --muted: #d6b2ba;
-  --dim: #a07d85;
-  --accent: #f43f5e;
-  --accent-2: #fb923c;
-  --accent-3: #facc15;
-  --accent-soft: rgba(244, 63, 94, 0.18);
-  --accent-ink: #ffffff;
-  --you: #f43f5e;
-  --partner: #fb923c;
-  --photo-ring: #facc15;
-  --aura-1: rgba(244, 63, 94, 0.26);
-  --aura-2: rgba(251, 146, 60, 0.16);
-  --aura-3: rgba(250, 204, 21, 0.08);
-  --hero-grad: linear-gradient(135deg, rgba(244, 63, 94, 0.28), rgba(251, 146, 60, 0.2));
-  --motif-color: #f43f5e;
-}
-
-/* ---------- BASE THEME 5: Spider-Man (Web Crest SVG) ---------- */
-[data-theme="spiderman"] {
-  --font-display: 'Syne', 'Bricolage Grotesque', system-ui, sans-serif;
-  --bg: #070a14;
-  --bg-2: #0d1224;
-  --surface: rgba(14, 20, 39, 0.86);
-  --surface-solid: #0f1529;
-  --surface-2: rgba(24, 34, 62, 0.82);
-  --surface-hover: rgba(34, 46, 82, 0.92);
-  --glass: rgba(9, 13, 27, 0.84);
-  --border: rgba(239, 68, 68, 0.22);
-  --border-strong: rgba(59, 130, 246, 0.48);
-  --text: #f8fafc;
-  --muted: #b4c2df;
-  --dim: #7b8fb5;
-  --accent: #ef4444;
-  --accent-2: #3b82f6;
-  --accent-3: #f8fafc;
-  --accent-soft: rgba(239, 68, 68, 0.18);
-  --accent-ink: #ffffff;
-  --you: #ef4444;
-  --partner: #3b82f6;
-  --photo-ring: #60a5fa;
-  --aura-1: rgba(239, 68, 68, 0.24);
-  --aura-2: rgba(59, 130, 246, 0.24);
-  --aura-3: rgba(255, 255, 255, 0.06);
-  --hero-grad: linear-gradient(135deg, rgba(239, 68, 68, 0.26), rgba(59, 130, 246, 0.26));
-  --motif-color: #ef4444;
-}
-
-/* =====================================================================
-   6 BESPOKE VERDICT ARCHETYPE WORLDS (Punju's exact examples!)
-   ===================================================================== */
-
-/* 1. Old Divorced Dads -> American Cowboy Saloon */
-[data-theme="verdict-dads"] {
-  --font-display: 'Fraunces', Georgia, serif;
-  --bg: #1c130b;
-  --bg-2: #281b10;
-  --surface: rgba(43, 29, 17, 0.9);
-  --surface-solid: #2b1d11;
-  --surface-2: rgba(63, 42, 24, 0.85);
-  --surface-hover: rgba(78, 53, 30, 0.92);
-  --glass: rgba(31, 21, 12, 0.86);
-  --border: rgba(230, 169, 75, 0.24);
-  --border-strong: rgba(230, 169, 75, 0.56);
-  --text: #faf1e1;
-  --muted: #d7be98;
-  --dim: #a68c67;
-  --accent: #e6a94b;
-  --accent-2: #c85a32;
-  --accent-3: #f3d28f;
-  --accent-soft: rgba(230, 169, 75, 0.18);
-  --accent-ink: #1e1206;
-  --you: #e6a94b;
-  --partner: #c85a32;
-  --photo-ring: #f3d28f;
-  --aura-1: rgba(230, 169, 75, 0.2);
-  --aura-2: rgba(200, 90, 50, 0.2);
-  --aura-3: rgba(120, 72, 30, 0.16);
-  --hero-grad: linear-gradient(135deg, rgba(200, 90, 50, 0.28), rgba(230, 169, 75, 0.22));
-  --card-border-style: 1px solid rgba(230, 169, 75, 0.28);
-}
-
-/* 2. Senpai & Kohai -> Anime School Ruled Notebook + Sakura Petals */
-[data-theme="verdict-senpai"] {
-  --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --bg: #fef6fb;
-  --bg-2: #f8e8f3;
-  --surface: rgba(255, 255, 255, 0.92);
-  --surface-solid: #ffffff;
-  --surface-2: #fcebf5;
-  --surface-hover: #f8ddec;
-  --glass: rgba(254, 246, 251, 0.88);
-  --border: rgba(45, 27, 46, 0.13);
-  --border-strong: rgba(244, 114, 182, 0.52);
-  --text: #2d1b2e;
-  --muted: #654769;
-  --dim: #8a6b8e;
-  --accent: #ec4899;
-  --accent-2: #3b82f6;
-  --accent-3: #f59e0b;
-  --accent-soft: rgba(236, 72, 153, 0.14);
-  --accent-ink: #ffffff;
-  --you: #ec4899;
-  --partner: #3b82f6;
-  --photo-ring: #f472b6;
-  --green: #16a34a;
-  --amber: #d97706;
-  --rose: #e11d48;
-  --crosshair: rgba(45, 27, 46, 0.26);
-  --aura-1: rgba(244, 114, 182, 0.24);
-  --aura-2: rgba(96, 165, 250, 0.18);
-  --aura-3: rgba(254, 240, 138, 0.2);
-  --hero-grad: linear-gradient(135deg, #ffd6ea 0%, #fff2f8 45%, #dbeafe 100%);
-  --shadow-lg: 0 18px 42px -18px rgba(45, 27, 46, 0.18);
-  --shadow-md: 0 8px 24px -12px rgba(45, 27, 46, 0.13);
-  --shadow-sm: 0 3px 10px -5px rgba(45, 27, 46, 0.1);
-}
-
-/* 3. 3 AM Overthinkers -> Midnight Streetlamp & Twinkling Stars */
-[data-theme="verdict-owls"] {
-  --font-display: 'Fraunces', Georgia, serif;
-  --bg: #070918;
-  --bg-2: #0d122c;
-  --surface: rgba(15, 20, 46, 0.86);
-  --surface-solid: #101531;
-  --surface-2: rgba(25, 34, 72, 0.82);
-  --surface-hover: rgba(34, 46, 94, 0.92);
-  --glass: rgba(10, 14, 34, 0.84);
-  --border: rgba(125, 166, 255, 0.2);
-  --border-strong: rgba(255, 179, 71, 0.5);
-  --text: #eef2ff;
-  --muted: #b0bde6;
-  --dim: #7684b5;
-  --accent: #ffb347;
-  --accent-2: #7da6ff;
-  --accent-3: #c4b5fd;
-  --accent-soft: rgba(255, 179, 71, 0.16);
-  --accent-ink: #1a1002;
-  --you: #ffb347;
-  --partner: #7da6ff;
-  --photo-ring: #c4b5fd;
-  --aura-1: rgba(255, 179, 71, 0.22);
-  --aura-2: rgba(125, 166, 255, 0.2);
-  --aura-3: rgba(139, 92, 246, 0.14);
-  --hero-grad: linear-gradient(135deg, rgba(255, 179, 71, 0.24), rgba(125, 166, 255, 0.2));
-}
-
-/* 4. Married Couple -> Cozy Café Latte / Terracotta */
-[data-theme="verdict-married"] {
+/* ---------- THEME 3: Cozy Café (Espresso, Latte Cream, Terracotta, Sage) ---------- */
+[data-theme="cafe"] {
   --font-display: 'Fraunces', Georgia, serif;
   --bg: #1b1411;
   --bg-2: #251b17;
   --surface: rgba(41, 31, 26, 0.88);
   --surface-solid: #291f1a;
-  --surface-2: rgba(60, 46, 38, 0.84);
+  --surface-2: rgba(60, 46, 38, 0.82);
   --surface-hover: rgba(74, 57, 47, 0.92);
-  --glass: rgba(29, 21, 18, 0.85);
+  --glass: rgba(29, 21, 18, 0.86);
   --border: rgba(245, 232, 216, 0.16);
   --border-strong: rgba(224, 122, 95, 0.5);
   --text: #f7efe6;
   --muted: #d3bfa9;
-  --dim: #9e8a76;
+  --dim: #a5907c;
   --accent: #e07a5f;
   --accent-2: #81b29a;
   --accent-3: #f2cc8f;
@@ -445,70 +178,15 @@
   --you: #e07a5f;
   --partner: #81b29a;
   --photo-ring: #f2cc8f;
-  --aura-1: rgba(224, 122, 95, 0.22);
-  --aura-2: rgba(242, 204, 143, 0.16);
-  --aura-3: rgba(129, 178, 154, 0.14);
-  --hero-grad: linear-gradient(135deg, rgba(224, 122, 95, 0.26), rgba(242, 204, 143, 0.2), rgba(129, 178, 154, 0.14));
+  --aura-1: rgba(224, 122, 95, 0.2);
+  --aura-2: rgba(242, 204, 143, 0.15);
+  --aura-3: rgba(129, 178, 154, 0.12);
+  --hero-grad: linear-gradient(135deg, rgba(224, 122, 95, 0.26), rgba(242, 204, 143, 0.18), rgba(129, 178, 154, 0.14));
+  --card-border-style: 1px solid rgba(245, 232, 216, 0.16);
+  --btn-pop-shadow: none;
 }
 
-/* 5. Should Get Married -> Rose-Gold Velvet Cinema */
-[data-theme="verdict-romance"] {
-  --font-display: 'Fraunces', Georgia, serif;
-  --bg: #1e0911;
-  --bg-2: #2b0f19;
-  --surface: rgba(45, 17, 27, 0.88);
-  --surface-solid: #2d111b;
-  --surface-2: rgba(66, 25, 38, 0.84);
-  --surface-hover: rgba(84, 33, 49, 0.92);
-  --glass: rgba(32, 11, 18, 0.86);
-  --border: rgba(246, 201, 142, 0.22);
-  --border-strong: rgba(246, 201, 142, 0.56);
-  --text: #fff7f0;
-  --muted: #e6c6b8;
-  --dim: #b58d82;
-  --accent: #f6c98e;
-  --accent-2: #ff7ba9;
-  --accent-3: #fda4af;
-  --accent-soft: rgba(246, 201, 142, 0.16);
-  --accent-ink: #240b14;
-  --you: #ff7ba9;
-  --partner: #f6c98e;
-  --photo-ring: #f6c98e;
-  --aura-1: rgba(246, 201, 142, 0.22);
-  --aura-2: rgba(255, 123, 169, 0.2);
-  --aura-3: rgba(155, 34, 66, 0.2);
-  --hero-grad: linear-gradient(135deg, rgba(155, 34, 66, 0.34), rgba(246, 201, 142, 0.22));
-  --motif-color: #f6c98e;
-}
-
-/* 6. Chaotic Besties -> Neon Electric Arcade */
-[data-theme="verdict-chaotic"] {
-  --font-display: 'Syne', 'Bricolage Grotesque', system-ui, sans-serif;
-  --bg: #0a081f;
-  --bg-2: #120e33;
-  --surface: rgba(20, 16, 52, 0.88);
-  --surface-solid: #15113a;
-  --surface-2: rgba(34, 27, 82, 0.84);
-  --surface-hover: rgba(45, 36, 106, 0.94);
-  --glass: rgba(12, 9, 36, 0.86);
-  --border: rgba(0, 229, 255, 0.22);
-  --border-strong: rgba(255, 123, 0, 0.56);
-  --text: #f4f7ff;
-  --muted: #b6c0ea;
-  --dim: #7f8ac2;
-  --accent: #00e5ff;
-  --accent-2: #ff7b00;
-  --accent-3: #ff2e93;
-  --accent-soft: rgba(0, 229, 255, 0.16);
-  --accent-ink: #04151c;
-  --you: #00e5ff;
-  --partner: #ff7b00;
-  --photo-ring: #ff2e93;
-  --aura-1: rgba(0, 229, 255, 0.22);
-  --aura-2: rgba(255, 123, 0, 0.22);
-  --aura-3: rgba(255, 46, 147, 0.18);
-  --hero-grad: linear-gradient(135deg, rgba(0, 229, 255, 0.26), rgba(255, 46, 147, 0.22), rgba(255, 123, 0, 0.22));
-}
+.editorial-report-head { display: none; }
 
 /* ---------- Reset & Base ---------- */
 *, *::before, *::after { box-sizing: border-box; }
@@ -568,64 +246,54 @@ a { color: var(--accent); }
   transition: opacity 0.45s ease;
 }
 
-/* Ruled Anime School Notebook lines for Senpai & Kohai! */
-[data-theme="verdict-senpai"] .bg-pattern {
-  opacity: 1;
-  background-image:
-    linear-gradient(90deg, transparent 54px, rgba(244, 114, 182, 0.28) 54px, rgba(244, 114, 182, 0.28) 56px, transparent 56px),
-    repeating-linear-gradient(0deg, transparent 0 31px, rgba(59, 130, 246, 0.1) 31px 32px);
+/* ---------- Low-Opacity Ready Side Art + Ruled / Dot Patterns ---------- */
+.theme-side-art {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  transition: opacity 0.35s ease, background-image 0.25s ease;
+}
+[data-theme="anime"] .theme-side-art {
+  background-image: url('assets/bg-anime.jpg');
+  opacity: 0.56;
+  mix-blend-mode: multiply;
+}
+[data-theme="bubblegum"] .theme-side-art {
+  background-image: url('assets/bg-bubblegum.jpg');
+  opacity: 0.62;
+  mix-blend-mode: multiply;
+}
+[data-theme="cafe"] .theme-side-art {
+  background-image: url('assets/bg-cafe.jpg');
+  opacity: 0.68;
+  mix-blend-mode: lighten;
 }
 
-/* Cowboy Saloon brass diamond/rope weave for Old Divorced Dads */
-[data-theme="verdict-dads"] .bg-pattern {
-  opacity: 0.4;
+/* Ruled Anime School Notebook lines */
+[data-theme="anime"] .bg-pattern {
+  opacity: 0.9;
   background-image:
-    repeating-linear-gradient(45deg, transparent 0 28px, rgba(230, 169, 75, 0.08) 28px 29px),
-    repeating-linear-gradient(-45deg, transparent 0 28px, rgba(200, 90, 50, 0.08) 28px 29px);
-}
-
-/* Midnight Streetlamp sodium cone */
-[data-theme="verdict-owls"] .bg-pattern {
-  opacity: 1;
-  background: radial-gradient(circle at 82% 8%, rgba(255, 179, 71, 0.22) 0%, rgba(255, 179, 71, 0.06) 24%, transparent 56%);
-}
-
-/* Cyber & Arcade live grids */
-[data-theme="cyber"] .bg-pattern {
-  opacity: 0.55;
-  background-image:
-    linear-gradient(rgba(34, 211, 238, 0.09) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.09) 1px, transparent 1px),
-    radial-gradient(rgba(168, 85, 247, 0.26) 1.2px, transparent 1.2px);
-  background-size: 44px 44px, 44px 44px, 22px 22px;
-}
-[data-theme="csm"] .bg-pattern {
-  opacity: 0.48;
-  background-image: repeating-linear-gradient(-38deg, transparent 0 42px, rgba(244, 63, 94, 0.09) 42px 44px);
-}
-[data-theme="spiderman"] .bg-pattern {
-  opacity: 0.46;
-  background-image: radial-gradient(rgba(239, 68, 68, 0.22) 1.3px, transparent 1.3px);
-  background-size: 20px 20px;
-}
-[data-theme="verdict-chaotic"] .bg-pattern {
-  opacity: 0.55;
-  background-image:
-    radial-gradient(rgba(0, 229, 255, 0.28) 1.4px, transparent 1.4px),
-    radial-gradient(rgba(255, 46, 147, 0.22) 1.2px, transparent 1.2px);
-  background-size: 28px 28px;
-  background-position: 0 0, 14px 14px;
+    linear-gradient(90deg, transparent 54px, rgba(244, 114, 182, 0.22) 54px, rgba(244, 114, 182, 0.22) 56px, transparent 56px),
+    repeating-linear-gradient(0deg, transparent 0 31px, rgba(59, 130, 246, 0.085) 31px 32px);
 }
 [data-theme="bubblegum"] .bg-pattern {
-  opacity: 0.65;
+  opacity: 0.52;
   background-image:
-    radial-gradient(rgba(255, 92, 168, 0.2) 2.1px, transparent 2.1px),
-    radial-gradient(rgba(59, 130, 246, 0.16) 1.6px, transparent 1.6px);
-  background-size: 34px 34px;
-  background-position: 0 0, 17px 17px;
+    radial-gradient(rgba(255, 92, 168, 0.18) 2px, transparent 2px),
+    radial-gradient(rgba(59, 130, 246, 0.14) 1.5px, transparent 1.5px);
+  background-size: 36px 36px;
+  background-position: 0 0, 18px 18px;
+}
+[data-theme="cafe"] .bg-pattern {
+  opacity: 0.28;
+  background-image: radial-gradient(rgba(242, 204, 143, 0.16) 1px, transparent 1px);
+  background-size: 30px 30px;
 }
 
-/* Ambient Floating CSS Particles (Live Theme-Matched Backgrounds) */
+/* Ambient Floating CSS Particles (Sakura Petals / Bubbles / Warm Motes) */
 .bg-particles { position: absolute; inset: 0; overflow: hidden; }
 .bg-particles span {
   position: absolute;
@@ -633,24 +301,24 @@ a { color: var(--accent); }
   pointer-events: none;
 }
 
-/* Sakura falling petals on verdict-senpai */
-[data-theme="verdict-senpai"] .bg-particles span {
-  width: 11px;
-  height: 7px;
+/* Falling sakura petals in Anime mode */
+[data-theme="anime"] .bg-particles span {
+  width: 12px;
+  height: 7.5px;
   border-radius: 70% 10% 70% 10%;
-  background: linear-gradient(135deg, #ffb7d5, #f472b6);
-  opacity: 0.55;
+  background: linear-gradient(135deg, #ffc3dc, #f472b6);
+  opacity: 0.58;
   top: -16px;
   animation: petalFall linear infinite;
 }
 
-/* Bubblegum floating pop rings & dots */
+/* Playful floating candy dots & rings in Bubblegum mode */
 [data-theme="bubblegum"] .bg-particles span {
   width: 12px;
   height: 12px;
   border-radius: 50%;
   background: #ff5ca8;
-  opacity: 0.24;
+  opacity: 0.22;
   animation: floatDust ease-in-out infinite;
 }
 [data-theme="bubblegum"] .bg-particles span:nth-child(3n) {
@@ -658,117 +326,24 @@ a { color: var(--accent); }
   border: 2.5px solid #3b82f6;
   width: 16px;
   height: 16px;
-  opacity: 0.28;
+  opacity: 0.25;
 }
 [data-theme="bubblegum"] .bg-particles span:nth-child(3n+1) {
   background: #ff6b2b;
   border-radius: 4px;
-  transform: rotate(22deg);
-  width: 11px;
-  height: 11px;
+  width: 10px;
+  height: 10px;
 }
 
-/* Midnight soft twinkling velvet stars */
-[data-theme="midnight"] .bg-particles span {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #ffd6e7;
-  box-shadow: 0 0 10px #ff6b9d;
-  animation: starTwinkle ease-in-out infinite;
-}
-
-/* Cyber drifting square data nodes */
-[data-theme="cyber"] .bg-particles span {
+/* Warm floating golden motes in Cozy Café mode */
+[data-theme="cafe"] .bg-particles span {
   width: 5px;
   height: 5px;
-  border-radius: 1px;
-  background: #22d3ee;
-  box-shadow: 0 0 10px #22d3ee;
-  animation: floatDust ease-in-out infinite;
-}
-[data-theme="cyber"] .bg-particles span:nth-child(even) {
-  background: #a855f7;
-  box-shadow: 0 0 10px #a855f7;
-}
-
-/* Chainsaw rising embers */
-[data-theme="csm"] .bg-particles span {
-  width: 4px;
-  height: 9px;
-  border-radius: 2px;
-  background: linear-gradient(180deg, #facc15, #f43f5e);
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.7);
-  animation: emberRise linear infinite;
-}
-
-/* Spider-Man subtle comic sparks */
-[data-theme="spiderman"] .bg-particles span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #ef4444;
-  box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
-  animation: starTwinkle ease-in-out infinite;
-}
-[data-theme="spiderman"] .bg-particles span:nth-child(even) {
-  background: #3b82f6;
-  box-shadow: 0 0 8px rgba(59, 130, 246, 0.75);
-}
-
-/* Twinkling stars on verdict-owls */
-[data-theme="verdict-owls"] .bg-particles span {
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: #fff3c4;
-  box-shadow: 0 0 8px #ffb347;
-  animation: starTwinkle ease-in-out infinite;
-}
-
-/* Cowboy warm embers/dust motes */
-[data-theme="verdict-dads"] .bg-particles span {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #e6a94b;
-  opacity: 0.28;
-  animation: floatDust ease-in-out infinite;
-}
-
-/* Cozy Café warm floating motes */
-[data-theme="verdict-married"] .bg-particles span {
-  width: 6px;
-  height: 6px;
   border-radius: 50%;
   background: #f2cc8f;
-  opacity: 0.24;
+  box-shadow: 0 0 8px rgba(242, 204, 143, 0.45);
+  opacity: 0.34;
   animation: floatDust ease-in-out infinite;
-}
-
-/* Rose Cinema gold bokeh glints */
-[data-theme="verdict-romance"] .bg-particles span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #f6c98e;
-  box-shadow: 0 0 12px rgba(246, 201, 142, 0.65);
-  animation: starTwinkle ease-in-out infinite;
-}
-
-/* Neon Arcade electric sparks */
-[data-theme="verdict-chaotic"] .bg-particles span {
-  width: 6px;
-  height: 6px;
-  border-radius: 1px;
-  transform: rotate(45deg);
-  background: #00e5ff;
-  box-shadow: 0 0 10px #00e5ff;
-  animation: floatDust ease-in-out infinite;
-}
-[data-theme="verdict-chaotic"] .bg-particles span:nth-child(even) {
-  background: #ff2e93;
-  box-shadow: 0 0 10px #ff2e93;
 }
 
 .bg-particles span:nth-child(1)  { left: 6%;  top: 12%; animation-duration: 12s; animation-delay: 0s; }
@@ -788,26 +363,33 @@ a { color: var(--accent); }
 .bg-particles span:nth-child(15) { left: 64%; top: 86%; animation-duration: 11s; animation-delay: 3.2s; }
 .bg-particles span:nth-child(16) { left: 90%; top: 78%; animation-duration: 14s; animation-delay: 1.2s; }
 
-/* Theme SVG Motifs */
-.motif {
-  position: fixed;
-  color: var(--motif-color);
-  opacity: 0;
-  transition: opacity 0.45s ease;
-  pointer-events: none;
+/* Cute Floating Outer-Margin Theme Stickers & Hearts */
+.ambient-stickers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.amb-stk {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 26px;
+  opacity: 0.42;
+  filter: drop-shadow(0 6px 12px rgba(45, 27, 46, 0.14));
+  animation: stickerDrift 5.4s ease-in-out infinite alternate;
+  user-select: none;
 }
-.motif-hud { right: -78px; top: 80px; width: 360px; height: 360px; }
-.motif-web { right: -48px; top: -36px; width: 360px; height: 360px; }
-.motif-slashes { left: -60px; bottom: -20px; width: 380px; height: 380px; }
-.motif-pop { right: -70px; bottom: 40px; width: 320px; height: 320px; }
-.motif-orbit { left: -70px; top: 120px; width: 330px; height: 330px; }
-[data-theme="cyber"] .motif-hud { opacity: 0.34; animation: spinSlow 42s linear infinite; }
-[data-theme="spiderman"] .motif-web { opacity: 0.38; }
-[data-theme="csm"] .motif-slashes { opacity: 0.44; }
-[data-theme="bubblegum"] .motif-pop { opacity: 0.3; animation: spinSlow 54s linear infinite reverse; }
-[data-theme="midnight"] .motif-orbit,
-[data-theme="verdict-owls"] .motif-orbit { opacity: 0.24; animation: spinSlow 60s linear infinite; }
-[data-theme="verdict-chaotic"] .motif-hud { opacity: 0.26; color: #ff2e93; animation: spinSlow 28s linear infinite reverse; }
+.amb-stk.as-1 { left: 18px; top: 18%; transform: rotate(-12deg); animation-delay: 0s; font-size: 24px; }
+.amb-stk.as-2 { left: 28px; top: 54%; transform: rotate(9deg); animation-delay: -1.4s; font-size: 22px; }
+.amb-stk.as-3 { left: 16px; bottom: 14%; transform: rotate(-7deg); animation-delay: -2.6s; font-size: 26px; }
+.amb-stk.as-4 { right: 20px; top: 26%; transform: rotate(10deg); animation-delay: -0.8s; font-size: 26px; }
+.amb-stk.as-5 { right: 26px; top: 62%; transform: rotate(-10deg); animation-delay: -2.1s; font-size: 22px; }
+.amb-stk.as-6 { right: 18px; bottom: 16%; transform: rotate(8deg); animation-delay: -3.2s; font-size: 25px; }
+[data-theme="cafe"] .amb-stk { opacity: 0.34; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45)); }
+@keyframes stickerDrift {
+  0%   { transform: translateY(0) rotate(-8deg) scale(1); }
+  100% { transform: translateY(-10px) rotate(8deg) scale(1.08); }
+}
+@media (max-width: 1180px) {
+  .ambient-stickers { opacity: 0.25; }
+}
 
 /* ---------- Shell & Main ---------- */
 .shell {
@@ -905,6 +487,13 @@ a { color: var(--accent); }
   box-shadow: 0 0 8px var(--accent);
   flex-shrink: 0;
 }
+[data-theme="anime"] .mini-splash {
+  background: linear-gradient(135deg, #fff5fa, #ffe4f2);
+  color: #831843;
+  border: 1.5px solid #f472b6;
+  box-shadow: 2px 2px 0 rgba(59, 130, 246, 0.35);
+}
+[data-theme="anime"] .mini-splash .stk-dot { background: #ec4899; box-shadow: none; }
 [data-theme="bubblegum"] .mini-splash {
   background: linear-gradient(135deg, #ff5ca8, #ff6b2b);
   color: #ffffff;
@@ -913,28 +502,12 @@ a { color: var(--accent); }
   transform: rotate(-1.5deg);
 }
 [data-theme="bubblegum"] .mini-splash .stk-dot { background: #ffe066; box-shadow: none; }
-[data-theme="cyber"] .mini-splash {
-  background: rgba(6, 22, 36, 0.92);
-  color: #22d3ee;
-  border: 1px solid #22d3ee;
-  border-radius: 4px;
-  clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+[data-theme="cafe"] .mini-splash {
+  background: #291f1a;
+  color: #f2cc8f;
+  border: 1.5px solid #e07a5f;
 }
-[data-theme="csm"] .mini-splash {
-  background: #f43f5e;
-  color: #ffffff;
-  border: 1.5px solid #facc15;
-  border-radius: 3px;
-  box-shadow: 2px 2px 0 #facc15;
-}
-[data-theme="csm"] .mini-splash .stk-dot { background: #facc15; box-shadow: none; }
-[data-theme="spiderman"] .mini-splash {
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  color: #ffffff;
-  border: 2px solid #ffffff;
-  box-shadow: 2px 2px 0 #3b82f6;
-}
-[data-theme="spiderman"] .mini-splash .stk-dot { background: #ffffff; box-shadow: none; }
+[data-theme="cafe"] .mini-splash .stk-dot { background: #e07a5f; box-shadow: none; }
 .shell.has-archive .mini-splash { display: none; }
 .mini-splash:hover { transform: translateY(-1px) scale(1.03); }
 
@@ -1256,20 +829,18 @@ a { color: var(--accent); }
   letter-spacing: -0.01em;
 }
 
-/* Bespoke Sticker Material per Theme! */
-[data-theme="editorial"] .splash-tag {
-  background: #fdf4f5;
-  color: #7c1833;
-  border: 1px solid #d5a9b6;
-  outline: 1px dashed #e2c5ce;
-  outline-offset: -4px;
-  border-radius: 6px;
-  box-shadow: 0 6px 16px -10px rgba(155, 34, 66, 0.28);
-  transform: rotate(-0.8deg);
-  padding: 8px 16px 8px 11px;
+/* Bespoke Sticker Material for the 3 Approved Themes */
+[data-theme="anime"] .splash-tag {
+  background: linear-gradient(135deg, #ffffff 0%, #ffe6f3 65%, #e8f1ff 100%);
+  color: #3d163c;
+  border: 2.5px solid #ffffff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px #f472b6, 4px 4px 0 rgba(59, 130, 246, 0.35), 0 10px 24px -10px rgba(236, 72, 153, 0.38);
+  transform: rotate(-1.5deg);
+  padding: 7px 16px 7px 10px;
 }
-[data-theme="editorial"] .stk-icon { background: #9b2242; color: #ffffff; border-radius: 4px; }
-[data-theme="editorial"] .stk-sheen { opacity: 0.2; }
+[data-theme="anime"] .stk-icon { background: linear-gradient(135deg, #ec4899, #f472b6); color: #ffffff; border-radius: 50%; }
+[data-theme="anime"] .stk-code { color: #be185d; opacity: 0.9; }
 
 [data-theme="bubblegum"] .splash-tag {
   background: linear-gradient(125deg, #ff5ca8 0%, #ff6b2b 58%, #ffd166 100%);
@@ -1277,99 +848,26 @@ a { color: var(--accent); }
   border: 3px solid #ffffff;
   border-radius: 999px;
   box-shadow: 0 0 0 2px #1d1624, 5px 5px 0 #1d1624;
-  transform: rotate(-2.5deg);
+  transform: rotate(-2.2deg);
   padding: 7px 16px 7px 9px;
 }
 [data-theme="bubblegum"] .stk-icon { background: #1d1624; color: #ffe066; border-radius: 50%; }
-[data-theme="bubblegum"] .stk-code { color: #fff8f0; opacity: 0.9; }
+[data-theme="bubblegum"] .stk-code { color: #fff8f0; opacity: 0.92; }
 [data-theme="bubblegum"] .stk-text { font-family: var(--font-display); font-size: 13.5px; text-shadow: 0 1px 0 rgba(29, 22, 36, 0.25); }
 
-[data-theme="midnight"] .splash-tag {
-  background: linear-gradient(135deg, rgba(24, 18, 38, 0.94), rgba(45, 20, 48, 0.92));
-  color: #fdf2f8;
-  border: 1.5px solid rgba(255, 107, 157, 0.72);
-  border-radius: 999px;
-  box-shadow: 0 0 22px -4px rgba(255, 107, 157, 0.52), 0 8px 20px -10px rgba(0, 0, 0, 0.8);
-  transform: rotate(-1.5deg);
-}
-[data-theme="midnight"] .stk-icon { background: linear-gradient(135deg, #ff6b9d, #5b8cff); color: #ffffff; border-radius: 50%; }
-
-[data-theme="cyber"] .splash-tag {
-  background: linear-gradient(135deg, rgba(6, 20, 36, 0.96), rgba(22, 16, 48, 0.94));
-  color: #a5f3fc;
-  border: 1.5px solid #22d3ee;
-  border-radius: 3px;
-  clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-  box-shadow: 0 0 20px -4px rgba(34, 211, 238, 0.55);
-  transform: rotate(0deg);
-  animation: none;
-}
-[data-theme="cyber"] .stk-icon { background: #22d3ee; color: #04151c; border-radius: 2px; }
-[data-theme="cyber"] .stk-code { color: #22d3ee; opacity: 0.95; }
-
-[data-theme="csm"] .splash-tag {
-  background: linear-gradient(135deg, #1b0a0e 0%, #2d0e15 100%);
-  color: #fef2f2;
-  border: 2px solid #f43f5e;
-  border-radius: 4px;
-  box-shadow: 4px 4px 0 #facc15, 0 10px 24px -10px rgba(244, 63, 94, 0.55);
-  transform: rotate(-2deg);
-}
-[data-theme="csm"] .stk-icon { background: #f43f5e; color: #ffffff; border-radius: 2px; }
-[data-theme="csm"] .stk-code { color: #facc15; opacity: 1; }
-
-[data-theme="spiderman"] .splash-tag {
-  background: linear-gradient(125deg, #dc2626 0%, #991b1b 65%, #1d4ed8 100%);
-  color: #ffffff;
-  border: 3px solid #ffffff;
-  border-radius: 10px;
-  box-shadow: 4px 4px 0 #1d4ed8, 0 12px 24px -10px rgba(0, 0, 0, 0.7);
-  transform: rotate(-2deg);
-}
-[data-theme="spiderman"] .stk-icon { background: #0f172a; color: #ffffff; border: 1.5px solid rgba(255,255,255,0.65); }
-
-[data-theme="verdict-dads"] .splash-tag {
-  background: #2b1d11;
-  color: #f3d28f;
-  border: 1.5px solid #e6a94b;
-  outline: 1px dashed rgba(230, 169, 75, 0.5);
-  outline-offset: -4px;
-  border-radius: 8px;
-}
-[data-theme="verdict-senpai"] .splash-tag {
-  background: linear-gradient(135deg, #ffffff, #ffe4f2);
-  color: #2d1b2e;
-  border: 2px solid #f472b6;
-  border-radius: 999px;
-  box-shadow: 3px 3px 0 rgba(59, 130, 246, 0.45);
-}
-[data-theme="verdict-owls"] .splash-tag {
-  background: rgba(12, 18, 44, 0.94);
-  color: #ffe2ad;
-  border: 1.5px solid #ffb347;
-  box-shadow: 0 0 20px -6px rgba(255, 179, 71, 0.65);
-}
-[data-theme="verdict-married"] .splash-tag {
-  background: #291f1a;
+[data-theme="cafe"] .splash-tag {
+  background: linear-gradient(135deg, #32241e, #241914);
   color: #f7efe6;
   border: 1.5px solid #e07a5f;
-  border-radius: 8px;
+  outline: 1px dashed rgba(242, 204, 143, 0.45);
+  outline-offset: -4px;
+  border-radius: 10px;
+  box-shadow: 0 10px 26px -12px rgba(0, 0, 0, 0.65);
+  transform: rotate(-1.2deg);
+  padding: 8px 16px 8px 10px;
 }
-[data-theme="verdict-romance"] .splash-tag {
-  background: linear-gradient(135deg, #3b1320, #240b14);
-  color: #f6c98e;
-  border: 1.5px solid #f6c98e;
-  box-shadow: 0 0 22px -6px rgba(246, 201, 142, 0.55);
-}
-[data-theme="verdict-chaotic"] .splash-tag {
-  background: linear-gradient(120deg, #00e5ff, #ff2e93, #ff7b00);
-  color: #09061a;
-  border: 2.5px solid #ffffff;
-  border-radius: 999px;
-  box-shadow: 4px 4px 0 #00e5ff;
-  transform: rotate(-2.5deg);
-}
-[data-theme="verdict-chaotic"] .stk-icon { background: #09061a; color: #00e5ff; border-radius: 50%; }
+[data-theme="cafe"] .stk-icon { background: #e07a5f; color: #1b1411; border-radius: 6px; }
+[data-theme="cafe"] .stk-code { color: #f2cc8f; opacity: 0.9; }
 
 @keyframes stickerFloat {
   0%   { transform: rotate(-1.6deg) translateY(0); }
@@ -1506,13 +1004,11 @@ a { color: var(--accent); }
   transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.3), background 0.3s ease, color 0.3s ease;
 }
 .preview-card:hover .preview-seal-sticker { transform: rotate(-2deg) scale(1.06); }
-[data-theme="editorial"] .preview-seal-sticker {
-  background: #9b2242;
-  color: #fff7f8;
-  border-color: #9b2242;
-  border-radius: 4px;
-  transform: rotate(0deg);
-  box-shadow: 0 4px 12px -4px rgba(155, 34, 66, 0.45);
+[data-theme="anime"] .preview-seal-sticker {
+  background: linear-gradient(135deg, #ec4899, #f472b6);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 0 0 1.5px #f472b6, 3px 3px 0 rgba(59, 130, 246, 0.35);
 }
 [data-theme="bubblegum"] .preview-seal-sticker {
   background: #ffe066;
@@ -1520,31 +1016,11 @@ a { color: var(--accent); }
   border: 2.5px solid #1d1624;
   box-shadow: 3px 3px 0 #1d1624;
 }
-[data-theme="cyber"] .preview-seal-sticker {
-  background: #051120;
-  color: #22d3ee;
-  border: 1.5px solid #22d3ee;
-  border-radius: 3px;
-  box-shadow: 0 0 14px -2px rgba(34, 211, 238, 0.6);
-  transform: rotate(0deg);
-}
-[data-theme="csm"] .preview-seal-sticker {
-  background: #f43f5e;
-  color: #ffffff;
-  border: 2px solid #facc15;
-  border-radius: 3px;
-  box-shadow: 3px 3px 0 #facc15;
-}
-[data-theme="spiderman"] .preview-seal-sticker {
-  background: #ef4444;
-  color: #ffffff;
-  border: 2.5px solid #ffffff;
-  box-shadow: 3px 3px 0 #3b82f6;
-}
-[data-theme="verdict-chaotic"] .preview-seal-sticker {
-  background: linear-gradient(90deg, #00e5ff, #ff2e93);
-  color: #09061a;
-  border: 2px solid #ffffff;
+[data-theme="cafe"] .preview-seal-sticker {
+  background: #e07a5f;
+  color: #1b1411;
+  border: 1.5px solid #f2cc8f;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.55);
 }
 .preview-visual-wrap {
   position: relative;
@@ -3009,6 +2485,264 @@ button.stat-card:hover { transform: translateY(-3px); border-color: var(--accent
   .feature-bento { grid-template-columns: 1fr; }
   .cube-wall { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .wrapped-poster { padding: 20px; }
+}
+
+/* =====================================================================
+   HOMEPAGE SCROLL SECTIONS: How It Works + Interactive Export Guide
+   ===================================================================== */
+.landing-more {
+  margin-top: 44px;
+  display: grid;
+  gap: 36px;
+}
+.landing-sec-head {
+  text-align: center;
+  max-width: 640px;
+  margin: 0 auto 22px;
+}
+.sec-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.sec-h2 {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(24px, 3.2vw, 34px);
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+  margin: 0 0 8px;
+  color: var(--text);
+}
+.sec-sub {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.how-section {
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  border: var(--card-border-style);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(14px);
+}
+.how-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.how-card {
+  position: relative;
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.how-card:hover { transform: translateY(-3px); border-color: var(--border-strong); }
+.how-step-num {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.how-card h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+}
+.how-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.trust-strip {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px 22px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.trust-item { display: inline-flex; align-items: center; gap: 7px; }
+.trust-item svg { width: 15px; height: 15px; color: var(--green); flex-shrink: 0; }
+
+/* Interactive Export Guide */
+.export-guide-section {
+  padding: 28px;
+  border-radius: var(--radius-xl);
+  background: var(--surface);
+  border: var(--card-border-style);
+  box-shadow: var(--shadow-md);
+  backdrop-filter: blur(14px);
+}
+.platform-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.plat-btn {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: var(--surface-2);
+  border: 2px solid var(--border);
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+.plat-btn:hover { transform: translateY(-2px); border-color: var(--border-strong); }
+.plat-btn.active {
+  border-color: var(--plat-color, var(--accent));
+  background: var(--surface-solid);
+  box-shadow: 0 8px 20px -10px var(--plat-color, var(--accent));
+}
+.plat-logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+.plat-logo svg { width: 22px; height: 22px; }
+.plat-meta { display: flex; flex-direction: column; min-width: 0; }
+.plat-name { font-family: var(--font-display); font-weight: 700; font-size: 15px; color: var(--text); line-height: 1.15; }
+.plat-fmt { font-family: var(--font-mono); font-size: 10.5px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.guide-panel {
+  padding: 20px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  animation: timelineSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.guide-panel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.guide-file-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+}
+.guide-steps-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.g-step-card {
+  border-radius: 16px;
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, box-shadow 0.2s ease;
+}
+.g-step-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+.g-step-img {
+  width: 100%;
+  aspect-ratio: 360 / 250;
+  object-fit: cover;
+  display: block;
+  border-bottom: 1px solid var(--border);
+  background: #f8fafc;
+}
+.g-step-body { padding: 13px 14px; display: flex; flex-direction: column; gap: 5px; }
+.g-step-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+.g-step-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text); margin: 0; line-height: 1.25; }
+.g-step-desc { margin: 0; font-size: 12.8px; color: var(--muted); line-height: 1.48; }
+.guide-note {
+  margin-top: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  border: 1px solid var(--border-strong);
+  font-size: 12.5px;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.landing-jump-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 13px;
+}
+.jump-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.jump-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 860px) {
+  .how-grid { grid-template-columns: 1fr; }
+  .platform-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .how-section, .export-guide-section { padding: 18px; }
+  .guide-panel { padding: 14px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

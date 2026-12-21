@@ -398,8 +398,8 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     return {
       id: 'solo-vault',
       title: 'Main Character Notes',
-      themeId: 'verdict-dads',
-      themeLabel: 'Blueprint Slate',
+      themeId: 'cafe',
+      themeLabel: 'Cozy Café',
       tagline: 'Just you, links, reminders, and late-night thoughts in one private feed.',
       traits: [`${days.length} active day(s)`, `${totalMsgs} entries logged`],
       evidence: days.slice(0, 3).map((d) => ({ date: d.date, quote: d.moments?.[0] || d.reading || d.tone_tag })),
@@ -422,16 +422,16 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     pick = {
       id: 'should-get-married',
       title: 'Just Get Married Already',
-      themeId: 'verdict-romance',
-      themeLabel: 'Velvet Rose',
+      themeId: 'anime',
+      themeLabel: 'Anime Sakura',
       tagline: 'Fast replies, recurring affection cues, and zero chill about checking in.',
     };
   } else if (lateAvg >= 20 && totalLate >= 25) {
     pick = {
       id: 'night-owls',
       title: '3 AM Overthinkers',
-      themeId: 'verdict-owls',
-      themeLabel: 'Midnight Streetlamp',
+      themeId: 'cafe',
+      themeLabel: 'Cozy Café',
       tagline: `${lateAvg}% of your messages landed between midnight and 4:59 AM — your real chat starts when everyone else sleeps.`,
     };
   } else if (charGap >= 14 || qGap >= 12) {
@@ -439,32 +439,32 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     pick = {
       id: 'senpai-kohai',
       title: 'Senpai–Kohai Duo',
-      themeId: 'verdict-senpai',
-      themeLabel: 'Anime Schoolhouse',
+      themeId: 'anime',
+      themeLabel: 'Anime Sakura',
       tagline: `${lead} drops full paragraphs and lore while the other reacts with crisp prompts and one-liners.`,
     };
   } else if (days.length >= 10 && Math.abs(youShare - 50) <= 12 && (stats.medianReplyMins || 99) <= 25 && banterHits >= 5) {
     pick = {
       id: 'married-couple',
       title: 'Old Married Couple',
-      themeId: 'verdict-married',
-      themeLabel: 'Warm Burgundy',
+      themeId: 'cafe',
+      themeLabel: 'Cozy Café',
       tagline: 'Balanced split, effortless back-and-forth, and comfortable everyday teasing.',
     };
   } else if (burstsTotal >= 10 || banterHits >= 8) {
     pick = {
       id: 'chaotic-besties',
       title: 'Chaotic Besties',
-      themeId: 'verdict-chaotic',
-      themeLabel: 'Arcade Mint',
+      themeId: 'bubblegum',
+      themeLabel: 'Bubblegum Pop',
       tagline: 'Multi-text bursts, inside jokes, and zero filter when something happens.',
     };
   } else {
     pick = {
       id: 'divorced-dads',
       title: 'Two Old Divorced Dads',
-      themeId: 'verdict-dads',
-      themeLabel: 'Western Amber',
+      themeId: 'cafe',
+      themeLabel: 'Cozy Café',
       tagline: 'Short, dry, matter-of-fact check-ins — straight to the point without extra fluff.',
     };
   }

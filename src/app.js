@@ -6,8 +6,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=80';
-import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=35';
+} from './parser.js?v=90';
+import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=90';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -51,52 +51,108 @@ const museConsentEl = document.getElementById('muse-consent');
 const museForm = document.getElementById('muse-form');
 const museInput = document.getElementById('muse-input');
 
+const ambientStickersEl = document.getElementById('ambient-stickers');
 const lightbox = document.getElementById('lightbox');
 const lbClose = document.getElementById('lb-close');
 
-/* ---------- Theme Catalog (6 Distinct Base + 6 Verdict Worlds) ---------- */
+/* ---------- Theme Catalog (3 Approved Themes: Anime, Bubblegum, Café) ---------- */
 const BASE_THEME_CATALOG = [
-  { id: 'editorial', name: 'Editorial',  desc: 'Warm paper & wine berry',     dot: '#9b2242', swatches: ['#faf7f2', '#9b2242', '#fdf4f5'], meta: '#faf7f2' },
-  { id: 'bubblegum', name: 'Bubblegum',  desc: 'Orange · Pink · Blue · Mint', dot: '#ff6b2b', swatches: ['#ff6b2b', '#ff5ca8', '#3b82f6'], meta: '#fff8f0' },
-  { id: 'midnight',  name: 'Midnight',   desc: 'Pink pulse obsidian',         dot: '#ff6b9d', swatches: ['#0b0812', '#ff6b9d', '#5b8cff'], meta: '#0b0812' },
-  { id: 'cyber',     name: 'Cyber',      desc: 'Neon cyan grid',              dot: '#22d3ee', swatches: ['#050911', '#22d3ee', '#a855f7'], meta: '#050911' },
-  { id: 'csm',       name: 'Chainsaw',   desc: 'Crimson zine grit',           dot: '#f43f5e', swatches: ['#0d080a', '#f43f5e', '#facc15'], meta: '#0d080a' },
-  { id: 'spiderman', name: 'Spider-Man', desc: 'Web crest navy',              dot: '#ef4444', swatches: ['#070a14', '#ef4444', '#3b82f6'], meta: '#070a14' },
+  { id: 'anime',     name: 'Anime',     desc: 'Sakura notebook & petals',   dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
+  { id: 'bubblegum', name: 'Bubblegum', desc: 'Hearts, stars & pop cream',  dot: '#ff6b2b', swatches: ['#fff8f0', '#ff5ca8', '#ff6b2b'], meta: '#fff8f0' },
+  { id: 'cafe',      name: 'Cozy Café', desc: 'Espresso, latte & sage',     dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#f2cc8f'], meta: '#1b1411' },
 ];
 
-const VERDICT_THEME_CATALOG = [
-  { id: 'verdict-dads',    name: 'Cowboy Saloon',  desc: 'Old Divorced Dads',    dot: '#e6a94b', swatches: ['#1c130b', '#e6a94b', '#c85a32'], meta: '#1c130b' },
-  { id: 'verdict-senpai',  name: 'Anime School',   desc: 'Senpai & Kohai',       dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
-  { id: 'verdict-owls',    name: 'Streetlamp',     desc: '3 AM Overthinkers',    dot: '#ffb347', swatches: ['#070918', '#ffb347', '#7da6ff'], meta: '#070918' },
-  { id: 'verdict-married', name: 'Cozy Café',      desc: 'Old Married Couple',   dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#81b29a'], meta: '#1b1411' },
-  { id: 'verdict-romance', name: 'Rose Cinema',    desc: 'Should Get Married',   dot: '#f6c98e', swatches: ['#1e0911', '#f6c98e', '#ff7ba9'], meta: '#1e0911' },
-  { id: 'verdict-chaotic', name: 'Neon Arcade',    desc: 'Chaotic Besties',      dot: '#00e5ff', swatches: ['#0a081f', '#00e5ff', '#ff7b00'], meta: '#0a081f' },
-];
-
-const ALL_THEMES = [...BASE_THEME_CATALOG, ...VERDICT_THEME_CATALOG];
+const VERDICT_THEME_CATALOG = [];
+const ALL_THEMES = [...BASE_THEME_CATALOG];
 const BASE_THEME_IDS = BASE_THEME_CATALOG.map((t) => t.id);
 const THEME_MAP = Object.fromEntries(ALL_THEMES.map((t) => [t.id, t]));
+
+const THEME_SIDE_STICKERS = {
+  anime:     ['🌸', '💌', '🎀', '✨', '♡', '🌸'],
+  bubblegum: ['💖', '⭐', '🫧', '🎉', '♡', '🍬'],
+  cafe:      ['☕', '🥐', '🤍', '✨', '🕯️', '☕'],
+};
 
 const SPLASH_FACTS = [
   { code: 'LOCAL-ONLY',  text: 'Data stays on your device' },
   { code: 'ZERO-CLOUD',  text: 'No sign-up, no server uploads' },
-  { code: 'LIVE-WORLDS', text: '6 themes + 6 verdict worlds' },
+  { code: '4-PLATFORMS', text: 'WhatsApp · IG · Snap · Telegram' },
   { code: 'COMPANION',   text: 'Enable pixel pet anytime' },
   { code: 'QUICK-ASK',   text: 'Ask Muse from any page' },
-  { code: 'ARCHIVAL',    text: 'Private IndexedDB history' },
+  { code: 'PRIVATE-DB',  text: 'Saved only in your browser' },
 ];
+
+const EXPORT_GUIDES = {
+  whatsapp: {
+    name: 'WhatsApp',
+    fmt: '.txt / .zip',
+    color: '#16a34a',
+    output: 'WhatsApp Chat with [Name].zip  or  .txt',
+    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.9 9.9 0 0 0-8.46 15.05L2.3 21.7l4.79-1.25A9.9 9.9 0 1 0 12.04 2zm0 18.08a8.18 8.18 0 0 1-4.17-1.14l-.3-.18-2.84.74.76-2.77-.2-.31a8.18 8.18 0 1 1 6.75 3.66zm4.49-6.13c-.25-.12-1.46-.72-1.69-.8-.22-.09-.39-.12-.55.12-.16.25-.63.8-.78.97-.14.16-.28.18-.53.06-.25-.12-1.04-.38-1.98-1.22a7.4 7.4 0 0 1-1.37-1.7c-.14-.24-.02-.38.1-.5.11-.11.25-.28.37-.43.12-.14.16-.25.25-.41.08-.16.04-.31-.02-.43-.06-.12-.55-1.33-.76-1.82-.2-.48-.4-.41-.55-.42h-.47c-.16 0-.43.06-.65.31-.22.25-.85.83-.85 2.02s.87 2.34.99 2.5c.12.16 1.71 2.61 4.15 3.66.58.25 1.03.4 1.38.51.58.18 1.11.16 1.53.1.47-.07 1.46-.6 1.66-1.17.2-.57.2-1.07.14-1.17-.06-.1-.22-.16-.47-.28z"/></svg>`,
+    note: 'Android exports a raw .txt file; iOS exports a .zip containing _chat.txt. Afterglow reads both instantly.',
+    steps: [
+      { img: 'assets/guides/wa-1.svg', title: 'Open the chat you want', desc: 'Tap the contact or group name at the top (iPhone), or tap ⋮ in the top-right corner (Android).' },
+      { img: 'assets/guides/wa-2.svg', title: 'Tap Export chat', desc: 'On iPhone scroll down the info page and tap Export Chat. On Android tap More → Export chat.' },
+      { img: 'assets/guides/wa-3.svg', title: 'Choose Without Media', desc: 'Selecting Without Media keeps the export tiny so Afterglow reads years of messages in seconds.' },
+      { img: 'assets/guides/wa-4.svg', title: 'Save and drop it above', desc: 'Save the .zip or .txt file to your phone or laptop, then drop it into the box at the top.' },
+    ],
+  },
+  instagram: {
+    name: 'Instagram',
+    fmt: 'message_1.json',
+    color: '#e1306c',
+    output: 'messages/inbox/[chat]/message_1.json',
+    logo: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>`,
+    note: 'Meta emails a download link inside 4 days. Drop the entire .zip and use our built-in chat picker.',
+    steps: [
+      { img: 'assets/guides/ig-1.svg', title: 'Open Accounts Center', desc: 'Go to Profile → ☰ → Accounts Center on mobile, or open accountscenter.meta.com directly.' },
+      { img: 'assets/guides/ig-2.svg', title: 'Export your information', desc: 'Select Your information and permissions → Export your information (or Download your information) → Export to device.' },
+      { img: 'assets/guides/ig-3.svg', title: 'Pick Messages + JSON', desc: 'Select Messages only, set Date range to All time, and switch Format from HTML to JSON.' },
+      { img: 'assets/guides/ig-4.svg', title: 'Upload the .zip archive', desc: 'When Meta emails you, download the .zip and drop it into Afterglow. Pick one chat from the list.' },
+    ],
+  },
+  snapchat: {
+    name: 'Snapchat',
+    fmt: 'chat_history.json',
+    color: '#ca8a04',
+    output: 'json/chat_history.json',
+    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.2 2c2.8 0 4.8 1.9 5.1 4.8.1.9 0 1.8-.1 2.6.4.2.9.2 1.3.1.4-.1.8.1.9.5.1.4-.2.8-.6 1-.5.2-1.1.4-1.5.7-.2.2-.2.5 0 .8.6 1.2 1.6 2.2 2.9 2.7.4.2.6.6.4 1-.2.4-.7.6-1.2.6-.5 0-1 .2-1.2.6-.2.4-.3.8-.8.9-.6.1-1.3-.1-2 .1-.7.2-1.3.9-2.2 1.4-.4.2-.8.3-1.2.3s-.8-.1-1.2-.3c-.9-.5-1.5-1.2-2.2-1.4-.7-.2-1.4 0-2-.1-.5-.1-.6-.5-.8-.9-.2-.4-.7-.6-1.2-.6-.5 0-1-.2-1.2-.6-.2-.4 0-.8.4-1 1.3-.5 2.3-1.5 2.9-2.7.2-.3.2-.6 0-.8-.4-.3-1-.5-1.5-.7-.4-.2-.7-.6-.6-1 .1-.4.5-.6.9-.5.4.1.9.1 1.3-.1-.1-.8-.2-1.7-.1-2.6C7.4 3.9 9.4 2 12.2 2z"/></svg>`,
+    note: 'Snapchat only includes saved chats in My Data exports — expired/unsaved messages are not stored by Snapchat.',
+    steps: [
+      { img: 'assets/guides/snap-1.svg', title: 'Open My Data settings', desc: 'In Snapchat go to Profile → Settings ⚙️ → My Data, or sign in at accounts.snapchat.com.' },
+      { img: 'assets/guides/snap-2.svg', title: 'Toggle Chat History + JSON', desc: 'Check Chat History and turn on Export JSON files so raw message data is included, then submit.' },
+      { img: 'assets/guides/snap-3.svg', title: 'Drop chat_history.json', desc: 'Download the .zip from your email and drop either the .zip or json/chat_history.json into Afterglow.' },
+    ],
+  },
+  telegram: {
+    name: 'Telegram',
+    fmt: 'result.json',
+    color: '#0284c7',
+    output: 'ChatExport_YYYY-MM-DD/result.json',
+    logo: `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.9 4.2a1 1 0 0 0-1.08-.17L2.6 11.4c-.9.36-.88 1.65.03 1.98l4.46 1.6 1.66 5.26a1 1 0 0 0 1.68.42l2.63-2.54 4.6 3.38a1 1 0 0 0 1.56-.59l2.9-15.6a1 1 0 0 0-.22-1.11zM8.5 14.3l9.2-6.1-7.4 7.3-.3 3.1-1.5-4.3z"/></svg>`,
+    note: 'Exporting requires the free Telegram Desktop app (not mobile or web). Secret Chats cannot be exported.',
+    steps: [
+      { img: 'assets/guides/tg-1.svg', title: 'Open in Telegram Desktop', desc: 'Open the target chat in Telegram Desktop, click ⋮ in the top right, and choose Export chat history.' },
+      { img: 'assets/guides/tg-2.svg', title: 'Switch to Machine-readable JSON', desc: 'Uncheck large media for speed, switch Format to Machine-readable JSON, and hit Export.' },
+      { img: 'assets/guides/tg-3.svg', title: 'Drop result.json above', desc: 'Open the exported ChatExport folder and drop result.json right into Afterglow.' },
+    ],
+  },
+};
 
 function splashMeta(idx = state.splashIdx) {
   return SPLASH_FACTS[((idx % SPLASH_FACTS.length) + SPLASH_FACTS.length) % SPLASH_FACTS.length];
 }
 
 function themeStickerIcon(themeId) {
-  if (themeId === 'editorial') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   if (themeId === 'bubblegum') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.4L21 9.2l-4.9 4.5L17.4 20 12 16.5 6.6 20l1.3-6.3L3 9.2l6.4-.8L12 2z"/></svg>';
-  if (themeId === 'cyber') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
-  if (themeId === 'csm') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 11 14 10 22 21 9 13 9 13 2"/></svg>';
-  if (themeId === 'spiderman') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>';
-  return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg>';
+  if (themeId === 'cafe') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>';
+  return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>';
+}
+
+function renderAmbientStickers(themeId) {
+  if (!ambientStickersEl) return;
+  const list = THEME_SIDE_STICKERS[themeId] || THEME_SIDE_STICKERS.anime;
+  ambientStickersEl.innerHTML = list.map((s, i) => `<span class="amb-stk as-${i + 1}">${s}</span>`).join('');
 }
 
 const ROULETTE_ITEMS = [
@@ -111,10 +167,8 @@ const ROULETTE_ITEMS = [
 const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
 const savedEngine = localStorage.getItem('ag_engine');
 const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
-const rawSavedTheme = localStorage.getItem('ag_theme_v80');
-const initialTheme = rawSavedTheme === 'night' || rawSavedTheme === 'slate'
-  ? 'midnight'
-  : (BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'editorial');
+const rawSavedTheme = localStorage.getItem('ag_theme_v90');
+const initialTheme = BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'anime';
 
 const state = {
   parsed: null,
@@ -133,6 +187,7 @@ const state = {
   quizAnswers: {},
   quizSubmitted: false,
   splashIdx: 0,
+  guidePlatform: 'whatsapp',
   selectedDate: null,
   graphRange: 'all',
   urlBusy: false,
@@ -294,18 +349,19 @@ function renderThemePopover() {
 }
 
 function setTheme(theme) {
-  const normalized = (theme === 'night' || theme === 'slate') ? 'midnight' : (THEME_MAP[theme] ? theme : 'editorial');
+  const legacyMap = { 'verdict-senpai': 'anime', 'verdict-married': 'cafe', 'verdict-chaotic': 'bubblegum', 'verdict-owls': 'cafe', 'verdict-dads': 'cafe', 'verdict-romance': 'anime' };
+  const mapped = legacyMap[theme] || theme;
+  const normalized = THEME_MAP[mapped] ? mapped : 'anime';
   state.theme = normalized;
   document.documentElement.setAttribute('data-theme', normalized);
-  if (BASE_THEME_IDS.includes(normalized)) {
-    state.baseTheme = normalized;
-    localStorage.setItem('ag_theme_v80', normalized);
-  }
-  const info = THEME_MAP[normalized] || THEME_MAP.editorial;
+  state.baseTheme = normalized;
+  localStorage.setItem('ag_theme_v90', normalized);
+  const info = THEME_MAP[normalized] || THEME_MAP.anime;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', info.meta);
   if (currentThemeDot) currentThemeDot.style.background = info.dot;
   if (currentThemeName) currentThemeName.textContent = info.name;
+  renderAmbientStickers(normalized);
 
   document.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
   const heroImg = document.getElementById('hero-preview-img');
@@ -316,7 +372,7 @@ function setTheme(theme) {
   const heroIcon = document.querySelector('#hero-splash .stk-icon');
   if (heroIcon) heroIcon.innerHTML = themeStickerIcon(normalized);
   const sealLbl = document.querySelector('.preview-seal-sticker .seal-txt');
-  if (sealLbl) sealLbl.textContent = normalized === 'cyber' ? 'SYS // LOCAL' : normalized === 'csm' ? 'NO CLOUD' : normalized === 'bubblegum' ? '100% LOCAL' : 'LOCAL ONLY';
+  if (sealLbl) sealLbl.textContent = normalized === 'bubblegum' ? '100% LOCAL' : normalized === 'cafe' ? 'COZY · LOCAL' : 'SAKURA · LOCAL';
   const liveName = document.getElementById('live-theme-label');
   if (liveName) liveName.textContent = info.name;
   if (state.skeleton) {
@@ -844,7 +900,8 @@ function renderLanding() {
 
   const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
   const curSplash = splashMeta(state.splashIdx);
-  const sealText = state.theme === 'cyber' ? 'SYS // LOCAL' : state.theme === 'csm' ? 'NO CLOUD' : state.theme === 'bubblegum' ? '100% LOCAL' : 'LOCAL ONLY';
+  const sealText = state.theme === 'bubblegum' ? '100% LOCAL' : state.theme === 'cafe' ? 'COZY · LOCAL' : 'SAKURA · LOCAL';
+  const activeGuide = EXPORT_GUIDES[state.guidePlatform] || EXPORT_GUIDES.whatsapp;
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
@@ -860,7 +917,7 @@ function renderLanding() {
           </button>
           <h1 class="hero-h1">Read your conversation, <span class="hl">clearly and privately</span></h1>
         </div>
-        <p class="hero-copy">Upload a WhatsApp or Instagram export to see real patterns across every day, search specific moments, check who initiates, and revisit exact quotes — processed entirely in your browser.</p>
+        <p class="hero-copy">Drop a WhatsApp, Instagram, Snapchat, or Telegram export to see real patterns across every day, search specific moments, and revisit exact quotes — processed entirely inside your browser.</p>
 
         <div class="dropzone" id="dropzone" tabindex="0">
           <div class="dropzone-top">
@@ -869,7 +926,7 @@ function renderLanding() {
             </div>
             <div>
               <div class="dropzone-title">Drop your chat export</div>
-              <p class="dropzone-sub">WhatsApp (.txt, .zip), Instagram (message_1.json, .zip), or Afterglow .html</p>
+              <p class="dropzone-sub">WhatsApp (.txt/.zip), Instagram (message_1.json/.zip), Snapchat (chat_history.json), Telegram (result.json)</p>
             </div>
           </div>
           <div class="hero-actions">
@@ -887,6 +944,12 @@ function renderLanding() {
           </form>
           <div class="url-hint">Works for direct public raw URLs; private Drive or Dropbox links usually block CORS.</div>
         </div>
+
+        <div class="landing-jump-row">
+          <a href="#how-it-works" class="jump-link">How it works ↓</a>
+          <span style="color:var(--dim)">·</span>
+          <a href="#export-guide" class="jump-link">How to export your chat (step-by-step) ↓</a>
+        </div>
       </section>
 
       <div class="preview-col">
@@ -895,14 +958,6 @@ function renderLanding() {
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.5 5.7 21l2.3-7.2-6-4.4h7.6L12 2z"/></svg>
             <span class="seal-txt">${esc(sealText)}</span>
           </span>
-          <div class="editorial-report-head">
-            <div class="er-kicker">Relationship report · N° F876A1</div>
-            <div class="er-title">Your conversation</div>
-            <div class="er-meta">
-              <div><span>Span</span> Oct 2025 – Dec 2026</div>
-              <div><span>Messages</span> 86,113</div>
-            </div>
-          </div>
           <div class="preview-visual-wrap">
             <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" onerror="this.remove()" />
             <div class="preview-visual-scrim">
@@ -935,7 +990,7 @@ function renderLanding() {
 
         <div class="preview-theme-strip">
           <div class="row-between">
-            <span class="mono">Switch atmosphere live</span>
+            <span class="mono">Switch vibe live</span>
             <span class="mono" id="live-theme-label" style="color:var(--accent)">${esc(THEME_MAP[state.theme]?.name || state.theme)}</span>
           </div>
           <div class="theme-chips" role="group" aria-label="Base themes">
@@ -956,14 +1011,107 @@ function renderLanding() {
       </div>
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></span>
-        <strong>Verdict Roulette</strong>Opt-in spotlight reveal shifts the entire app into a Cowboy, School, or Streetlamp world.
+        <strong>Verdict Roulette</strong>Opt-in spotlight reveal backed by real quotes from your own archive.
       </div>
       <div class="feat-tile">
         <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
         <strong>Ask Muse Bubble</strong>Floating quick-chat drawer jumps straight to any date from any page you're browsing.
       </div>
     </section>
+
+    <div class="landing-more">
+      <section class="how-section" id="how-it-works" aria-label="How Afterglow works">
+        <div class="landing-sec-head">
+          <span class="sec-kicker">How it works · Privacy first</span>
+          <h2 class="sec-h2">Your chats never leave your device</h2>
+          <p class="sec-sub">No passwords, no login cookies, no hidden backend. Afterglow runs like an offline notebook right inside your browser tab.</p>
+        </div>
+        <div class="how-grid">
+          <article class="how-card">
+            <span class="how-step-num">01</span>
+            <h3>You export your own copy</h3>
+            <p>Download a standard chat export straight from WhatsApp, Instagram, Snapchat, or Telegram. We never ask for your password or account access.</p>
+          </article>
+          <article class="how-card">
+            <span class="how-step-num">02</span>
+            <h3>Parsed locally in your browser</h3>
+            <p>A local Web Worker reads timestamps, speakers, emojis, and quotes directly inside your computer or phone — saved only in your browser's private storage.</p>
+          </article>
+          <article class="how-card">
+            <span class="how-step-num">03</span>
+            <h3>Zero sneaky AI uploads</h3>
+            <p>Core timelines, search, stats, and Oracle work 100% locally with zero API calls. External AI stays strictly off unless you click Confirm &amp; send yourself.</p>
+          </article>
+        </div>
+        <div class="trust-strip" role="list" aria-label="Privacy guarantees">
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Zero sign-up required</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No backend database</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Media &amp; chats stay private</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Clear anytime with one click</span>
+        </div>
+      </section>
+
+      <section class="export-guide-section" id="export-guide" aria-label="How to export your chat">
+        <div class="landing-sec-head">
+          <span class="sec-kicker">Step-by-step guide</span>
+          <h2 class="sec-h2">How to export your chat</h2>
+          <p class="sec-sub">Pick an app below to see the exact menus, output file, and visual walkthrough for every step.</p>
+        </div>
+
+        <div class="platform-tabs" role="tablist" aria-label="Chat platforms">
+          ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
+            <button type="button" role="tab" aria-selected="${state.guidePlatform === id ? 'true' : 'false'}" class="plat-btn ${state.guidePlatform === id ? 'active' : ''}" data-guide="${id}" style="--plat-color:${g.color}">
+              <span class="plat-logo" style="background:${g.color}" aria-hidden="true">${g.logo}</span>
+              <span class="plat-meta">
+                <span class="plat-name">${esc(g.name)}</span>
+                <span class="plat-fmt">${esc(g.fmt)}</span>
+              </span>
+            </button>
+          `).join('')}
+        </div>
+
+        <div class="guide-panel" role="tabpanel" id="guide-panel">
+          <div class="guide-panel-top">
+            <div>
+              <div class="card-title" style="font-size:20px">${esc(activeGuide.name)} export walkthrough</div>
+              <div class="card-sub" style="margin-top:3px">${activeGuide.steps.length} quick steps · runs cleanly with zero third-party tools</div>
+            </div>
+            <span class="guide-file-badge">File: ${esc(activeGuide.output)}</span>
+          </div>
+
+          <div class="guide-steps-grid">
+            ${activeGuide.steps.map((st, idx) => `
+              <article class="g-step-card">
+                <img class="g-step-img" src="${st.img}" alt="${esc(activeGuide.name)} step ${idx + 1}: ${esc(st.title)}" loading="lazy" />
+                <div class="g-step-body">
+                  <span class="g-step-kicker">Step ${idx + 1} of ${activeGuide.steps.length}</span>
+                  <h3 class="g-step-title">${esc(st.title)}</h3>
+                  <p class="g-step-desc">${esc(st.desc)}</p>
+                </div>
+              </article>
+            `).join('')}
+          </div>
+
+          <div class="guide-note">
+            <span><strong>Tip:</strong> ${esc(activeGuide.note)}</span>
+            <button type="button" class="btn-primary" id="btn-scroll-upload" style="padding:7px 14px;font-size:12.5px">Got my file — upload ↑</button>
+          </div>
+        </div>
+      </section>
+    </div>
   `;
+
+  appEl.querySelectorAll('.platform-tabs [data-guide]').forEach((btn) => {
+    btn.onclick = () => {
+      state.guidePlatform = btn.dataset.guide;
+      render();
+      document.getElementById('export-guide')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    };
+  });
+  document.getElementById('btn-scroll-upload')?.addEventListener('click', () => {
+    document.getElementById('dropzone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => document.getElementById('dropzone')?.focus(), 350);
+  });
 
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('file-input');
@@ -2157,7 +2305,7 @@ function bindDashboardEvents() {
     state.verdictRevealed = false;
     state.verdictAnimating = false;
     state.verdictJustRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'editorial');
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
@@ -2166,7 +2314,7 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'editorial');
+    setTheme(state.baseTheme || 'anime');
     render();
   });
 
@@ -2342,7 +2490,7 @@ btnNew?.addEventListener('click', async () => {
   state.quizSubmitted = false;
   state.oracleLog = [];
   state.museOpen = false;
-  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'editorial');
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
   await clearArchive();
   render();
 });

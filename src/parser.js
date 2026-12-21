@@ -180,6 +180,84 @@ export function parseInstagramJson(jsonItems) {
   return rawMsgs.map(({ ts, ...rest }) => rest);
 }
 
+export function parseTelegramJson(data) {
+  if (!data || !Array.isArray(data.messages)) return [];
+  const rawMsgs = [];
+  for (const item of data.messages) {
+    if (!item || item.type !== 'message' || !item.date) continue;
+    const sender = String(item.from || item.actor || 'Unknown').trim();
+    const text = Array.isArray(item.text)
+      ? item.text.map((part) => (typeof part === 'string' ? part : (part?.text || ''))).join('').trim()
+      : String(item.text || '').trim();
+    const mediaKind = item.media_type === 'voice_message' ? 'audio'
+      : item.media_type === 'sticker' ? 'sticker'
+      : item.media_type === 'video_file' ? 'video'
+      : item.photo ? 'photo'
+      : null;
+    if (!text && !mediaKind) continue;
+    const d = new Date(item.date);
+    if (Number.isNaN(d.getTime())) continue;
+    const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const hour = d.getHours();
+    const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+    const fallbackLabel = mediaKind === 'audio' ? '[Voice note]' : mediaKind === 'sticker' ? '[Sticker]' : mediaKind === 'video' ? '[Video]' : '[Photo]';
+    rawMsgs.push({ ts: d.getTime(), date, hour, time, sender, text: text || fallbackLabel, mediaFile: null, mediaKind, isMediaOnly: !text });
+  }
+  rawMsgs.sort((a, b) => a.ts - b.ts);
+  return rawMsgs.map(({ ts, ...rest }) => rest);
+}
+
+export function parseSnapchatJson(data) {
+  const rows = [];
+  const collect = (arr, fallbackPeer = '') => {
+    if (!Array.isArray(arr)) return;
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      const created = item.Created || item.created || '';
+      const sender = String(item.From || item.from || fallbackPeer || 'Unknown').trim();
+      const rawText = String(item.Content || item.content || item.Text || '').trim();
+      const mt = String(item['Media Type'] || item.media_type || '').toUpperCase();
+      if (!created) continue;
+      const d = new Date(String(created).replace(' UTC', 'Z').replace(' ', 'T'));
+      if (Number.isNaN(d.getTime())) continue;
+      const mediaKind = mt.includes('AUDIO') ? 'audio'
+        : mt.includes('STICKER') ? 'sticker'
+        : mt.includes('VIDEO') ? 'video'
+        : mt.includes('IMAGE') || mt.includes('MEDIA') ? 'photo'
+        : null;
+      if (!rawText && !mediaKind) continue;
+      const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const hour = d.getHours();
+      const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+      const fallbackLabel = mediaKind === 'audio' ? '[Voice note]' : mediaKind === 'sticker' ? '[Sticker]' : mediaKind === 'video' ? '[Video]' : '[Snap/Media]';
+      rows.push({ ts: d.getTime(), date, hour, time, sender, text: rawText || fallbackLabel, mediaFile: null, mediaKind, isMediaOnly: !rawText });
+    }
+  };
+  if (Array.isArray(data)) {
+    collect(data);
+  } else if (data && typeof data === 'object') {
+    for (const [k, v] of Object.entries(data)) {
+      if (Array.isArray(v)) collect(v, k);
+    }
+  }
+  rows.sort((a, b) => a.ts - b.ts);
+  return rows.map(({ ts, ...rest }) => rest);
+}
+
+function parseAutoJson(parsed) {
+  const list = Array.isArray(parsed) ? parsed : [parsed];
+  const first = list[0];
+  if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.timestamp_ms)) {
+    return { source: 'instagram', messages: parseInstagramJson(list) };
+  }
+  if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.type === 'message' || (m?.from && m?.date))) {
+    return { source: 'telegram', messages: parseTelegramJson(first) };
+  }
+  const snapMsgs = parseSnapchatJson(list.length === 1 ? first : list);
+  if (snapMsgs.length) return { source: 'snapchat', messages: snapMsgs };
+  return { source: 'instagram', messages: parseInstagramJson(list) };
+}
+
 export function createLazyMediaIndex(zipEntries = {}, allowedPrefix = '') {
   const norm = (p) => String(p || '').replace(/^\/+/, '').replace(/\\/g, '/').toLowerCase();
   const scope = norm(allowedPrefix).replace(/\/+$/, '');
@@ -309,8 +387,17 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
       return { source: 'instagram-multi', zipThreads, messages: [], selectThread: loadThread, mediaIndex: createLazyMediaIndex() };
     }
 
+    const chatJsonEntry = Object.keys(zip.files).find((p) => /(?:chat_history|result)\.json$/i.test(p) && !zip.files[p].dir);
+    if (chatJsonEntry) {
+      const data = JSON.parse(await zip.files[chatJsonEntry].async('string'));
+      const auto = parseAutoJson(data);
+      if (auto.messages.length) {
+        return { source: auto.source, messages: auto.messages, mediaIndex: createLazyMediaIndex() };
+      }
+    }
+
     const txtEntry = Object.keys(zip.files).find((p) => p.toLowerCase().endsWith('.txt') && !zip.files[p].dir);
-    if (!txtEntry) throw new Error('No chat .txt or message_*.json found inside the zip.');
+    if (!txtEntry) throw new Error('No chat .txt, message_*.json, chat_history.json, or result.json found inside the zip.');
     const waDir = txtEntry.includes('/') ? txtEntry.slice(0, txtEntry.lastIndexOf('/')) : '';
     const text = await zip.files[txtEntry].async('string');
     const dateAmbiguity = detectWaDateAmbiguity(text);
@@ -326,7 +413,8 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   const jsonFiles = files.filter((f) => f.name.toLowerCase().endsWith('.json'));
   if (jsonFiles.length) {
     const parsed = await Promise.all(jsonFiles.map(async (f) => JSON.parse(await f.text())));
-    return { source: 'instagram', messages: parseInstagramJson(parsed), mediaIndex: createLazyMediaIndex() };
+    const auto = parseAutoJson(parsed.length === 1 ? parsed[0] : parsed);
+    return { source: auto.source, messages: auto.messages, mediaIndex: createLazyMediaIndex() };
   }
 
   const txtFile = files.find((f) => f.name.toLowerCase().endsWith('.txt'));

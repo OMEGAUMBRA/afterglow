@@ -68,7 +68,7 @@ test('multi-week archive produces neutral observable lenses with evidence dates 
   assert.equal(skel.insufficientData, false);
   assert.ok(skel.psychology.length >= 3);
   assert.ok(skel.verdict?.title);
-  assert.ok(skel.verdict?.themeId?.startsWith('verdict-'));
+  assert.ok(['anime', 'bubblegum', 'cafe'].includes(skel.verdict?.themeId));
   assert.ok(Array.isArray(skel.verdict?.evidence) && skel.verdict.evidence.length >= 1);
 
   const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Maya', 'Rohan', skel.meta.mode);
