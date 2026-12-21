@@ -27,7 +27,7 @@ const SKINS = {
 export function initOneko() {
   if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return null;
 
-  let skin = localStorage.getItem('ag_neko_skin') || 'classic';
+  let skin = localStorage.getItem('ag_neko_skin_v80') || 'classic';
   if (!SKINS[skin]) skin = 'classic';
 
   const nekoEl = document.createElement('div');
@@ -48,7 +48,7 @@ export function initOneko() {
   let idleAnimation = null;
   let idleAnimationFrame = 0;
   let lastTimestamp = 0;
-  let enabled = localStorage.getItem('ag_neko') !== 'off';
+  let enabled = localStorage.getItem('ag_neko_v80') === 'on';
 
   const setSprite = (name, frame) => {
     const list = SPRITE_SETS[name] || SPRITE_SETS.idle;
@@ -142,18 +142,18 @@ export function initOneko() {
     setSkin(next) {
       if (next === 'off') {
         enabled = false;
-        localStorage.setItem('ag_neko', 'off');
+        localStorage.setItem('ag_neko_v80', 'off');
         nekoEl.style.display = 'none';
         return;
       }
       if (SKINS[next]) {
         skin = next;
-        localStorage.setItem('ag_neko_skin', skin);
+        localStorage.setItem('ag_neko_skin_v80', skin);
         nekoEl.style.backgroundImage = `url(${SKINS[skin]})`;
       }
       if (!enabled) {
         enabled = true;
-        localStorage.setItem('ag_neko', 'on');
+        localStorage.setItem('ag_neko_v80', 'on');
         nekoEl.style.display = 'block';
         lastTimestamp = 0;
         requestAnimationFrame(tick);
@@ -161,7 +161,7 @@ export function initOneko() {
     },
     toggle() {
       enabled = !enabled;
-      localStorage.setItem('ag_neko', enabled ? 'on' : 'off');
+      localStorage.setItem('ag_neko_v80', enabled ? 'on' : 'off');
       nekoEl.style.display = enabled ? 'block' : 'none';
       if (enabled) {
         lastTimestamp = 0;

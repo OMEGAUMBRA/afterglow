@@ -1,5 +1,5 @@
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=29';
+import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=80';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;

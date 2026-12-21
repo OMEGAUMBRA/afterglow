@@ -58,6 +58,138 @@
   --motif-color: var(--accent);
 }
 
+/* ---------- DEFAULT THEME 1: Editorial Burgundy (Warm Parchment & Wine Berry) ---------- */
+[data-theme="editorial"] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-serif: 'Fraunces', Georgia, serif;
+  --font-hand: 'Caveat', cursive;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  --bg: #faf7f2;
+  --bg-2: #f3eee6;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-2: #fdf4f5;
+  --surface-hover: #f4ece8;
+  --glass: rgba(250, 247, 242, 0.94);
+  --border: #e6dadf;
+  --border-strong: #d5bcc5;
+
+  --text: #1f171a;
+  --muted: #625559;
+  --dim: #8c7e83;
+
+  --accent: #9b2242;
+  --accent-2: #4a6580;
+  --accent-3: #c78b3b;
+  --accent-soft: #fdf0f3;
+  --accent-ink: #ffffff;
+
+  --you: #9b2242;
+  --partner: #4a6580;
+  --photo-ring: #9b2242;
+  --green: #2c7a5b;
+  --amber: #b07428;
+  --rose: #9b2242;
+  --peach: #f6e1e5;
+  --crosshair: rgba(31, 23, 26, 0.22);
+
+  --aura-1: rgba(155, 34, 66, 0.04);
+  --aura-2: rgba(213, 188, 197, 0.08);
+  --aura-3: transparent;
+
+  --hero-grad: #fdf4f5;
+  --shadow-lg: 0 12px 32px -18px rgba(31, 23, 26, 0.14);
+  --shadow-md: 0 4px 14px -8px rgba(31, 23, 26, 0.1);
+  --shadow-sm: 0 1px 4px rgba(31, 23, 26, 0.05);
+  --card-border-style: 1px solid #e6dadf;
+  --btn-pop-shadow: none;
+  --motif-color: #9b2242;
+}
+
+/* Calm, serious editorial restraint in default Editorial mode (no game gimmicks!) */
+[data-theme="editorial"] .bg-particles,
+[data-theme="editorial"] .motif,
+[data-theme="editorial"] .mini-splash,
+[data-theme="editorial"] .splash-tag,
+[data-theme="editorial"] .boomerang-chips,
+[data-theme="editorial"] .mood-fx-float {
+  display: none !important;
+}
+[data-theme="editorial"] .top-dock {
+  background: rgba(250, 247, 242, 0.96);
+  border-color: #e6dadf;
+  box-shadow: 0 1px 0 rgba(31, 23, 26, 0.06);
+}
+[data-theme="editorial"] .dock-tab.active {
+  background: #f0ebe5;
+  color: #1f171a;
+  box-shadow: none;
+  border: 1px solid #dfd6d1;
+}
+[data-theme="editorial"] .btn-primary {
+  background: #9b2242;
+  color: #ffffff;
+  box-shadow: none;
+}
+[data-theme="editorial"] .btn-primary:hover {
+  background: #811b36;
+  transform: none;
+}
+[data-theme="editorial"] .hero-h1 {
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+[data-theme="editorial"] .hero-h1 .hl {
+  font-style: normal;
+  color: #9b2242;
+}
+[data-theme="editorial"] .preview-card {
+  background: #fdf4f5;
+  border: 1px solid #e8cdd3;
+  box-shadow: 0 8px 24px -16px rgba(31, 23, 26, 0.14);
+}
+[data-theme="editorial"] .bubble.partner {
+  background: #ffffff;
+  border: 1px solid #e6dadf;
+}
+[data-theme="editorial"] .bubble.you {
+  background: #f8e5ea;
+  border: 1px solid #e4c4cd;
+  color: #1f171a;
+}
+[data-theme="editorial"] .wrapped-poster {
+  background: #fdf4f5;
+  border: 1px solid #e8cdd3;
+  box-shadow: none;
+}
+[data-theme="editorial"] .eyebrow {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: #9b2242;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+[data-theme="editorial"] .eyebrow-dot { display: none; }
+[data-theme="editorial"] .hero-title-wrap { padding-top: 0; }
+[data-theme="editorial"] .preview-visual-wrap { display: none; }
+[data-theme="editorial"] .editorial-report-head { display: grid; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #ead6db; }
+.editorial-report-head { display: none; }
+.er-kicker { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.1em; color: #8c7e83; text-transform: uppercase; }
+.er-title { font-family: var(--font-serif); font-size: 28px; font-weight: 700; color: #1f171a; line-height: 1.08; letter-spacing: -0.02em; margin: 0; }
+.er-meta { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: #1f171a; }
+.er-meta span { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.06em; color: #8c7e83; margin-right: 4px; text-transform: uppercase; }
+[data-theme="editorial"] .muse-fab {
+  background: #9b2242;
+  color: #ffffff;
+  border: none;
+  box-shadow: 0 8px 20px -6px rgba(155, 34, 66, 0.45);
+}
+
 /* ---------- BASE THEME 2: Bubblegum / Pop (Devang & Tashi Funky Pop!) ---------- */
 [data-theme="bubblegum"] {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;

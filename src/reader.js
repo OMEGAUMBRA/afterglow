@@ -2,24 +2,46 @@
 import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE } from './psych-engine.js?v=35';
 
 const STOP = new Set([
+  // English fillers & chat chrome
   'that', 'this', 'with', 'have', 'from', 'just', 'like', 'what', 'when', 'your', 'about', 'they', 'them', 'then',
   'were', 'been', 'will', 'would', 'could', 'should', 'there', 'their', 'here', 'some', 'more', 'very', 'really',
-  'okay', 'yeah', 'yes', 'nah', 'bro', 'dude', 'also', 'into', 'only', 'even', 'still', 'much', 'good', 'well',
-  'know', 'think', 'want', 'going', 'make', 'made', 'said', 'sent', 'message', 'photo', 'attachment', 'omitted',
-  'https', 'http', 'www', 'com', 'instagram', 'reel', 'shared', 'react', 'liked', 'you', 'are', 'was', 'for', 'the',
-  'and', 'but', 'not', 'all', 'get', 'got', 'can', 'did', 'out', 'too', 'now', 'one', 'see', 'how', 'why', 'who',
-  'kya', 'kyu', 'kyun', 'nahi', 'nhi', 'hai', 'haan', 'haa', 'thik', 'theek', 'acha', 'accha', 'yaar', 'bhai',
-  'mein', 'main', 'tera', 'mera', 'meri', 'bhi', 'toh', 'kar', 'raha', 'rahi', 'kuch', 'koi', 'sab', 'yeh', 'woh',
+  'okay', 'okey', 'okie', 'yeah', 'yep', 'yup', 'nah', 'nope', 'bro', 'dude', 'also', 'into', 'only', 'even', 'still',
+  'much', 'good', 'well', 'know', 'think', 'want', 'going', 'went', 'make', 'made', 'said', 'sent', 'tell', 'told',
+  'message', 'deleted', 'edited', 'photo', 'image', 'video', 'audio', 'voice', 'sticker', 'attachment', 'omitted', 'null',
+  'call', 'missed', 'https', 'http', 'www', 'com', 'instagram', 'reel', 'shared', 'react', 'liked', 'you', 'are', 'was',
+  'for', 'the', 'and', 'but', 'not', 'all', 'get', 'got', 'can', 'did', 'does', 'out', 'too', 'now', 'one', 'two', 'see',
+  'how', 'why', 'who', 'where', 'had', 'has', 'our', 'hers', 'his', 'its', 'she', 'him', 'her', 'been', 'being', 'done',
+  'back', 'time', 'thing', 'things', 'stuff', 'feel', 'need', 'mean', 'look', 'looks', 'come', 'came', 'maybe', 'probably',
+  'actually', 'literally', 'basically', 'always', 'never', 'ever', 'today', 'tomorrow', 'yesterday', 'night', 'again',
+  'after', 'before', 'over', 'under', 'without', 'because', 'though', 'while', 'until', 'since', 'once', 'every', 'other',
+  'another', 'many', 'most', 'same', 'sure', 'fine', 'cool', 'nice', 'true', 'real', 'wait', 'stop', 'bye', 'hello', 'helo',
+  'hey', 'hii', 'hiii', 'hmm', 'hmmm', 'ohh', 'ohhh', 'ahh', 'uff', 'oof', 'btw', 'omg', 'wtf', 'wth', 'plz', 'pls',
+  'please', 'thank', 'thanks', 'sorry', 'sry', 'dont', 'cant', 'didnt', 'wont', 'thats', 'isnt', 'wasnt', 'arent', 'wouldnt',
+  'haha', 'hahaha', 'lmao', 'lmfao', 'rofl', 'idk', 'idc', 'tbh', 'ngl', 'istg', 'fr', 'rn', 'ya', 'yo',
+  // Hinglish / Hindi-in-Latin fillers (so real Indian chats surface actual topics, not "nahi, raha, matlab")
+  'kya', 'kyu', 'kyun', 'kyuki', 'kyunki', 'nahi', 'nahin', 'nhi', 'nai', 'haan', 'haa', 'han', 'thik', 'theek', 'acha',
+  'accha', 'achha', 'yaar', 'yar', 'bhai', 'behen', 'dost', 'mein', 'main', 'mujhe', 'mujhse', 'mujko', 'mera', 'meri',
+  'mere', 'tera', 'teri', 'tere', 'tujhe', 'tum', 'tumhe', 'tumhara', 'tumhari', 'aap', 'apna', 'apni', 'apne', 'hum',
+  'hume', 'hamara', 'hamari', 'uska', 'uski', 'uske', 'usko', 'unka', 'unki', 'unke', 'isse', 'bhi', 'toh', 'kar', 'kro',
+  'karo', 'karna', 'krna', 'karta', 'karti', 'karte', 'krta', 'krti', 'krega', 'kiya', 'liya', 'diya', 'gaya', 'gayi',
+  'gaye', 'raha', 'rahi', 'rahe', 'rha', 'rhi', 'rhe', 'hoga', 'hogi', 'honge', 'hota', 'hoti', 'hote', 'tha', 'thi',
+  'the', 'hun', 'hoon', 'hain', 'hai', 'kuch', 'kuchh', 'koi', 'sab', 'saare', 'yeh', 'ye', 'woh', 'wo', 'aur', 'par',
+  'lekin', 'magar', 'isliye', 'wala', 'wali', 'wale', 'bahut', 'bhot', 'bohot', 'zyada', 'zada', 'thoda', 'thodi',
+  'abhi', 'phir', 'fir', 'baad', 'pehle', 'aaj', 'kal', 'parso', 'kaise', 'kaisa', 'kaisi', 'kaha', 'kahan', 'kaun',
+  'kitna', 'kitni', 'matlab', 'mtlb', 'samajh', 'smjh', 'dekh', 'dekho', 'suno', 'sun', 'bolo', 'bol', 'bata', 'batao',
+  'pata', 'pta', 'idhar', 'udhar', 'yaha', 'yahan', 'waha', 'wahan', 'jab', 'tab', 'kab', 'agar', 'tak', 'saath', 'sath',
+  'bina', 'sahi', 'galat', 'glt', 'chalo', 'chal', 'jao', 'aao', 'rakho', 'bhejo', 'bas', 'oye', 'abe', 'arre', 'arey',
+  'bkl', 'mc', 'bc', 'chhod', 'waise', 'wese', 'sirf', 'lag', 'laga', 'lagi', 'raho', 'sakta', 'sakti', 'sakte',
 ]);
 
 const THEMES = [
-  { key: 'love', label: 'warmth & affection', re: /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|baby|cute|cutest|trust|hug|kiss|sweet|adore|proud\s+of|good\s*night|goodnight|sleep\s+well|pyaar|yaad\s+aa|jaan|dil\s+se)\b|[❤️💕🥹🫶]/i, weight: 1.4 },
-  { key: 'repair', label: 'apology & repair', re: /\b(?:sorry|my\s+bad|apolog|promise|patient|forgive|understand|maaf|galti|bura\s+mat|sorry\s+yaar)\b/i, weight: 0.9 },
-  { key: 'plans', label: 'plans & meetups', re: /\b(?:trip|weekend|tomorrow|tickets|meet|coffee|dinner|lunch|visit|book|call|plan|milte|milna|chal)\b/i, weight: 1.0 },
-  { key: 'funny', label: 'banter & laughs', re: /\b(?:haha+|lmao+|lol+|fr+|dummy|peak|mid|crazy|pagal|abe|oye)\b|[😂😭💀😋]/i, weight: 0.9 },
-  { key: 'work', label: 'projects & grind', re: /\b(?:code|coding|css|app|project|lab|exam|assignment|deadline|study|work|build|fix|bug|resume|class|kaam|padhai)\b/i, weight: 0.8 },
-  { key: 'stress', label: 'stress & overthinking', re: /\b(?:exhausted|tired|overthinking|rough|busy|disappearing|stuck|scared|cry|anxious|stressed|thak|pareshan)\b/i, weight: 0.2 },
-  { key: 'hurt', label: 'friction or distance', re: /\b(?:annoying|dry|quiet|ignore|upset|mad|angry|hurt|puzzles|cold|whatever|leave|left|block|lie|fake|pain|gussa|naraz|jhagda|bakwas)\b/i, weight: -1.7 },
+  { key: 'love', label: 'affection', re: /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|miss\s+kr|baby|babe|cute|cutie|cutest|trust|hug|kiss|sweet|adore|proud\s+of|good\s*night|goodnight|take\s+care|pyaar|yaad\s+aa|jaan|dil\s+se|apna\s+dhyan|accha\s+lagta|khana\s+khaya|ghar\s+pahunch|so\s+ja)\b|[❤️💕🥹🫶]/i, weight: 1.4 },
+  { key: 'repair', label: 'making up', re: /\b(?:sorry|my\s+bad|apolog|promise|patient|forgive|understand|maaf|galti|bura\s+mat|bura\s+laga|sorry\s+yaar|sorry\s+na|maan\s+ja|manja)\b/i, weight: 0.9 },
+  { key: 'plans', label: 'plans', re: /\b(?:trip|weekend|tomorrow|tickets|meet|coffee|dinner|lunch|visit|book|call|plan|milte|milna|chal\s+na|ghumne|bahar|sunday|saturday)\b/i, weight: 1.0 },
+  { key: 'funny', label: 'jokes & banter', re: /\b(?:haha+|lmao+|lol+|fr+|dummy|peak|mid|crazy|pagal|abe|oye|mazak|mazaak|bakchodi|jhooth|funny|rofl|xd)\b|[😂😭💀😋]/i, weight: 0.9 },
+  { key: 'work', label: 'work & study', re: /\b(?:code|coding|css|app|project|lab|exam|assignment|deadline|study|work|build|fix|bug|resume|class|kaam|padhai|college|lecture|hostel)\b/i, weight: 0.8 },
+  { key: 'stress', label: 'stress & vents', re: /\b(?:exhausted|tired|overthinking|rough|busy|disappearing|stuck|scared|cry|anxious|stressed|thak|pareshan|neend|tension|mood\s+off|man\s+nhi|ro\s+rha|ro\s+rhi)\b/i, weight: 0.2 },
+  { key: 'hurt', label: 'tension or distance', re: /\b(?:annoying|dry|quiet|ignore|upset|mad|angry|hurt|puzzles|cold|whatever|leave|left|block|lie|fake|pain|gussa|naraz|jhagda|bakwas|seen\s+pe|reply\s+nhi|baat\s+nhi|attitude)\b/i, weight: -1.7 },
 ];
 
 function cleanQuote(text, max = 100) {
@@ -113,8 +135,8 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
 
   const hits = THEMES.map((t) => ({ ...t, n: countTheme(personMsgs, t) })).filter((t) => t.n > 0).sort((a, b) => b.n - a.n);
   const dayTopics = extractChatTopics(personMsgs, 3).topWords.map((x) => x.word);
-  const opener = dayMsgs[0]?.sender === personName ? `opened the thread at ${dayMsgs[0].time}` : `joined after ${otherName} started`;
-  const style = avgLen > 75 ? 'detailed, reflective texts' : avgLen < 26 ? 'rapid short bursts' : 'steady conversational messages';
+  const opener = dayMsgs[0]?.sender === personName ? `started the day at ${dayMsgs[0].time}` : `replied after ${otherName}`;
+  const style = avgLen > 75 ? 'longer messages' : avgLen < 26 ? 'short quick texts' : 'normal back-and-forth';
   const topTheme = hits[0];
   const quotes = pickQuotesForPerson(dayMsgs, personName, topTheme?.re, 2);
 
@@ -123,15 +145,15 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
     if (!contexts[key]) contexts[key] = buildContextSlice(dayMsgs, q.idx, youName, partnerName);
   }
 
-  const s1 = `${personName} ${opener} and sent ${count} ${count === 1 ? 'message' : 'messages'} (${pct}%) in ${style}${topTheme ? `, leaning into ${topTheme.label}` : ''}${dayTopics.length ? ` around ${dayTopics.join(', ')}` : ''}.`;
-  const q1 = quotes[0] ? `At ${quotes[0].m.time}, '${cleanQuote(quotes[0].m.text, 95)}' captured the tone.` : '';
+  const s1 = `${personName} ${opener} — ${count} ${count === 1 ? 'text' : 'texts'} (${pct}%), mostly ${style}${topTheme ? ` about ${topTheme.label}` : ''}${dayTopics.length ? ` (${dayTopics.join(', ')})` : ''}.`;
+  const q1 = quotes[0] ? `At ${quotes[0].m.time}: '${cleanQuote(quotes[0].m.text, 95)}'.` : '';
   const extra = [];
-  if (questions >= 2) extra.push(`asked ${questions} questions`);
-  if (late >= 3) extra.push(`${late} late-night texts near ${stats.peakHour}`);
-  if (links >= 1) extra.push(`shared ${links} link${links > 1 ? 's' : ''}`);
+  if (questions >= 2) extra.push(`${questions} questions`);
+  if (late >= 3) extra.push(`${late} texts after midnight`);
+  if (links >= 1) extra.push(`${links} link${links > 1 ? 's' : ''}`);
   const s2 = quotes[1]
-    ? `Later at ${quotes[1].m.time}: '${cleanQuote(quotes[1].m.text, 95)}'${extra.length ? ` (${extra.join(', ')})` : ''}.`
-    : (extra.length ? `Also ${extra.join(' and ')}.` : '');
+    ? `Later (${quotes[1].m.time}): '${cleanQuote(quotes[1].m.text, 95)}'${extra.length ? ` · ${extra.join(', ')}` : ''}.`
+    : (extra.length ? `${extra.join(', ')}.` : '');
 
   return [s1, q1, s2].filter(Boolean).join(' ');
 }
@@ -215,21 +237,21 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
 
   const readingParts = [
     mode === 'solo'
-      ? `Logged ${total} personal entries between ${dayMsgs[0].time} and ${dayMsgs[total - 1].time} (${paceNote}, peak ${peakHour}).`
-      : `${openerName} started at ${dayMsgs[0].time} and ${closerName} closed at ${dayMsgs[total - 1].time}, running ${paceNote} (${total} msgs, peak ${peakHour}).`,
+      ? `${total} notes from ${dayMsgs[0].time} to ${dayMsgs[total - 1].time} (${paceNote}, busiest around ${peakHour}).`
+      : `${openerName} started at ${dayMsgs[0].time}; last message from ${closerName} at ${dayMsgs[total - 1].time} (${total} total, ${paceNote}, busiest at ${peakHour}).`,
   ];
   if (topThemesText || dayWords.length) {
-    const what = [topThemesText, dayWords.length ? `topics: ${dayWords.join(', ')}` : ''].filter(Boolean).join(' · ');
-    readingParts.push(`Centered on ${what}${hasShift ? ', before shifting tenser later' : ''}.`);
+    const what = [topThemesText, dayWords.length ? `words that kept coming up: ${dayWords.join(', ')}` : ''].filter(Boolean).join(' — ');
+    readingParts.push(`Mostly ${what}${hasShift ? ', turning tense later on' : ''}.`);
   }
   if (maxGapMins >= 180 && gapWho && mode !== 'solo') {
-    readingParts.push(`After a ${Math.round(maxGapMins / 60)}h quiet stretch, ${gapWho} resumed at ${gapAt}.`);
+    readingParts.push(`Quiet gap of ~${Math.round(maxGapMins / 60)}h before ${gapWho} texted again at ${gapAt}.`);
   }
   if (keyQuote) {
     const qClean = cleanQuote(keyQuote.m.text, 100);
     if (!contexts[qClean]) contexts[qClean] = buildContextSlice(dayMsgs, keyQuote.idx, youName, partnerName);
     const qSender = keyQuote.m.sender === youName ? youName : partnerName;
-    readingParts.push(`Anchor line from ${qSender} (${keyQuote.m.time}): '${qClean}'.`);
+    readingParts.push(`${qSender} at ${keyQuote.m.time}: '${qClean}'.`);
   }
 
   const takeaways = [

@@ -6,7 +6,7 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=29';
+} from './parser.js?v=80';
 import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=35';
 import {
   generateAfterglowAI,
@@ -17,7 +17,7 @@ import {
 } from './ai-engine.js?v=29';
 import { askOracle } from './oracle.js?v=35';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
-import { initOneko } from './oneko.js?v=29';
+import { initOneko } from './oneko.js?v=80';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -56,6 +56,7 @@ const lbClose = document.getElementById('lb-close');
 
 /* ---------- Theme Catalog (9 Base + 6 Verdict Worlds) ---------- */
 const BASE_THEME_CATALOG = [
+  { id: 'editorial', name: 'Editorial',  desc: 'Warm paper & wine berry',     dot: '#9b2242', swatches: ['#faf7f2', '#9b2242', '#fdf4f5'], meta: '#faf7f2' },
   { id: 'bubblegum', name: 'Bubblegum',  desc: 'Orange · Pink · Blue · Mint', dot: '#ff6b2b', swatches: ['#ff6b2b', '#ff5ca8', '#3b82f6'], meta: '#fff8f0' },
   { id: 'midnight',  name: 'Midnight',   desc: 'Pink pulse dark',             dot: '#ff6b9d', swatches: ['#0b0812', '#ff6b9d', '#5b8cff'], meta: '#0b0812' },
   { id: 'sakura',    name: 'Sakura',     desc: 'Twilight petals',  dot: '#ff7ab8', swatches: ['#130b14', '#ff7ab8', '#fde68a'], meta: '#130b14' },
@@ -103,10 +104,10 @@ const ROULETTE_ITEMS = [
 const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
 const savedEngine = localStorage.getItem('ag_engine');
 const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
-const rawSavedTheme = localStorage.getItem('ag_theme_v70');
+const rawSavedTheme = localStorage.getItem('ag_theme_v80');
 const initialTheme = rawSavedTheme === 'night' || rawSavedTheme === 'slate'
   ? 'midnight'
-  : (BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'bubblegum');
+  : (BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'editorial');
 
 const state = {
   parsed: null,
@@ -286,14 +287,14 @@ function renderThemePopover() {
 }
 
 function setTheme(theme) {
-  const normalized = (theme === 'night' || theme === 'slate') ? 'midnight' : (THEME_MAP[theme] ? theme : 'bubblegum');
+  const normalized = (theme === 'night' || theme === 'slate') ? 'midnight' : (THEME_MAP[theme] ? theme : 'editorial');
   state.theme = normalized;
   document.documentElement.setAttribute('data-theme', normalized);
   if (BASE_THEME_IDS.includes(normalized)) {
     state.baseTheme = normalized;
-    localStorage.setItem('ag_theme_v70', normalized);
+    localStorage.setItem('ag_theme_v80', normalized);
   }
-  const info = THEME_MAP[normalized] || THEME_MAP.bubblegum;
+  const info = THEME_MAP[normalized] || THEME_MAP.editorial;
   const metaTheme = document.querySelector('meta[name="theme-color"]');
   if (metaTheme) metaTheme.setAttribute('content', info.meta);
   if (currentThemeDot) currentThemeDot.style.background = info.dot;
@@ -832,9 +833,9 @@ function renderLanding() {
         <div class="eyebrow">Runs 100% locally · ${esc(providerInfo().badge)}</div>
         <div class="hero-title-wrap">
           <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">${esc(SPLASH_FACTS[state.splashIdx % SPLASH_FACTS.length])}</button>
-          <h1 class="hero-h1">Your old chats, turned into a <span class="hl">living scrapbook</span></h1>
+          <h1 class="hero-h1">Read your conversation, <span class="hl">clearly and privately</span></h1>
         </div>
-        <p class="hero-copy">Drop a WhatsApp or Instagram export to explore your Story poster, mood-reactive Timeline, Calendar cube wall, optional Verdict roulette, Chat Quiz, and Ask Muse — all privately inside your browser.</p>
+        <p class="hero-copy">Upload a WhatsApp or Instagram export to see real patterns across every day, search specific moments, check who initiates, and revisit exact quotes — processed entirely in your browser.</p>
 
         <div class="dropzone" id="dropzone" tabindex="0">
           <div class="dropzone-top">
@@ -865,6 +866,14 @@ function renderLanding() {
 
       <div class="preview-col">
         <aside class="preview-card" aria-label="Live preview showcase">
+          <div class="editorial-report-head">
+            <div class="er-kicker">Relationship report · N° F876A1</div>
+            <div class="er-title">Your conversation</div>
+            <div class="er-meta">
+              <div><span>Span</span> Oct 2025 – Dec 2026</div>
+              <div><span>Messages</span> 86,113</div>
+            </div>
+          </div>
           <div class="preview-visual-wrap">
             <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" onerror="this.remove()" />
             <div class="boomerang-chips" aria-hidden="true">
@@ -2125,7 +2134,7 @@ function bindDashboardEvents() {
     state.verdictRevealed = false;
     state.verdictAnimating = false;
     state.verdictJustRevealed = false;
-    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
+    if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'editorial');
     render();
   });
   document.getElementById('btn-apply-verdict-theme')?.addEventListener('click', () => {
@@ -2134,7 +2143,7 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('btn-reset-base-theme')?.addEventListener('click', () => {
-    setTheme(state.baseTheme || 'bubblegum');
+    setTheme(state.baseTheme || 'editorial');
     render();
   });
 
@@ -2310,7 +2319,7 @@ btnNew?.addEventListener('click', async () => {
   state.quizSubmitted = false;
   state.oracleLog = [];
   state.museOpen = false;
-  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'bubblegum');
+  if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'editorial');
   await clearArchive();
   render();
 });
