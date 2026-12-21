@@ -95,7 +95,7 @@ const EXPORT_GUIDES = {
     note: 'Android exports a raw .txt file; iOS exports a .zip containing _chat.txt. Afterglow reads both instantly.',
     steps: [
       { img: 'assets/guides/wa-1.svg', title: 'Open the chat you want', desc: 'Tap the contact or group name at the top (iPhone), or tap ⋮ in the top-right corner (Android).' },
-      { img: 'assets/guides/wa-2.svg', title: 'Tap Export chat', desc: 'On iPhone scroll down the info page and tap Export Chat. On Android tap More → Export chat.' },
+      { img: 'assets/guides/wa-real-ui.webp', title: 'Tap Export chat', desc: 'On iPhone scroll down the info page and tap Export Chat. On Android tap More → Export chat.' },
       { img: 'assets/guides/wa-3.svg', title: 'Choose Without Media', desc: 'Selecting Without Media keeps the export tiny so Afterglow reads years of messages in seconds.' },
       { img: 'assets/guides/wa-4.svg', title: 'Save and drop it above', desc: 'Save the .zip or .txt file to your phone or laptop, then drop it into the box at the top.' },
     ],
@@ -113,7 +113,7 @@ const EXPORT_GUIDES = {
     steps: [
       { img: 'assets/guides/ig-1.svg', title: 'Open Accounts Center', desc: 'Go to Profile → ☰ → Accounts Center on mobile, or open accountscenter.meta.com directly.' },
       { img: 'assets/guides/ig-2.svg', title: 'Export your information', desc: 'Select Your information and permissions → Export your information (or Download your information) → Export to device.' },
-      { img: 'assets/guides/ig-3.svg', title: 'Pick Messages + JSON', desc: 'Select Messages only, set Date range to All time, and switch Format from HTML to JSON.' },
+      { img: 'assets/guides/ig-real-ui.webp', title: 'Pick Messages + JSON', desc: 'Select Messages only, set Date range to All time, and switch Format from HTML to JSON.' },
       { img: 'assets/guides/ig-4.svg', title: 'Upload the .zip archive', desc: 'When Meta emails you, download the .zip and drop it into Afterglow. Pick one chat from the list.' },
     ],
   },
@@ -129,7 +129,7 @@ const EXPORT_GUIDES = {
     note: 'Snapchat only includes saved chats in My Data exports — expired/unsaved messages are not stored by Snapchat.',
     steps: [
       { img: 'assets/guides/snap-1.svg', title: 'Open My Data settings', desc: 'In Snapchat go to Profile → Settings ⚙️ → My Data, or sign in at accounts.snapchat.com.' },
-      { img: 'assets/guides/snap-2.svg', title: 'Toggle Chat History + JSON', desc: 'Check Chat History and turn on Export JSON files so raw message data is included, then submit.' },
+      { img: 'assets/guides/snap-real-ui.webp', title: 'Toggle Chat History + JSON', desc: 'Check Chat History and turn on Export JSON files so raw message data is included, then submit.' },
       { img: 'assets/guides/snap-3.svg', title: 'Drop chat_history.json', desc: 'Download the .zip from your email and drop either the .zip or json/chat_history.json into Afterglow.' },
     ],
   },
@@ -145,7 +145,7 @@ const EXPORT_GUIDES = {
     note: 'Exporting requires the free Telegram Desktop app (not mobile or web). Secret Chats cannot be exported.',
     steps: [
       { img: 'assets/guides/tg-1.svg', title: 'Open in Telegram Desktop', desc: 'Open the target chat in Telegram Desktop, click ⋮ in the top right, and choose Export chat history.' },
-      { img: 'assets/guides/tg-2.svg', title: 'Switch to Machine-readable JSON', desc: 'Uncheck large media for speed, switch Format to Machine-readable JSON, and hit Export.' },
+      { img: 'assets/guides/tg-real-ui.webp', title: 'Switch to Machine-readable JSON', desc: 'Uncheck large media for speed, switch Format to Machine-readable JSON, and hit Export.' },
       { img: 'assets/guides/tg-3.svg', title: 'Drop result.json above', desc: 'Open the exported ChatExport folder and drop result.json right into Afterglow.' },
     ],
   },
@@ -1103,7 +1103,7 @@ function renderLanding() {
           <div class="guide-steps-grid">
             ${activeGuide.steps.map((st, idx) => `
               <article class="g-step-card">
-                <img class="g-step-img" src="${st.img}" alt="${esc(activeGuide.name)} step ${idx + 1}: ${esc(st.title)}" loading="lazy" />
+                <img class="g-step-img" src="${st.img}" alt="${esc(activeGuide.name)} step ${idx + 1}: ${esc(st.title)}" loading="lazy" decoding="async" />
                 <div class="g-step-body">
                   <span class="g-step-kicker">Step ${idx + 1} of ${activeGuide.steps.length}</span>
                   <h3 class="g-step-title">${esc(st.title)}</h3>
