@@ -42,23 +42,23 @@
       --ag-ring-a: #594439; --ag-ring-b: #1a120f; --ag-ring-c: #362821;
     }
     .ag-exit { pointer-events: none; touch-action: auto; cursor: default; }
-    .ag-veil, .ag-veil div { will-change: transform, opacity; transform: translateZ(0); }
+    .ag-veil, .ag-stage div { will-change: transform, opacity; }
     .ag-stage {
-      position: relative; width: clamp(240px, min(88vw, 76dvh), 620px);
+      position: relative; width: clamp(260px, min(78vw, 56dvh), 440px);
       aspect-ratio: 1; max-width: 100%;
     }
-    .ag-stage > div, .ag-arm > div, .ag-upright > div { position: absolute; inset: 0; }
+    .ag-stage div { position: absolute; inset: 0; }
     .ag-stage svg { display: block; width: 100%; height: 100%; }
-    .ag-stage .ag-mask { inset: 37% 8% 37% 32.5%; overflow: hidden; }
-    .ag-word text { font: 800 52px 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.04em; fill: var(--ag-ink); }
+    .ag-stage .ag-mask { inset: 40% 4% 40% 31.8%; overflow: hidden; }
+    .ag-word text { font: 800 56px 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.035em; fill: var(--ag-ink); }
     html[data-theme="cafe"] .ag-word text { font-family: 'Fraunces', Georgia, serif; font-weight: 700; }
-    .ag-stage .ag-hub { transform: translate3d(-27%, 0, 0); }
-    .ag-stage .ag-mark, .ag-stage .ag-piece { inset: 41%; }
-    .ag-stage .ag-portal { inset: 36.8%; }
+    .ag-stage .ag-hub { transform: translate3d(-28.6%, 0, 0); }
+    .ag-stage .ag-mark, .ag-stage .ag-piece { inset: 43%; }
+    .ag-stage .ag-portal { inset: 37.5%; }
     .ag-arm, .ag-portal { opacity: 0; }
     .ag-portal .ag-radar { transform-origin: 0 0; }
     .ag-caption {
-      position: absolute; left: 50%; bottom: clamp(28px, 9vh, 72px); transform: translateX(-50%);
+      position: absolute; left: 50%; bottom: clamp(28px, 7dvh, 64px); transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px;
       text-align: center; pointer-events: none; width: min(90vw, 420px);
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -80,9 +80,9 @@
       .ag-veil .ag-stage { transform: scale(.92) translateZ(0); opacity: .45; }
     }
   </style>
-  <link rel="stylesheet" href="styles.css?v=104" />
+  <link rel="stylesheet" href="styles.css?v=105" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script type="module" src="src/app.js?v=104"></script>
+  <script type="module" src="src/app.js?v=105"></script>
 </head>
 <body>
   <!-- Sleek hardware-accelerated entrance & processing veil (Web Animations API + SVG) -->
@@ -178,7 +178,7 @@
         <div class="ag-veil" role="status" aria-live="polite">
           <div class="ag-stage">
             <div class="ag-mask"><div class="ag-word">
-              <svg viewBox="0 0 250 100"><text x="16" y="68">Afterglow</text></svg>
+              <svg viewBox="0 0 280 92" preserveAspectRatio="xMinYMid meet"><text x="0" y="66">Afterglow</text></svg>
             </div></div>
             <div class="ag-hub">
               <div class="ag-mark">${markSvg('h')}</div>
@@ -261,7 +261,7 @@
       track(one('.ag-word'), [...word].reverse(), 1780, 2060);
       track(one('.ag-caption'), [{ opacity: 0, transform: 'translateX(-50%) translateY(10px)' }, { opacity: 1, transform: 'translateX(-50%) translateY(0)' }], 180, 520, 'ease-out');
 
-      roundTrip(one('.ag-hub'), [{ transform: 'translateX(-27%)' }, { transform: 'translateX(0)' }]);
+      roundTrip(one('.ag-hub'), [{ transform: 'translateX(-28.6%)' }, { transform: 'translateX(0)' }]);
       roundTrip(one('.ag-mark'), [{ opacity: 1 }, { opacity: 0, offset: .1 }, { opacity: 0 }]);
 
       veil.querySelectorAll('.ag-arm').forEach((arm, i) => {
@@ -273,7 +273,7 @@
         track(arm, [rot(angle), rot(angle + 180)], 980, 1620);
         track(upright, [rot(-angle), rot(-angle - 180)], 980, 1620);
         roundTrip(arm, [{ opacity: 0 }, { opacity: 1, offset: .04 }, { opacity: 1 }]);
-        roundTrip(arm.querySelector('.ag-radius'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-27%)' }]);
+        roundTrip(arm.querySelector('.ag-radius'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-25%)' }]);
         roundTrip(arm.querySelector('.ag-piece'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, offset: .12 }, { opacity: 0, transform: 'scale(.36)', offset: .58 }, { opacity: 0 }]);
         roundTrip(arm.querySelector('.ag-portal'), [{ opacity: 0, transform: 'scale(.14)' }, { opacity: 1, transform: 'scale(.6)', offset: .42 }, { opacity: 1, transform: 'scale(1)' }]);
       });
@@ -311,7 +311,7 @@
         arm.style.opacity = '1';
         arm.querySelector('.ag-piece').style.opacity = '0';
         arm.querySelector('.ag-portal').style.opacity = '1';
-        arm.querySelector('.ag-radius').style.transform = 'translateY(-27%)';
+        arm.querySelector('.ag-radius').style.transform = 'translateY(-25%)';
         track(arm, [{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${angle + 360}deg)` }], 0, 3800, 'linear', 'none', Infinity);
         track(upright, [{ transform: `rotate(${-angle}deg)` }, { transform: `rotate(${-angle - 360}deg)` }], 0, 3800, 'linear', 'none', Infinity);
       });
