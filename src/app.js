@@ -1772,12 +1772,16 @@ function renderAllDays() {
         <span style="color:var(--accent)">${filtered.length} visible</span>
       </div>
       <div class="cube-wall">
-        ${filtered.map((d) => `
-          <button type="button" class="heat-cube" data-jump="${d.date}" data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}" style="background:${scoreColor(d.score)}">
-            <span class="cube-date">${d.date.slice(5)}</span>
-            <span class="cube-score">${d.score}</span>
-          </button>
-        `).join('')}
+        ${filtered.map((d) => {
+          const pct = Math.max(8, Math.min(100, Math.round((Number(d.score) || 0) * 10)));
+          const tier = scoreTier(d.score);
+          return `
+          <button type="button" class="heat-cube" data-tier="${tier}" data-jump="${d.date}" data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}">
+            <span class="cube-top"><span class="cube-dot"></span><span class="cube-date">${d.date.slice(5)}</span></span>
+            <span class="cube-score">${d.score}<small>/10</small></span>
+            <span class="cube-meter"><i style="width:${pct}%"></i></span>
+          </button>`;
+        }).join('')}
       </div>
     </section>
 
