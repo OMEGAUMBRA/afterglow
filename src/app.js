@@ -54,18 +54,14 @@ const museInput = document.getElementById('muse-input');
 const lightbox = document.getElementById('lightbox');
 const lbClose = document.getElementById('lb-close');
 
-/* ---------- Theme Catalog (9 Base + 6 Verdict Worlds) ---------- */
+/* ---------- Theme Catalog (6 Distinct Base + 6 Verdict Worlds) ---------- */
 const BASE_THEME_CATALOG = [
   { id: 'editorial', name: 'Editorial',  desc: 'Warm paper & wine berry',     dot: '#9b2242', swatches: ['#faf7f2', '#9b2242', '#fdf4f5'], meta: '#faf7f2' },
   { id: 'bubblegum', name: 'Bubblegum',  desc: 'Orange · Pink · Blue · Mint', dot: '#ff6b2b', swatches: ['#ff6b2b', '#ff5ca8', '#3b82f6'], meta: '#fff8f0' },
-  { id: 'midnight',  name: 'Midnight',   desc: 'Pink pulse dark',             dot: '#ff6b9d', swatches: ['#0b0812', '#ff6b9d', '#5b8cff'], meta: '#0b0812' },
-  { id: 'sakura',    name: 'Sakura',     desc: 'Twilight petals',  dot: '#ff7ab8', swatches: ['#130b14', '#ff7ab8', '#fde68a'], meta: '#130b14' },
-  { id: 'cyber',     name: 'Cyber',      desc: 'Neon cyan grid',   dot: '#22d3ee', swatches: ['#050911', '#22d3ee', '#a855f7'], meta: '#050911' },
-  { id: 'csm',       name: 'Chainsaw',   desc: 'Crimson grit',     dot: '#f43f5e', swatches: ['#0d080a', '#f43f5e', '#fb923c'], meta: '#0d080a' },
-  { id: 'ironman',   name: 'Iron Man',   desc: 'Arc reactor gold', dot: '#f59e0b', swatches: ['#0a0708', '#f59e0b', '#38bdf8'], meta: '#0a0708' },
-  { id: 'spiderman', name: 'Spider-Man', desc: 'Web crest navy',   dot: '#ef4444', swatches: ['#070a14', '#ef4444', '#3b82f6'], meta: '#070a14' },
-  { id: 'aot',       name: 'Survey',     desc: 'Emerald wings',    dot: '#10b981', swatches: ['#07100c', '#10b981', '#d4a359'], meta: '#07100c' },
-  { id: 'paper',     name: 'Paper',      desc: 'Warm notebook',    dot: '#c2553a', swatches: ['#f7f3ea', '#c2553a', '#2b59c3'], meta: '#f7f3ea' },
+  { id: 'midnight',  name: 'Midnight',   desc: 'Pink pulse obsidian',         dot: '#ff6b9d', swatches: ['#0b0812', '#ff6b9d', '#5b8cff'], meta: '#0b0812' },
+  { id: 'cyber',     name: 'Cyber',      desc: 'Neon cyan grid',              dot: '#22d3ee', swatches: ['#050911', '#22d3ee', '#a855f7'], meta: '#050911' },
+  { id: 'csm',       name: 'Chainsaw',   desc: 'Crimson zine grit',           dot: '#f43f5e', swatches: ['#0d080a', '#f43f5e', '#facc15'], meta: '#0d080a' },
+  { id: 'spiderman', name: 'Spider-Man', desc: 'Web crest navy',              dot: '#ef4444', swatches: ['#070a14', '#ef4444', '#3b82f6'], meta: '#070a14' },
 ];
 
 const VERDICT_THEME_CATALOG = [
@@ -73,7 +69,7 @@ const VERDICT_THEME_CATALOG = [
   { id: 'verdict-senpai',  name: 'Anime School',   desc: 'Senpai & Kohai',       dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
   { id: 'verdict-owls',    name: 'Streetlamp',     desc: '3 AM Overthinkers',    dot: '#ffb347', swatches: ['#070918', '#ffb347', '#7da6ff'], meta: '#070918' },
   { id: 'verdict-married', name: 'Cozy Café',      desc: 'Old Married Couple',   dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#81b29a'], meta: '#1b1411' },
-  { id: 'verdict-romance', name: 'Rose Cinema',    desc: 'Should Get Married',   dot: '#ff8ab8', swatches: ['#180b14', '#ff8ab8', '#f6c98e'], meta: '#180b14' },
+  { id: 'verdict-romance', name: 'Rose Cinema',    desc: 'Should Get Married',   dot: '#f6c98e', swatches: ['#1e0911', '#f6c98e', '#ff7ba9'], meta: '#1e0911' },
   { id: 'verdict-chaotic', name: 'Neon Arcade',    desc: 'Chaotic Besties',      dot: '#00e5ff', swatches: ['#0a081f', '#00e5ff', '#ff7b00'], meta: '#0a081f' },
 ];
 
@@ -82,15 +78,26 @@ const BASE_THEME_IDS = BASE_THEME_CATALOG.map((t) => t.id);
 const THEME_MAP = Object.fromEntries(ALL_THEMES.map((t) => [t.id, t]));
 
 const SPLASH_FACTS = [
-  'Data stays on your device!',
-  'Zero sign-up, zero cloud!',
-  'Tap anywhere — cat follows!',
-  'Pull the Ripcord!',
-  'Ask Muse anything!',
-  'Har verdict ka apna theme!',
-  '9 themes + 6 verdict worlds!',
-  'No sneaky uploads!',
+  { code: 'LOCAL-ONLY',  text: 'Data stays on your device' },
+  { code: 'ZERO-CLOUD',  text: 'No sign-up, no server uploads' },
+  { code: 'LIVE-WORLDS', text: '6 themes + 6 verdict worlds' },
+  { code: 'COMPANION',   text: 'Enable pixel pet anytime' },
+  { code: 'QUICK-ASK',   text: 'Ask Muse from any page' },
+  { code: 'ARCHIVAL',    text: 'Private IndexedDB history' },
 ];
+
+function splashMeta(idx = state.splashIdx) {
+  return SPLASH_FACTS[((idx % SPLASH_FACTS.length) + SPLASH_FACTS.length) % SPLASH_FACTS.length];
+}
+
+function themeStickerIcon(themeId) {
+  if (themeId === 'editorial') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
+  if (themeId === 'bubblegum') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.6 6.4L21 9.2l-4.9 4.5L17.4 20 12 16.5 6.6 20l1.3-6.3L3 9.2l6.4-.8L12 2z"/></svg>';
+  if (themeId === 'cyber') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>';
+  if (themeId === 'csm') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="13 2 3 14 11 14 10 22 21 9 13 9 13 2"/></svg>';
+  if (themeId === 'spiderman') return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6L5.6 18.4"/></svg>';
+  return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg>';
+}
 
 const ROULETTE_ITEMS = [
   { emoji: '🌙', label: '3 AM Overthinkers' },
@@ -306,6 +313,12 @@ function setTheme(theme) {
     const want = normalized === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
     if (!heroImg.src.endsWith(want)) heroImg.src = want;
   }
+  const heroIcon = document.querySelector('#hero-splash .stk-icon');
+  if (heroIcon) heroIcon.innerHTML = themeStickerIcon(normalized);
+  const sealLbl = document.querySelector('.preview-seal-sticker .seal-txt');
+  if (sealLbl) sealLbl.textContent = normalized === 'cyber' ? 'SYS // LOCAL' : normalized === 'csm' ? 'NO CLOUD' : normalized === 'bubblegum' ? '100% LOCAL' : 'LOCAL ONLY';
+  const liveName = document.getElementById('live-theme-label');
+  if (liveName) liveName.textContent = info.name;
   if (state.skeleton) {
     const g = document.getElementById('day-line-graph');
     if (g) buildDayLineGraph(g, state.skeleton.days);
@@ -314,10 +327,13 @@ function setTheme(theme) {
 
 function cycleSplash(el) {
   state.splashIdx = (state.splashIdx + 1) % SPLASH_FACTS.length;
-  const text = SPLASH_FACTS[state.splashIdx];
-  document.querySelectorAll('.splash-tag, #dock-splash').forEach((node) => {
-    node.textContent = text;
-  });
+  const meta = splashMeta(state.splashIdx);
+  const dockTxt = document.querySelector('#dock-splash .stk-text');
+  if (dockTxt) dockTxt.textContent = meta.text;
+  const heroCode = document.querySelector('#hero-splash .stk-code');
+  const heroTxt = document.querySelector('#hero-splash .stk-text');
+  if (heroCode) heroCode.textContent = meta.code;
+  if (heroTxt) heroTxt.textContent = meta.text;
   if (el) {
     el.style.animation = 'none';
     void el.offsetWidth;
@@ -827,12 +843,21 @@ function renderLanding() {
   }
 
   const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
+  const curSplash = splashMeta(state.splashIdx);
+  const sealText = state.theme === 'cyber' ? 'SYS // LOCAL' : state.theme === 'csm' ? 'NO CLOUD' : state.theme === 'bubblegum' ? '100% LOCAL' : 'LOCAL ONLY';
   appEl.innerHTML = `
     <div class="landing-grid">
       <section class="hero">
         <div class="eyebrow">Runs 100% locally · ${esc(providerInfo().badge)}</div>
         <div class="hero-title-wrap">
-          <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">${esc(SPLASH_FACTS[state.splashIdx % SPLASH_FACTS.length])}</button>
+          <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">
+            <span class="stk-sheen" aria-hidden="true"></span>
+            <span class="stk-icon" aria-hidden="true">${themeStickerIcon(state.theme)}</span>
+            <span class="stk-body">
+              <span class="stk-code">${esc(curSplash.code)}</span>
+              <span class="stk-text">${esc(curSplash.text)}</span>
+            </span>
+          </button>
           <h1 class="hero-h1">Read your conversation, <span class="hl">clearly and privately</span></h1>
         </div>
         <p class="hero-copy">Upload a WhatsApp or Instagram export to see real patterns across every day, search specific moments, check who initiates, and revisit exact quotes — processed entirely in your browser.</p>
@@ -866,6 +891,10 @@ function renderLanding() {
 
       <div class="preview-col">
         <aside class="preview-card" aria-label="Live preview showcase">
+          <span class="preview-seal-sticker" aria-hidden="true">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.5 5.7 21l2.3-7.2-6-4.4h7.6L12 2z"/></svg>
+            <span class="seal-txt">${esc(sealText)}</span>
+          </span>
           <div class="editorial-report-head">
             <div class="er-kicker">Relationship report · N° F876A1</div>
             <div class="er-title">Your conversation</div>
@@ -876,12 +905,6 @@ function renderLanding() {
           </div>
           <div class="preview-visual-wrap">
             <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" onerror="this.remove()" />
-            <div class="boomerang-chips" aria-hidden="true">
-              <span class="bm-chip bm-1">💬 3:14 AM</span>
-              <span class="bm-chip bm-2">✨</span>
-              <span class="bm-chip bm-3">🔥 streak</span>
-              <span class="bm-chip bm-4">💘</span>
-            </div>
             <div class="preview-visual-scrim">
               <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
                 <defs>
@@ -913,7 +936,7 @@ function renderLanding() {
         <div class="preview-theme-strip">
           <div class="row-between">
             <span class="mono">Switch atmosphere live</span>
-            <span class="mono" style="color:var(--accent)">${esc(THEME_MAP[state.theme]?.name || state.theme)}</span>
+            <span class="mono" id="live-theme-label" style="color:var(--accent)">${esc(THEME_MAP[state.theme]?.name || state.theme)}</span>
           </div>
           <div class="theme-chips" role="group" aria-label="Base themes">
             ${BASE_THEME_CATALOG.map((t) => `<button type="button" class="th-btn ${state.theme === t.id ? 'active' : ''}" data-th="${t.id}" style="--sw:${t.dot}">${esc(t.name)}</button>`).join('')}
@@ -924,19 +947,19 @@ function renderLanding() {
 
     <section class="feature-bento" aria-label="Key features">
       <div class="feat-tile">
-        <span class="feat-icon">🔒</span>
+        <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
         <strong>Stays on device</strong>Parses in a Web Worker and saves in IndexedDB. Zero accounts, zero sneaky uploads.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon">🎨</span>
-        <strong>6 Distinct Worlds</strong>Switch between Story poster, Journal Timeline, Cube Calendar, Verdict stage, Quiz &amp; Oracle.
+        <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg></span>
+        <strong>6 Distinct Views</strong>Story poster, Journal Timeline, Cube Calendar, Verdict stage, Quiz &amp; Oracle.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon">🎡</span>
-        <strong>Verdict Roulette</strong>Consensual spotlight reveal shifts the entire app into a bespoke Cowboy, School, or Streetlamp world.
+        <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6 3"/></svg></span>
+        <strong>Verdict Roulette</strong>Opt-in spotlight reveal shifts the entire app into a Cowboy, School, or Streetlamp world.
       </div>
       <div class="feat-tile">
-        <span class="feat-icon">✦</span>
+        <span class="feat-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
         <strong>Ask Muse Bubble</strong>Floating quick-chat drawer jumps straight to any date from any page you're browsing.
       </div>
     </section>

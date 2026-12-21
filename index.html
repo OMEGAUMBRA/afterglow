@@ -9,9 +9,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Caveat:wght@600;700&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,600;1,9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=80" />
+  <link rel="stylesheet" href="styles.css?v=81" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script type="module" src="src/app.js?v=80"></script>
+  <script type="module" src="src/app.js?v=81"></script>
 </head>
 <body>
   <!-- Ambient theme backdrops & decorative layers -->
@@ -21,23 +21,36 @@
     <div class="bg-particles" id="bg-particles">
       <span></span><span></span><span></span><span></span><span></span><span></span>
       <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span>
     </div>
-    <svg class="motif motif-arc" viewBox="0 0 320 320" fill="none">
-      <circle cx="160" cy="160" r="132" stroke="currentColor" stroke-width="1.5" stroke-dasharray="14 8" opacity="0.55" />
-      <circle cx="160" cy="160" r="106" stroke="currentColor" stroke-width="2.5" opacity="0.7" />
-      <circle cx="160" cy="160" r="78" stroke="currentColor" stroke-width="1" stroke-dasharray="4 6" opacity="0.5" />
-      <polygon points="160,218 110,130 210,130" stroke="currentColor" stroke-width="2.5" fill="currentColor" fill-opacity="0.06" />
-      <circle cx="160" cy="158" r="22" stroke="currentColor" stroke-width="2" fill="currentColor" fill-opacity="0.16" />
-      <path d="M160 28V54M160 266V292M28 160H54M266 160H292M66 66L85 85M235 235L254 254M254 66L235 85M85 235L66 254" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.65" />
+    <svg class="motif motif-hud" viewBox="0 0 360 360" fill="none">
+      <circle cx="180" cy="180" r="148" stroke="currentColor" stroke-width="1" stroke-dasharray="18 10" opacity="0.45" />
+      <circle cx="180" cy="180" r="112" stroke="currentColor" stroke-width="1.5" stroke-dasharray="4 10" opacity="0.55" />
+      <circle cx="180" cy="180" r="66" stroke="currentColor" stroke-width="1.2" opacity="0.4" />
+      <path d="M180 12V54M180 306V348M12 180H54M306 180H348" stroke="currentColor" stroke-width="1.8" opacity="0.6" />
+      <rect x="166" y="166" width="28" height="28" transform="rotate(45 180 180)" stroke="currentColor" stroke-width="1.5" opacity="0.5" />
+      <path d="M84 84L108 108M276 84L252 108M276 276L252 252M84 276L108 252" stroke="currentColor" stroke-width="1.4" opacity="0.4" />
     </svg>
     <svg class="motif motif-web" viewBox="0 0 360 360" fill="none">
-      <path d="M180 180L180 12M180 180L300 60M180 180L348 180M180 180L300 300M180 180L180 348M180 180L60 300M180 180L12 180M180 180L60 60" stroke="currentColor" stroke-width="1" opacity="0.28" />
-      <path d="M180 112Q208 128 228 132Q240 156 248 180Q240 204 228 228Q208 232 180 248Q152 232 132 228Q120 204 112 180Q120 156 132 132Q152 128 180 112Z" stroke="currentColor" stroke-width="1" opacity="0.3" />
-      <path d="M180 62Q228 90 264 96Q284 138 298 180Q284 222 264 264Q228 270 180 298Q132 270 96 264Q76 222 62 180Q76 138 96 96Q132 90 180 62Z" stroke="currentColor" stroke-width="1" opacity="0.2" />
-      <path d="M180 146C174 146 170 152 170 158C170 163 172 167 175 170C170 176 170 192 180 208C190 192 190 176 185 170C188 167 190 163 190 158C190 152 186 146 180 146Z" fill="currentColor" fill-opacity="0.28" />
+      <path d="M180 180L180 12M180 180L300 60M180 180L348 180M180 180L300 300M180 180L180 348M180 180L60 300M180 180L12 180M180 180L60 60" stroke="currentColor" stroke-width="1.1" opacity="0.32" />
+      <path d="M180 112Q208 128 228 132Q240 156 248 180Q240 204 228 228Q208 232 180 248Q152 232 132 228Q120 204 112 180Q120 156 132 132Q152 128 180 112Z" stroke="currentColor" stroke-width="1.1" opacity="0.34" />
+      <path d="M180 62Q228 90 264 96Q284 138 298 180Q284 222 264 264Q228 270 180 298Q132 270 96 264Q76 222 62 180Q76 138 96 96Q132 90 180 62Z" stroke="currentColor" stroke-width="1" opacity="0.24" />
+      <path d="M180 146C174 146 170 152 170 158C170 163 172 167 175 170C170 176 170 192 180 208C190 192 190 176 185 170C188 167 190 163 190 158C190 152 186 146 180 146Z" fill="currentColor" fill-opacity="0.32" />
     </svg>
-    <svg class="motif motif-wings" viewBox="0 0 320 320" fill="none">
-      <path d="M160 66C136 96 104 128 64 148C86 154 114 150 138 140C120 166 96 188 70 202C102 200 130 186 152 164L160 264L168 164C190 186 218 200 250 202C224 188 200 166 182 140C206 150 234 154 256 148C216 128 184 96 160 66Z" stroke="currentColor" stroke-width="1.5" fill="currentColor" fill-opacity="0.06" />
+    <svg class="motif motif-slashes" viewBox="0 0 360 360" fill="none">
+      <path d="M38 340L210 20M96 340L268 20M184 340L332 64" stroke="currentColor" stroke-width="10" stroke-linecap="square" opacity="0.14" />
+      <path d="M12 260L170 16M136 348L310 28" stroke="currentColor" stroke-width="2" stroke-dasharray="16 10" opacity="0.32" />
+      <polygon points="260,120 318,74 282,148" fill="currentColor" fill-opacity="0.18" />
+    </svg>
+    <svg class="motif motif-pop" viewBox="0 0 340 340" fill="none">
+      <path d="M170 28L192 114L274 74L222 146L308 170L222 194L274 266L192 226L170 312L148 226L66 266L118 194L32 170L118 146L66 74L148 114Z" stroke="currentColor" stroke-width="2.5" fill="currentColor" fill-opacity="0.08" />
+      <circle cx="170" cy="170" r="42" stroke="currentColor" stroke-width="2.5" stroke-dasharray="8 8" opacity="0.5" />
+    </svg>
+    <svg class="motif motif-orbit" viewBox="0 0 340 340" fill="none">
+      <ellipse cx="170" cy="170" rx="142" ry="52" transform="rotate(-24 170 170)" stroke="currentColor" stroke-width="1.3" opacity="0.35" />
+      <ellipse cx="170" cy="170" rx="112" ry="38" transform="rotate(32 170 170)" stroke="currentColor" stroke-width="1.1" stroke-dasharray="6 8" opacity="0.28" />
+      <circle cx="294" cy="116" r="5" fill="currentColor" opacity="0.65" />
+      <circle cx="78" cy="212" r="3.5" fill="currentColor" opacity="0.5" />
     </svg>
   </div>
 
@@ -55,7 +68,10 @@
             </span>
             <span class="brand-name">Afterglow</span>
           </button>
-          <button type="button" class="mini-splash" id="dock-splash" title="Click for another fact">Data stays on device!</button>
+          <button type="button" class="mini-splash" id="dock-splash" title="Click for another fact">
+            <span class="stk-dot" aria-hidden="true"></span>
+            <span class="stk-text">Data stays on device</span>
+          </button>
         </div>
 
         <nav class="dock-nav hidden" id="dock-nav" aria-label="Primary pages">
