@@ -271,17 +271,17 @@ a { color: var(--accent); }
   transition: opacity 0.35s ease, background-image 0.25s ease;
 }
 [data-theme="anime"] .theme-side-art {
-  background-image: url('assets/bg-anime.jpg');
+  background-image: url('assets/bg-anime.webp');
   opacity: 0.56;
   mix-blend-mode: multiply;
 }
 [data-theme="bubblegum"] .theme-side-art {
-  background-image: url('assets/bg-bubblegum.jpg');
+  background-image: url('assets/bg-bubblegum.webp');
   opacity: 0.62;
   mix-blend-mode: multiply;
 }
 [data-theme="cafe"] .theme-side-art {
-  background-image: url('assets/bg-cafe.jpg');
+  background-image: url('assets/bg-cafe.webp');
   opacity: 0.68;
   mix-blend-mode: lighten;
 }

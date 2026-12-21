@@ -378,7 +378,7 @@ function setTheme(theme) {
   document.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
   const heroImg = document.getElementById('hero-preview-img');
   if (heroImg) {
-    const want = normalized === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
+    const want = normalized === 'bubblegum' ? 'assets/pop-hero.webp' : 'assets/hero-scene.webp';
     if (!heroImg.src.endsWith(want)) heroImg.src = want;
   }
   const heroIcon = document.querySelector('#hero-splash .stk-icon');
@@ -910,7 +910,7 @@ function renderLanding() {
     return;
   }
 
-  const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.jpg' : 'assets/hero-scene.jpg';
+  const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.webp' : 'assets/hero-scene.webp';
   const curSplash = splashMeta(state.splashIdx);
   const sealText = state.theme === 'bubblegum' ? '100% LOCAL' : state.theme === 'cafe' ? 'COZY · LOCAL' : 'SAKURA · LOCAL';
   const activeGuide = EXPORT_GUIDES[state.guidePlatform] || EXPORT_GUIDES.whatsapp;
@@ -980,7 +980,7 @@ function renderLanding() {
             <span class="seal-txt">${esc(sealText)}</span>
           </span>
           <div class="preview-visual-wrap">
-            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" onerror="this.remove()" />
+            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" decoding="async" fetchpriority="high" onerror="this.remove()" />
             <div class="preview-visual-scrim">
               <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
                 <defs>
