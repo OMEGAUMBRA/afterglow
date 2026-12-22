@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseWhatsAppText, buildSkeleton, reanalyzeSkeleton } from '../src/parser.js';
-import { buildChatQuiz, computeSignatureWords, canonicalizeToken } from '../src/psych-engine.js';
+import { buildChatQuiz, computeSignatureWords, canonicalizeToken, detectChatMode } from '../src/psych-engine.js';
 
 test('sample_chat.txt is internally consistent and marks short 3-day sample as insufficient for habit lenses', () => {
   const txt = fs.readFileSync(new URL('../sample_chat.txt', import.meta.url), 'utf8');
@@ -184,4 +184,125 @@ test('v114 Hinglish canonicalizer, signature words, and full 9-10 question quiz 
   assert.ok(quiz.questions.every((q) => new Set(q.options).size === q.options.length));
   // Ensure no [HH:MM] WHO: prefix leaks into prompts
   assert.ok(quiz.questions.every((q) => !/^\[\d{2}:\d{2}\]/.test(q.prompt)));
+});
+
+test('detectChatMode & buildVerdict classify family, work, romantic, friends, and solo accurately', () => {
+  const checkVerdictShape = (v, expectedCategory) => {
+    assert.ok(v?.id, 'verdict.id required');
+    assert.ok(v?.title, 'verdict.title required');
+    assert.equal(v?.category, expectedCategory);
+    assert.ok(v?.emoji, 'verdict.emoji required');
+    assert.ok(['bubblegum', 'anime', 'cafe'].includes(v?.themeId));
+    assert.ok(v?.themeLabel, 'verdict.themeLabel required');
+    assert.ok(v?.tagline, 'verdict.tagline required');
+    assert.equal(v?.traits?.length, 3, `expected 3 traits for ${v?.id}`);
+    assert.ok(Array.isArray(v?.evidence) && v.evidence.length >= 1);
+    assert.ok(v?.caveat, 'verdict.caveat required');
+  };
+
+  // 1. Mother–son Hinglish chat saved as "Mummy" (must NEVER be romantic even with "love you" / "miss you")
+  const mummyTxt = [
+    '[01/05/26, 09:00:00] Mummy: beta khana khaya kya aaj?',
+    '[01/05/26, 09:05:00] Yash: haan mummy kha liya, love you',
+    '[01/05/26, 13:30:00] Mummy: dawai time pe le lena aur ghar pahunch kar call karna',
+    '[01/05/26, 14:00:00] Yash: miss you mummy, fees submit ho gayi',
+    '[02/05/26, 21:00:00] Mummy: dinner ready hai, beta jaldi ghar aa jao',
+    '[02/05/26, 21:04:00] Yash: pahunch gaya mummy, sab thik hai',
+    '[03/05/26, 22:30:00] Mummy: so jao beta ab late ho gaya',
+    '[03/05/26, 22:32:00] Yash: good night mummy',
+  ].join('\n');
+  const mummyMsgs = parseWhatsAppText(mummyTxt, 'DMY');
+  assert.equal(detectChatMode(mummyMsgs, 'Yash', 'Mummy'), 'family');
+  const mummySkel = buildSkeleton(mummyMsgs, 'Yash', 'Mummy');
+  assert.equal(mummySkel.meta.mode, 'family');
+  checkVerdictShape(mummySkel.verdict, 'family');
+  assert.equal(mummySkel.verdict.id, 'home-base');
+  assert.doesNotMatch(mummySkel.verdict.title, /married|soft-launch|goodnight ritual/i);
+  assert.doesNotMatch(mummySkel.days[0].you_text, /leaning into affection/i);
+
+  // 1b. Food/care-heavy family chat -> khana-hotline
+  const khanaTxt = [
+    '[01/05/26, 09:00:00] Mom: did you eat breakfast today?',
+    '[01/05/26, 09:02:00] Yash: yes mom had chai and toast',
+    '[01/05/26, 13:30:00] Mom: khana khaya? lunch time ho gaya',
+    '[01/05/26, 13:35:00] Yash: haan kha liya, dawai bhi le li',
+    '[01/05/26, 20:00:00] Mom: dinner ready hai, eat well',
+  ].join('\n');
+  const khanaMsgs = parseWhatsAppText(khanaTxt, 'DMY');
+  const khanaSkel = buildSkeleton(khanaMsgs, 'Yash', 'Mom');
+  assert.equal(khanaSkel.meta.mode, 'family');
+  checkVerdictShape(khanaSkel.verdict, 'family');
+  assert.equal(khanaSkel.verdict.id, 'khana-hotline');
+
+  // 2. Parent saved under real first name with Hinglish family cues (still family, never romantic)
+  const parentFirstNameTxt = [
+    '[01/05/26, 10:00:00] Sunita: beta khana khaya?',
+    '[01/05/26, 10:02:00] Yash: haan kha liya, love you',
+    '[01/05/26, 18:00:00] Sunita: ghar pahunch gaye kya? dawai le lena',
+    '[01/05/26, 18:05:00] Yash: haan pahunch gaya, paise aa gaye',
+    '[02/05/26, 20:00:00] Sunita: so jao jaldi beta, kal subah uthna hai',
+    '[02/05/26, 20:03:00] Yash: theek hai, miss you',
+  ].join('\n');
+  const parentMsgs = parseWhatsAppText(parentFirstNameTxt, 'DMY');
+  assert.equal(detectChatMode(parentMsgs, 'Yash', 'Sunita'), 'family');
+
+  // 3. College / study chat -> work mode and study verdict
+  const studyTxt = [
+    '[01/05/26, 22:00:00] Ankit: bhai assignment submission deadline tomorrow hai',
+    '[01/05/26, 22:02:00] Yash: haan pdf notes bhej de syllabus ke',
+    '[01/05/26, 22:05:00] Ankit: repo mein commit kar diya, ek bug fix karna hai https://github.com/team/lab',
+    '[02/05/26, 01:15:00] Yash: viva aur exam ki padhai chal rahi hai abhi',
+    '[02/05/26, 01:18:00] Ankit: lecture ppt bhi check kar lena lab attendance ke liye',
+    '[02/05/26, 01:20:00] Yash: deploy done, project submission ready',
+  ].join('\n');
+  const studyMsgs = parseWhatsAppText(studyTxt, 'DMY');
+  assert.equal(detectChatMode(studyMsgs, 'Yash', 'Ankit'), 'work');
+  const studySkel = buildSkeleton(studyMsgs, 'Yash', 'Ankit');
+  assert.equal(studySkel.meta.mode, 'work');
+  checkVerdictShape(studySkel.verdict, 'work');
+  assert.ok(['exam-warriors', 'build-duo', 'notes-network'].includes(studySkel.verdict.id));
+
+  // 4. Genuine romantic chat -> romantic mode and romantic verdict
+  const romTxt = [
+    '[01/05/26, 08:30:00] Maya: good morning baby, miss you already',
+    '[01/05/26, 08:32:00] Rohan: good morning jaan, love you so much',
+    '[01/05/26, 23:45:00] Maya: can we do date night this weekend pookie?',
+    '[01/05/26, 23:46:00] Rohan: yes my love, goodnight sweetheart',
+    '[02/05/26, 09:00:00] Maya: ily, cuddle later?',
+    '[02/05/26, 09:02:00] Rohan: love u too, happy anniversary month',
+  ].join('\n');
+  const romMsgs = parseWhatsAppText(romTxt, 'DMY');
+  assert.equal(detectChatMode(romMsgs, 'Maya', 'Rohan'), 'romantic');
+  const romSkel = buildSkeleton(romMsgs, 'Maya', 'Rohan');
+  assert.equal(romSkel.meta.mode, 'romantic');
+  checkVerdictShape(romSkel.verdict, 'romantic');
+  assert.ok(['should-get-married', 'goodnight-ritual', 'soft-launch', 'old-married'].includes(romSkel.verdict.id));
+
+  // 5. Friends banter chat (generic "love this song" and "cute cat" must NOT trigger romantic!)
+  const friendsTxt = [
+    '[01/05/26, 16:00:00] Kabir: dude I love this song so much haha 😂',
+    '[01/05/26, 16:02:00] Dev: lmao saw a cute cat outside the cafe',
+    '[01/05/26, 16:04:00] Kabir: bro weekend trip plan confirm kar de',
+    '[01/05/26, 16:05:00] Dev: haha yes saturday meetup at 5pm',
+    '[02/05/26, 18:10:00] Kabir: lmao that reel was hilarious 😂',
+    '[02/05/26, 18:12:00] Dev: fr peak comedy bro',
+  ].join('\n');
+  const friendsMsgs = parseWhatsAppText(friendsTxt, 'DMY');
+  assert.equal(detectChatMode(friendsMsgs, 'Kabir', 'Dev'), 'friends');
+  const friendsSkel = buildSkeleton(friendsMsgs, 'Kabir', 'Dev');
+  assert.equal(friendsSkel.meta.mode, 'friends');
+  checkVerdictShape(friendsSkel.verdict, 'friends');
+
+  // 6. Solo chat -> solo mode and solo-vault verdict
+  const soloTxt = [
+    '[01/05/26, 11:00:00] Yash: buy groceries and check bank statement',
+    '[01/05/26, 14:20:00] Yash: save this article https://example.com/read-later',
+    '[02/05/26, 02:10:00] Yash: late night app idea reminder',
+  ].join('\n');
+  const soloMsgs = parseWhatsAppText(soloTxt, 'DMY');
+  assert.equal(detectChatMode(soloMsgs, 'Yash', 'Partner'), 'solo');
+  const soloSkel = buildSkeleton(soloMsgs, 'Yash', 'Partner');
+  assert.equal(soloSkel.meta.mode, 'solo');
+  checkVerdictShape(soloSkel.verdict, 'solo');
+  assert.equal(soloSkel.verdict.id, 'solo-vault');
 });

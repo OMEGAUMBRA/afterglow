@@ -1,5 +1,5 @@
 // Personalized 3-voice chat reading engine + topic extraction + story arc builder.
-import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE, STOP_WORDS, canonicalizeToken } from './psych-engine.js?v=114';
+import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE, STOP_WORDS, canonicalizeToken } from './psych-engine.js?v=115';
 
 const STOP = STOP_WORDS;
 
@@ -159,7 +159,7 @@ function countTheme(msgs, theme, phraseOverrides = {}) {
   return msgs.filter((m) => theme.re.test(m.text)).length;
 }
 
-function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, stats, contexts, usedQuotes = new Set()) {
+function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, stats, contexts, usedQuotes = new Set(), mode = 'friends') {
   const personMsgs = dayMsgs.filter((m) => m.sender === personName);
   if (!personMsgs.length) {
     return `${personName} stayed quiet today while ${otherName} sent ${dayMsgs.length} messages.`;
@@ -187,7 +187,10 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
 
   const unit = count === 1 ? 'text' : 'texts';
   const topicTail = dayTopics.length ? ` (${dayTopics.join(', ')})` : '';
-  const themeBit = topTheme ? ` leaning into ${topTheme.label}` : '';
+  const themeLabel = topTheme
+    ? (topTheme.key === 'love' && mode === 'family' ? 'family care & check-ins' : topTheme.label)
+    : '';
+  const themeBit = themeLabel ? ` leaning into ${themeLabel}` : '';
   const seed = hashStr(`${dayMsgs[0]?.date || ''}:${personName}:${count}`);
   const s1Templates = [
     `${personName} ${opener} — ${count} ${unit} (${pct}%), mostly ${style}${themeBit}${topicTail}.`,
@@ -226,11 +229,11 @@ function chooseToneTag(themes, dayMsgs, latePct, volRatio, hasShift, mode) {
   if (top === 'hurt') return 'Friction and cautious distance';
   if (top === 'repair' && themes.some((t) => t.key === 'love')) return 'Honest repair and reassurance';
   if (top === 'repair') return 'Clearing the air and checking in';
-  if (top === 'love' && latePct >= 30) return 'Late-night warmth and closeness';
-  if (top === 'love') return 'Warm connection and affection';
+  if (top === 'love' && latePct >= 30) return mode === 'family' ? 'Late-night family check-in' : 'Late-night warmth and closeness';
+  if (top === 'love') return mode === 'family' ? 'Warm family care and check-ins' : 'Warm connection and affection';
   if (top === 'plans' && second === 'funny') return 'Playful banter and making plans';
   if (top === 'plans') return 'Planning ahead together';
-  if (top === 'work') return 'Trading ideas and work check-ins';
+  if (top === 'work') return mode === 'work' ? 'Focused work & study thread' : 'Trading ideas and work check-ins';
   if (top === 'funny' && latePct >= 30) return 'Midnight banter and inside jokes';
   if (top === 'funny') return 'Lighthearted banter and laughs';
   if (top === 'stress') return 'Venting through a busy day';
@@ -281,14 +284,15 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
 
   const tone_tag = chooseToneTag(themeHits, dayMsgs, latePct, volRatio, hasShift, mode);
   const usedQuotes = new Set();
-  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes);
-  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes);
+  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes, mode);
+  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes, mode);
 
   const openerName = dayMsgs[0].sender === youName ? youName : partnerName;
   const closerName = dayMsgs[total - 1].sender === youName ? youName : partnerName;
   const paceNote = volRatio >= 1.5 ? `${volRatio.toFixed(1)}x busier than average` : volRatio <= 0.55 ? 'quieter than usual' : 'at your usual pace';
 
-  const topThemesText = themeHits.slice(0, 2).map((t) => t.label).join(' and ');
+  const displayThemeLabel = (t) => (t.key === 'love' && mode === 'family' ? 'family care & check-ins' : t.label);
+  const topThemesText = themeHits.slice(0, 2).map(displayThemeLabel).join(' and ');
   const dayWords = extractChatTopics(dayMsgs, 4).topWords.map((x) => x.word);
   const keyQuote = pickQuotesForPerson(dayMsgs, openerName, themeHits[0]?.re, 1, usedQuotes)[0] || pickQuotesForPerson(dayMsgs, partnerName, null, 1, usedQuotes)[0];
 

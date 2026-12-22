@@ -6,8 +6,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=114';
-import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=114';
+} from './parser.js?v=115';
+import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=115';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -15,7 +15,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=114';
+import { askOracle } from './oracle.js?v=115';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=109';
 
@@ -168,14 +168,80 @@ function renderAmbientStickers(themeId) {
   ambientStickersEl.innerHTML = list.map((s, i) => `<span class="amb-stk as-${i + 1}">${s}</span>`).join('');
 }
 
+const FLUENT_3D_BASE = 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets';
+const fluent3d = (folder, file) => `${FLUENT_3D_BASE}/${encodeURIComponent(folder)}/3D/${file}`;
+
+const VERDICT_3D_ICONS = {
+  locked:               { url: fluent3d('Crystal ball', 'crystal_ball_3d.png'), emoji: '🔮' },
+  'solo-vault':         { url: fluent3d('Spiral notepad', 'spiral_notepad_3d.png'), emoji: '📓' },
+  'home-base':          { url: fluent3d('House with garden', 'house_with_garden_3d.png'), emoji: '🏡' },
+  'khana-hotline':      { url: fluent3d('Pot of food', 'pot_of_food_3d.png'), emoji: '🍲' },
+  'family-advice':      { url: fluent3d('Blossom', 'blossom_3d.png'), emoji: '🌼' },
+  'family-anchor':      { url: fluent3d('Telephone', 'telephone_3d.png'), emoji: '☎️' },
+  'exam-warriors':      { url: fluent3d('Books', 'books_3d.png'), emoji: '📚' },
+  'build-duo':          { url: fluent3d('Laptop', 'laptop_3d.png'), emoji: '💻' },
+  'notes-network':      { url: fluent3d('Memo', 'memo_3d.png'), emoji: '📝' },
+  'should-get-married': { url: fluent3d('Heart with arrow', 'heart_with_arrow_3d.png'), emoji: '💘' },
+  'goodnight-ritual':   { url: fluent3d('Sunrise', 'sunrise_3d.png'), emoji: '🌅' },
+  'soft-launch':        { url: fluent3d('Cherry blossom', 'cherry_blossom_3d.png'), emoji: '🌸' },
+  'old-married':        { url: fluent3d('Hot beverage', 'hot_beverage_3d.png'), emoji: '☕' },
+  'chaotic-besties':    { url: fluent3d('High voltage', 'high_voltage_3d.png'), emoji: '⚡' },
+  'reel-merchants':     { url: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), emoji: '😂' },
+  'night-owls':         { url: fluent3d('Crescent moon', 'crescent_moon_3d.png'), emoji: '🌙' },
+  'senpai-kohai':       { url: fluent3d('Performing arts', 'performing_arts_3d.png'), emoji: '🎭' },
+  'plan-makers':        { url: fluent3d('World map', 'world_map_3d.png'), emoji: '🗺️' },
+  'quick-checkin':      { url: fluent3d('Handshake', 'handshake_3d.png'), emoji: '🤝' },
+};
+
+const THEME_3D_STICKERS = {
+  bubblegum: [
+    fluent3d('Lollipop', 'lollipop_3d.png'),
+    fluent3d('Ribbon', 'ribbon_3d.png'),
+    fluent3d('Sparkling heart', 'sparkling_heart_3d.png'),
+    fluent3d('Glowing star', 'glowing_star_3d.png'),
+  ],
+  anime: [
+    fluent3d('Cherry blossom', 'cherry_blossom_3d.png'),
+    fluent3d('Cat face', 'cat_face_3d.png'),
+    fluent3d('Ribbon', 'ribbon_3d.png'),
+    fluent3d('Sparkles', 'sparkles_3d.png'),
+  ],
+  cafe: [
+    fluent3d('Croissant', 'croissant_3d.png'),
+    fluent3d('Teacup without handle', 'teacup_without_handle_3d.png'),
+    fluent3d('Hot beverage', 'hot_beverage_3d.png'),
+    fluent3d('Sparkles', 'sparkles_3d.png'),
+  ],
+};
+
+function verdict3dHtml(id, fallbackEmoji = '✨', cls = 'verdict-3d-emoji') {
+  const entry = VERDICT_3D_ICONS[id];
+  const emo = esc(fallbackEmoji || entry?.emoji || '✨');
+  if (!entry) return `<span class="${cls}-fallback">${emo}</span>`;
+  return `<img class="${cls}" src="${entry.url}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls}-fallback',textContent:'${emo}'}))" />`;
+}
+
+function verdictCornerStickersHtml() {
+  const list = THEME_3D_STICKERS[state.theme] || THEME_3D_STICKERS.bubblegum;
+  return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((src, i) => `<img class="vc-stk vc-stk-${i + 1}" src="${src}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`).join('')}</div>`;
+}
+
 const ROULETTE_ITEMS = [
-  { id: 'night-owls',         label: '3 AM Overthinkers' },
-  { id: 'should-get-married', label: 'Just Get Married Already' },
-  { id: 'chaotic-besties',    label: 'Chaotic Besties' },
-  { id: 'senpai-kohai',       label: 'Senpai–Kohai Duo' },
-  { id: 'married-couple',     label: 'Old Married Couple' },
-  { id: 'divorced-dads',      label: 'Two Old Divorced Dads' },
-  { id: 'solo-vault',         label: 'The Quiet Archive' },
+  { id: 'home-base',          label: 'Home Base & Daily Check-Ins', emoji: '🏡' },
+  { id: 'khana-hotline',      label: 'The "Did You Eat?" Hotline', emoji: '🍲' },
+  { id: 'family-advice',      label: 'Life Advisor & Safe Space', emoji: '🌼' },
+  { id: 'chaotic-besties',    label: 'Chaotic Besties', emoji: '⚡' },
+  { id: 'reel-merchants',     label: 'Laugh & Meme Merchants', emoji: '😂' },
+  { id: 'plan-makers',        label: 'Weekend Plan Architects', emoji: '🗺️' },
+  { id: 'exam-warriors',      label: 'Deadline Survival Partners', emoji: '📚' },
+  { id: 'build-duo',          label: 'Brainstorm & Build Duo', emoji: '💻' },
+  { id: 'night-owls',         label: '3 AM Overthinkers', emoji: '🌙' },
+  { id: 'senpai-kohai',       label: 'Essay Writer & One-Line Reactor', emoji: '🎭' },
+  { id: 'should-get-married', label: 'Just Get Married Already', emoji: '💘' },
+  { id: 'goodnight-ritual',   label: 'Goodmorning–Goodnight Ritual', emoji: '🌅' },
+  { id: 'soft-launch',        label: 'Soft-Launch Specialists', emoji: '🌸' },
+  { id: 'old-married',        label: 'Old Married Couple', emoji: '☕' },
+  { id: 'quick-checkin',      label: 'No-Fluff Check-In Crew', emoji: '🤝' },
 ];
 
 let activeSparklerStop = null;
@@ -1558,7 +1624,7 @@ function renderStory() {
   const hiddenCount = (s.psychology?.length || 0) + (s.discoveredPatterns?.length || 0) - (visibleLenses.length + visibleSpotted.length);
   const mediaSum = s.meta.mediaSummary || {};
   const mm = moodMeta(s);
-  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['romantic', 'Romantic'], ['friends', 'Friends'], ['solo', 'Solo']];
+  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const r = 44;
   const c = 2 * Math.PI * r;
@@ -1813,7 +1879,7 @@ function renderTimeline() {
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
   const visibleDays = days.slice(0, state.timelineLimit);
   const filters = [['all', 'All'], ['high', 'Great days (8+)'], ['tension', 'Tense'], ['repair', 'Made up'], ['late', 'Late night']];
-  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['romantic', 'Romantic'], ['friends', 'Friends'], ['solo', 'Solo']];
+  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const tpChips = (s.arc?.turning_points || []).map((tp) => {
     const m = /^(\d{4}-\d{2}-\d{2}):\s*(.+)$/.exec(tp);
@@ -2047,18 +2113,22 @@ function renderVerdict() {
     caveat: 'Playful reading based on your chat stats.',
   };
 
+  const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
+  const catLabel = categoryLabels[v.category] || categoryLabels[s.meta.mode] || 'Chat Match';
+
   if (state.verdictAnimating) {
     return `
       <div class="verdict-stage">
         <div class="verdict-roulette-card" role="status" aria-live="polite">
+          ${verdictCornerStickersHtml()}
           <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="verdict-kicker" style="margin-bottom:14px">Reading your vibe…</div>
           <div class="roulette-wheel roulette-wheel-luxe">
             <span class="roulette-halo" aria-hidden="true"></span>
-            <span class="roulette-core">${verdictCrestSvg(verdictCrestKind(state.verdictSpinItem?.id || 'locked'))}</span>
+            <span class="roulette-core">${verdict3dHtml(state.verdictSpinItem?.id || 'locked', state.verdictSpinItem?.emoji || '🔮', 'roulette-3d-emoji')}</span>
           </div>
           <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinItem.label)}</div>
-          <p class="card-sub" style="margin-top:8px">Scanning your late-night texts, reply speed &amp; inside jokes…</p>
+          <p class="card-sub" style="margin-top:8px">Scanning your timing, inside jokes, care cues &amp; favorite words…</p>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
       </div>
@@ -2069,11 +2139,12 @@ function renderVerdict() {
     return `
       <div class="verdict-stage">
         <div class="verdict-locked-card">
+          ${verdictCornerStickersHtml()}
           <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-          <div class="verdict-crest-wrap" aria-hidden="true">${verdictCrestSvg('locked')}</div>
+          <div class="verdict-crest-wrap" aria-hidden="true">${verdict3dHtml('locked', '🔮', 'verdict-3d-emoji')}</div>
           <div class="mono" style="margin-bottom:8px">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
           <h1 class="verdict-lock-title">Do you want to find out?</h1>
-          <p class="verdict-lock-sub">We keep this hidden so nothing gets spoiled on other pages. Tap below to spin the wheel, pull real quotes from your chat, and see your match.</p>
+          <p class="verdict-lock-sub">Could be family, besties, study partners, or something romantic — we keep it hidden until you spin to see what your chat really says.</p>
           <button type="button" class="btn-primary btn-reveal-luxe" id="btn-reveal-verdict" style="padding:13px 30px;font-size:15px">Reveal verdict</button>
         </div>
       </div>
@@ -2085,11 +2156,15 @@ function renderVerdict() {
   return `
     <div class="verdict-stage">
       <section class="verdict-poster-card${popCls}" id="verdict-poster-card">
+        ${verdictCornerStickersHtml()}
         <div class="verdict-glare" aria-hidden="true"></div>
         <div class="verdict-foil" aria-hidden="true"></div>
         <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="row-between" style="position:relative;z-index:1">
-          <span class="verdict-kicker">${esc(v.themeLabel)} match</span>
+          <div class="row-gap">
+            <span class="verdict-kicker">${esc(catLabel)}</span>
+            <span class="verdict-kicker" style="opacity:.82">${esc(v.themeLabel)} vibe</span>
+          </div>
           <div class="row-gap">
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
@@ -2099,7 +2174,7 @@ function renderVerdict() {
         </div>
 
         <div class="verdict-hero-center">
-          <div class="verdict-crest-wrap verdict-crest-lg" aria-hidden="true">${verdictCrestSvg(verdictCrestKind(v.id))}</div>
+          <div class="verdict-crest-wrap verdict-crest-lg" aria-hidden="true">${verdict3dHtml(v.id, v.emoji || '✨', 'verdict-3d-emoji verdict-3d-lg')}</div>
           <h1 class="verdict-title">${esc(v.title)}</h1>
           <p class="verdict-tagline">${esc(v.tagline)}</p>
           ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
@@ -2574,7 +2649,7 @@ function bindDashboardEvents() {
         void txtEl.offsetWidth;
         txtEl.classList.add('roulette-tick');
       }
-      if (coreEl) coreEl.innerHTML = verdictCrestSvg(verdictCrestKind(item.id));
+      if (coreEl) coreEl.innerHTML = verdict3dHtml(item.id, item.emoji, 'roulette-3d-emoji');
 
       if (step < delays.length) {
         verdictSpinTimer = setTimeout(tick, delays[step]);

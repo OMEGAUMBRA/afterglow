@@ -32,6 +32,14 @@ function median(nums) {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
+const FAMILY_STRONG_NAME_RE = /\b(?:mom|mum|mummy|mama|maa|amma|papa|dad|daddy|baba|nana|nani|dada|dadi|didi|bhaiya|sis|sister|aunty|uncle|chacha|chachi|masi|mausi|bua|fufa|family|home|ghar)\b/i;
+const FAMILY_SOFT_NAME_RE = /\b(?:di|bhai|bro)\b/i;
+const FAMILY_STRONG_CUE_RE = /\b(?:beta|beti|khana\s+kha(?:ya|na|lo|le|liya)?|kha\s+liya|ghar\s+pahunch\w*|pahunch\s+gay[aei]|so\s+jao|dawai|paise|fees|ghar\s+aa\w*|mummy|papa|dad|mom|eat\s+well|dinner\s+ready|did\s+you\s+eat)\b/i;
+const FAMILY_SOFT_CUE_RE = /\b(?:call\s+me|home\s+safe|reached\s+home|breakfast|lunch|dinner|medicine|doctor|ghar)\b/i;
+const WORK_CUE_RE = /\b(?:exams?|assignments?|lectures?|labs?|submissions?|syllabus|notes|pdf|ppt|pptx|projects?|deadlines?|meetings?|clients?|office|boss|internships?|resumes?|viva|padhai|college|class(?:es)?|attendance|deploy(?:ed|ment)?|commits?|repos?|bugs?)\b/i;
+const ROMANTIC_PHRASE_RE = /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|baby|babe|jaan|jaaneman|pookie|sweetheart|cuddle|kiss(?:es|ed|ing)?|date\s+night|my\s+love|boyfriend|girlfriend|husband|wife|anniversary|pyaar|dil\s+se)\b/i;
+const ROMANTIC_EMOJI_RE = /[❤️💕😘🥰💋😍]/u;
+
 export function detectChatMode(messages, youName, partnerName) {
   if (!messages?.length) return 'friends';
   const youCount = messages.filter((m) => m.sender === youName).length;
@@ -50,9 +58,54 @@ export function detectChatMode(messages, youName, partnerName) {
   if (partnerCount === 0 || youShare >= 0.88 || youShare <= 0.12) return 'solo';
   if (linkRate >= 0.25 && altRate < 0.2) return 'solo';
 
-  const loveRe = /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|baby|cute|cutest|trust|hug|kiss|sweet|adore|proud\s+of|good\s*night|goodnight)\b|[❤️💕🥹🫶]/i;
-  const loveHits = messages.filter((m) => loveRe.test(m.text)).length;
-  if (loveHits >= Math.max(2, Math.floor(messages.length * 0.015))) return 'romantic';
+  const namesText = `${youName || ''} ${partnerName || ''}`;
+  const hasStrongFamilyName = FAMILY_STRONG_NAME_RE.test(namesText);
+  const hasSoftFamilyName = FAMILY_SOFT_NAME_RE.test(namesText);
+
+  const total = messages.length;
+  let familyStrongHits = 0;
+  let familySoftHits = 0;
+  let workHits = 0;
+  let romanticPhraseHits = 0;
+  let romanticEmojiHits = 0;
+
+  for (const m of messages) {
+    const t = m.text || '';
+    if (FAMILY_STRONG_CUE_RE.test(t)) familyStrongHits++;
+    else if (FAMILY_SOFT_CUE_RE.test(t)) familySoftHits++;
+    if (WORK_CUE_RE.test(t)) workHits++;
+    if (ROMANTIC_PHRASE_RE.test(t)) romanticPhraseHits++;
+    else if (ROMANTIC_EMOJI_RE.test(t)) romanticEmojiHits++;
+  }
+
+  const familyTotal = familyStrongHits * 2 + familySoftHits;
+  const romanticHits = romanticPhraseHits + (romanticEmojiHits >= 3 ? romanticEmojiHits : 0);
+
+  // 1. Clear family contact names always win over romantic/friends
+  if (hasStrongFamilyName) return 'family';
+
+  // 2. Text-driven family detection (e.g. parent saved by first name)
+  if (familyStrongHits >= Math.max(2, Math.floor(total * 0.02)) && familyTotal >= romanticHits) {
+    return 'family';
+  }
+
+  // 3. Soft family name hints (e.g. "Rohan Bhai", "Priya Di", "Sam Bro")
+  if (hasSoftFamilyName) {
+    const strongWorkDominates = workHits >= Math.max(3, Math.floor(total * 0.08)) && familyStrongHits === 0 && workHits > familyTotal * 2;
+    const strongRomanticDominates = romanticPhraseHits >= Math.max(2, Math.floor(total * 0.05)) && familyStrongHits === 0;
+    if (!strongWorkDominates && !strongRomanticDominates) return 'family';
+  }
+
+  // 4. Work / study dominance
+  if (workHits >= Math.max(2, Math.floor(total * 0.03)) && workHits > romanticHits * 1.5 && workHits >= familyStrongHits * 2) {
+    return 'work';
+  }
+
+  // 5. Genuine romantic cues (no false positives on "love this song", "cute cat", etc.)
+  const romanticThreshold = Math.max(2, Math.floor(total * 0.015));
+  if (romanticPhraseHits >= 1 && romanticHits >= romanticThreshold) return 'romantic';
+  if (romanticEmojiHits >= Math.max(3, Math.floor(total * 0.05))) return 'romantic';
+
   return 'friends';
 }
 
@@ -382,7 +435,7 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
       kind: 'flood',
       signal: `${totalLate.toLocaleString()} texts (${lateAvg}%) between midnight–5 AM · ${swings} big day-to-day jumps`,
       evidenceDates: swingDates.length ? swingDates : days.slice().sort((a, b) => (b.rhythm?.late_pct || 0) - (a.rhythm?.late_pct || 0)).slice(0, 3).map((d) => d.date),
-      meaning: `${lateAvg}% of your messages were sent after midnight${swings ? `, with ${swings} big mood shifts between back-to-back days` : ''}.`,
+      meaning: `${lateAvg}% of your messages were sent after midnight${swings ? `, with ${swings} big activity shifts between back-to-back days` : ''}.`,
       fix: '',
     });
   }
@@ -392,110 +445,294 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   return { mode, stats, insufficientData: false, insufficientReason: '', cards, discovered, verdict };
 }
 
+function collectVerdictEvidence(days = [], limit = 3) {
+  const evidence = [];
+  const usedDates = new Set();
+  const usedNorms = new Set();
+  const norm = (s) => stripMomentPrefix(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const isClean = (m) => m && !/Shared post\/reel|https?:\/\//i.test(m);
+  const topDays = days.slice().sort((a, b) => (b.total || 0) - (a.total || 0));
+
+  // Pass 1: one clean quote per distinct day
+  for (const d of topDays) {
+    if (evidence.length >= limit) break;
+    if (usedDates.has(d.date)) continue;
+    const rawQ = (d.moments || []).find((m) => isClean(m) && !usedNorms.has(norm(m))) || (d.moments || []).find((m) => m && !usedNorms.has(norm(m)));
+    if (rawQ) {
+      usedDates.add(d.date);
+      usedNorms.add(norm(rawQ));
+      evidence.push({ date: d.date, quote: rawQ });
+    }
+  }
+
+  // Pass 2: if fewer than `limit` days, pull additional distinct moments from top days
+  if (evidence.length < limit) {
+    for (const d of topDays) {
+      for (const m of d.moments || []) {
+        if (evidence.length >= limit) break;
+        const key = norm(m);
+        if (!key || usedNorms.has(key) || !isClean(m)) continue;
+        usedNorms.add(key);
+        evidence.push({ date: d.date, quote: m });
+      }
+      if (evidence.length >= limit) break;
+    }
+  }
+
+  // Pass 3: fallback summary if moments were empty
+  if (!evidence.length && days[0]) {
+    evidence.push({ date: days[0].date, quote: days[0].reading || `${days[0].total} messages exchanged` });
+  }
+  return evidence;
+}
+
 export function buildVerdict(days = [], messages = [], stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', totalLate = 0, lateAvg = 0) {
   const totalMsgs = messages.length || days.reduce((s, d) => s + (d.total || 0), 0);
+  const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
+  const linksCount = messages.filter((m) => /https?:\/\//i.test(m.text || '')).length;
+  const mediaOrLinkHits = messages.filter((m) => m.isMediaOnly || /https?:\/\/|reel|meme|post/i.test(m.text || '')).length;
+  const evidence = collectVerdictEvidence(days, 3);
+  const caveat = days.length < 7
+    ? `Short ${days.length}-day sample — playful snapshot only; longer chats sharpen the read.`
+    : 'Playful Wrapped-style lens based on your chat timing, wording, and balance — not a diagnosis.';
+
   if (mode === 'solo') {
     return {
       id: 'solo-vault',
       title: 'Main Character Notes',
+      category: 'solo',
+      emoji: '📓',
       themeId: 'cafe',
       themeLabel: 'Cozy Café',
-      tagline: 'Just you, links, reminders, and late-night thoughts in one private feed.',
-      traits: [`${days.length} active day(s)`, `${totalMsgs} entries logged`],
-      evidence: days.slice(0, 3).map((d) => ({ date: d.date, quote: d.moments?.[0] || d.reading || d.tone_tag })),
+      tagline: `${totalMsgs.toLocaleString()} personal entries across ${days.length} active day(s) — ${linksCount} link(s) saved and ${lateAvg}% written after midnight.`,
+      traits: [
+        `${days.length} active day(s)`,
+        `${totalMsgs.toLocaleString()} entries logged`,
+        linksCount ? `${linksCount} link(s) saved` : `${lateAvg}% late-night`,
+      ],
+      evidence,
       caveat: 'Playful reading based on your export — solo archive.',
     };
   }
 
-  const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
-  const affectionHits = textMsgs.filter((m) => /\b(?:love u|love you|ily|miss u|miss you|promise|pookie|baby|jaan)\b/i.test(m.text)).length;
-  const banterHits = textMsgs.filter((m) => PLAYFUL_RE.test(m.text)).length;
   const youTotal = days.reduce((s, d) => s + (d.you || 0), 0);
   const partnerTotal = days.reduce((s, d) => s + (d.partner || 0), 0);
   const youShare = Math.round((youTotal / Math.max(1, youTotal + partnerTotal)) * 100);
-  const charGap = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
+  const youAvgChars = stats.youAvgChars || 0;
+  const partnerAvgChars = stats.partnerAvgChars || 0;
+  const avgCharsAll = Math.round((youAvgChars + partnerAvgChars) / 2);
+  const charGap = Math.abs(youAvgChars - partnerAvgChars);
   const qGap = Math.abs((stats.youQuestionPct || 0) - (stats.partnerQuestionPct || 0));
-  const burstsTotal = (stats.bursts?.you || 0) + (stats.bursts?.partner || 0);
+  const medianReply = stats.medianReplyMins ?? 0;
+  const burstsTotal = typeof stats.bursts === 'number'
+    ? stats.bursts
+    : ((stats.bursts?.you || 0) + (stats.bursts?.partner || 0));
+  const safeTextCount = Math.max(1, textMsgs.length);
+
+  const countHits = (re) => textMsgs.filter((m) => re.test(m.text)).length;
+  const affectionHits = countHits(ROMANTIC_PHRASE_RE) + countHits(ROMANTIC_EMOJI_RE);
+  const gmGnHits = countHits(/\b(?:good\s*morn(?:ing)?|gm|good\s*night|gn|sweet\s*dreams|sleep\s*well|shubh\s*ratri|morning\s+baby|so\s+jao)\b/i);
+  const teasingHits = countHits(/\b(?:miss\s+u|miss\s+you|blush|cute|teas|shy|wait\s+stop|stoppp|hehe+|hihi|pookie|aww+)\b|[🙈😊😌🌸]/i);
+  const banterHits = countHits(PLAYFUL_RE);
+  const laughHits = countHits(/\b(?:haha+|lmao+|lmfao+|rofl+|lol+|xd+|meme|reel)\b|[😂🤣😭💀]/i);
+  const planHits = countHits(/\b(?:plan|plans|weekend|saturday|sunday|tomorrow|trip|tickets|meet|meetup|coffee|lunch|dinner|movie|hangout|milte|milna|chal(?:te|o)?|ghumne|bahar)\b/i);
+  const foodCareHits = countHits(/\b(?:khana\s+kha(?:ya|na|lo|le|liya)?|kha\s+liya|eat\s+well|did\s+you\s+eat|dinner\s+ready|breakfast|lunch|dinner|dawai|medicine|doctor|chai|khaya|khai|bhook|hungry)\b/i);
+  const homeCheckHits = countHits(/\b(?:ghar\s+pahunch\w*|pahunch\s+gay[aei]|home\s+safe|reached\s+home|ghar\s+aa\w*|ghar\s+pe|so\s+jao|call\s+me|beta|beti|paise|fees)\b/i);
+  const adviceHits = countHits(/\b(?:advice|tension\s+mat|chinta\s+mat|sab\s+thik|sab\s+theek|don'?t\s+worry|take\s+care|proud\s+of|samajh|bharosa|rest\s+kar|focus\s+kar|padhai|decision|step\s+by\s+step)\b/i);
+  const deadlineHits = countHits(/\b(?:deadline|exam|exams|submission|submit|tomorrow|urgent|viva|deploy|bug|fix|tonight|all\s+nighter|presentation|ppt)\b/i);
+  const fileShareHits = countHits(/\b(?:pdf|ppt|pptx|doc|docs|drive|link|repo|github|notes|slides|syllabus|sheet|screenshot)\b/i);
+  const workLateHits = textMsgs.filter((m) => m.hour >= 0 && m.hour <= 4 && WORK_CUE_RE.test(m.text)).length;
 
   let pick;
-  if (affectionHits >= 8 && (stats.medianReplyMins || 99) <= 20) {
-    pick = {
-      id: 'should-get-married',
-      title: 'Just Get Married Already',
-      themeId: 'anime',
-      themeLabel: 'Anime Sakura',
-      tagline: 'Fast replies, recurring affection cues, and zero chill about checking in.',
-    };
-  } else if (lateAvg >= 20 && totalLate >= 25) {
+  if (mode === 'family') {
+    if (foodCareHits >= 2 && foodCareHits >= homeCheckHits) {
+      pick = {
+        id: 'khana-hotline',
+        title: 'The "Did You Eat?" Hotline',
+        category: 'family',
+        emoji: '🍲',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `${foodCareHits} food, meal, or health check-ins across ${days.length} day(s) — proof that care mostly shows up as asking if you ate.`,
+      };
+    } else if (Math.max(youAvgChars, partnerAvgChars) >= 60 || (adviceHits >= 2 && Math.max(youAvgChars, partnerAvgChars) >= 40)) {
+      const advisor = youAvgChars >= partnerAvgChars ? youName : partnerName;
+      pick = {
+        id: 'family-advice',
+        title: 'Life Advisor & Safe Space',
+        category: 'family',
+        emoji: '🌼',
+        themeId: 'anime',
+        themeLabel: 'Anime Sakura',
+        tagline: `${advisor} averages ~${Math.max(youAvgChars, partnerAvgChars)} letters a text with ${adviceHits || 'steady'} reassuring check-ins across ${days.length} day(s).`,
+      };
+    } else if (homeCheckHits >= 2 || (days.length >= 3 && (homeCheckHits + foodCareHits) >= 1)) {
+      pick = {
+        id: 'home-base',
+        title: 'Home Base & Daily Check-Ins',
+        category: 'family',
+        emoji: '🏡',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `${homeCheckHits + foodCareHits} safe-home and daily care pings across ${days.length} active day(s) (${totalMsgs} texts total).`,
+      };
+    } else {
+      pick = {
+        id: 'family-anchor',
+        title: 'Short Texts, Big Care',
+        category: 'family',
+        emoji: '☎️',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `Crisp family pings (~${avgCharsAll} letters/msg) with a ${medianReply}m usual reply — the rest clearly happens on calls or at home.`,
+      };
+    }
+  } else if (mode === 'work') {
+    if (lateAvg >= 15 || (burstsTotal >= 4 && workLateHits >= 1) || (deadlineHits >= 2 && lateAvg >= 10)) {
+      pick = {
+        id: 'exam-warriors',
+        title: 'Deadline Survival Partners',
+        category: 'work',
+        emoji: '📚',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `${lateAvg}% after-midnight chatter and ${deadlineHits} deadline or submission mention(s) across ${days.length} day(s).`,
+      };
+    } else if (linksCount / Math.max(1, totalMsgs) >= 0.08 || fileShareHits >= 2 || (avgCharsAll <= 36 && linksCount >= 1)) {
+      pick = {
+        id: 'notes-network',
+        title: 'The Study & Updates Channel',
+        category: 'work',
+        emoji: '📝',
+        themeId: 'anime',
+        themeLabel: 'Anime Sakura',
+        tagline: `${linksCount} link(s) and ${fileShareHits} notes/file mention(s) in ${totalMsgs} concise texts (~${avgCharsAll} letters/msg).`,
+      };
+    } else {
+      pick = {
+        id: 'build-duo',
+        title: 'Brainstorm & Build Duo',
+        category: 'work',
+        emoji: '💻',
+        themeId: 'bubblegum',
+        themeLabel: 'Bubblegum Pop',
+        tagline: `${youShare}% / ${100 - youShare}% split across ${totalMsgs} project texts, replying in about ${medianReply}m.`,
+      };
+    }
+  } else if (mode === 'romantic') {
+    if (affectionHits >= Math.max(4, Math.floor(safeTextCount * 0.06)) && medianReply <= 20) {
+      pick = {
+        id: 'should-get-married',
+        title: 'Just Get Married Already',
+        category: 'romantic',
+        emoji: '💘',
+        themeId: 'anime',
+        themeLabel: 'Anime Sakura',
+        tagline: `${affectionHits} affectionate moment(s) and fast ${medianReply}m replies across ${days.length} active day(s).`,
+      };
+    } else if (gmGnHits >= 3 || (gmGnHits >= 2 && days.length >= 2)) {
+      pick = {
+        id: 'goodnight-ritual',
+        title: 'Goodmorning–Goodnight Ritual',
+        category: 'romantic',
+        emoji: '🌅',
+        themeId: 'anime',
+        themeLabel: 'Anime Sakura',
+        tagline: `${gmGnHits} morning/night bookends across ${days.length} active day(s) — starting and ending the clock together.`,
+      };
+    } else if (days.length >= 7 && Math.abs(youShare - 50) <= 15 && medianReply <= 30) {
+      pick = {
+        id: 'old-married',
+        title: 'Old Married Couple',
+        category: 'romantic',
+        emoji: '☕',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `Steady ${youShare}% / ${100 - youShare}% balance across ${days.length} days with easy ${medianReply}m replies.`,
+      };
+    } else {
+      pick = {
+        id: 'soft-launch',
+        title: 'Soft-Launch Specialists',
+        category: 'romantic',
+        emoji: '🌸',
+        themeId: 'bubblegum',
+        themeLabel: 'Bubblegum Pop',
+        tagline: `${affectionHits} sweet cue(s) and ${teasingHits} teasing/warm check-in(s) across ${totalMsgs} messages.`,
+      };
+    }
+  } else if (lateAvg >= 20 && totalLate >= Math.min(25, Math.max(8, Math.floor(totalMsgs * 0.2)))) {
     pick = {
       id: 'night-owls',
       title: '3 AM Overthinkers',
+      category: 'friends',
+      emoji: '🌙',
       themeId: 'cafe',
       themeLabel: 'Cozy Café',
-      tagline: `${lateAvg}% of your messages landed between midnight and 4:59 AM — your real chat starts when everyone else sleeps.`,
+      tagline: `${lateAvg}% of your messages (${totalLate} texts) landed between midnight and 4:59 AM — your real chat starts after dark.`,
     };
-  } else if (charGap >= 14 || qGap >= 12) {
-    const lead = (stats.youAvgChars || 0) >= (stats.partnerAvgChars || 0) ? youName : partnerName;
+  } else if ((laughHits >= Math.max(4, Math.floor(safeTextCount * 0.08)) && (mediaOrLinkHits >= 2 || laughHits >= 8)) || mediaOrLinkHits / Math.max(1, totalMsgs) >= 0.15) {
+    pick = {
+      id: 'reel-merchants',
+      title: 'Laugh & Meme Merchants',
+      category: 'friends',
+      emoji: '😂',
+      themeId: 'bubblegum',
+      themeLabel: 'Bubblegum Pop',
+      tagline: `${laughHits} laugh/joke hits and ${mediaOrLinkHits} link(s) or media drops across ${totalMsgs} texts.`,
+    };
+  } else if (planHits >= Math.max(3, Math.floor(safeTextCount * 0.06))) {
+    pick = {
+      id: 'plan-makers',
+      title: 'Weekend Plan Architects',
+      category: 'friends',
+      emoji: '🗺️',
+      themeId: 'bubblegum',
+      themeLabel: 'Bubblegum Pop',
+      tagline: `${planHits} plan, meetup, or trip mention(s) in ${totalMsgs} texts (${youShare}% / ${100 - youShare}% split).`,
+    };
+  } else if (charGap >= 14 || qGap >= 14) {
+    const lead = youAvgChars >= partnerAvgChars ? youName : partnerName;
     pick = {
       id: 'senpai-kohai',
-      title: 'Senpai–Kohai Duo',
+      title: 'Essay Writer & One-Line Reactor',
+      category: 'friends',
+      emoji: '🎭',
       themeId: 'anime',
       themeLabel: 'Anime Sakura',
-      tagline: `${lead} drops full paragraphs and lore while the other reacts with crisp prompts and one-liners.`,
+      tagline: `${lead} averages ~${Math.max(youAvgChars, partnerAvgChars)} letters a message vs ~${Math.min(youAvgChars, partnerAvgChars)} on the other side.`,
     };
-  } else if (days.length >= 10 && Math.abs(youShare - 50) <= 12 && (stats.medianReplyMins || 99) <= 25 && banterHits >= 5) {
-    pick = {
-      id: 'married-couple',
-      title: 'Old Married Couple',
-      themeId: 'cafe',
-      themeLabel: 'Cozy Café',
-      tagline: 'Balanced split, effortless back-and-forth, and comfortable everyday teasing.',
-    };
-  } else if (burstsTotal >= 10 || banterHits >= 8) {
+  } else if (burstsTotal >= 6 || banterHits >= Math.max(5, Math.floor(safeTextCount * 0.08))) {
     pick = {
       id: 'chaotic-besties',
       title: 'Chaotic Besties',
+      category: 'friends',
+      emoji: '⚡',
       themeId: 'bubblegum',
       themeLabel: 'Bubblegum Pop',
-      tagline: 'Multi-text bursts, inside jokes, and zero filter when something happens.',
+      tagline: `${burstsTotal} multi-text burst(s) and ${banterHits} banter hit(s) — zero filter when something happens.`,
     };
   } else {
     pick = {
-      id: 'divorced-dads',
-      title: 'Two Old Divorced Dads',
+      id: 'quick-checkin',
+      title: 'No-Fluff Check-In Crew',
+      category: 'friends',
+      emoji: '🤝',
       themeId: 'cafe',
       themeLabel: 'Cozy Café',
-      tagline: 'Short, dry, matter-of-fact check-ins — straight to the point without extra fluff.',
+      tagline: `Crisp ~${avgCharsAll}-letter pings and ${medianReply}m replies across ${days.length} active day(s) — straight to the point.`,
     };
-  }
-
-  const evidence = [];
-  const usedDates = new Set();
-  const topDays = days.slice().sort((a, b) => b.total - a.total);
-  for (const d of topDays) {
-    if (evidence.length >= 3) break;
-    if (usedDates.has(d.date)) continue;
-    const rawQ = d.moments?.find((m) => !/Shared post\/reel|http/i.test(m)) || d.moments?.[0];
-    if (rawQ) {
-      usedDates.add(d.date);
-      evidence.push({ date: d.date, quote: rawQ });
-    }
-  }
-  if (!evidence.length && days[0]) {
-    evidence.push({ date: days[0].date, quote: days[0].reading || `${days[0].total} messages exchanged` });
   }
 
   return {
     ...pick,
     traits: [
       `${youName} ${youShare}% · ${partnerName} ${100 - youShare}%`,
-      `Median reply ${stats.medianReplyMins ?? 0}m`,
+      `Median reply ${medianReply}m`,
       `${lateAvg}% late-night (12–4 AM)`,
     ],
     evidence,
-    caveat: days.length < 7
-      ? `Short ${days.length}-day sample — playful snapshot only; longer chats sharpen the read.`
-      : 'Playful Wrapped-style lens based on your chat timing, wording, and balance — not a diagnosis.',
+    caveat,
   };
 }
 
