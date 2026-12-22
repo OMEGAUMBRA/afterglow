@@ -762,8 +762,11 @@ function buildDayLineGraph(container, allDays) {
   }
 
   const STEP_PX = days.length < 15 ? 58 : 30;
-  const W = Math.max(container.clientWidth || 720, PAD_L + PAD_R + Math.max(1, units[units.length - 1]) * STEP_PX);
-  const xAt = (i) => days.length === 1 ? PAD_L + (W - PAD_L - PAD_R) / 2 : PAD_L + units[i] * STEP_PX;
+  const maxUnit = Math.max(1, units[units.length - 1]);
+  const availW = Math.max(240, (container.clientWidth || 720) - PAD_L - PAD_R);
+  const stepX = days.length <= 20 ? Math.max(STEP_PX, availW / maxUnit) : STEP_PX;
+  const W = Math.max(container.clientWidth || 720, PAD_L + PAD_R + maxUnit * stepX);
+  const xAt = (i) => days.length === 1 ? PAD_L + (W - PAD_L - PAD_R) / 2 : PAD_L + units[i] * stepX;
   const yAt = (s) => PAD_T + ((10 - Math.max(0, Math.min(10, s))) / 10) * PLOT_H;
 
   const NS = 'http://www.w3.org/2000/svg';
@@ -2362,7 +2365,7 @@ function renderAllDays() {
   }
   const filtered = state.monthFilter === 'all' ? allDays : allDays.filter((d) => d.date.startsWith(state.monthFilter));
 
-  const stamps = loadDayStamps(s);
+  const stamps = loadDayStamps(state.skeleton);
   const stampCount = Object.keys(stamps).length;
   const activeStamp = state.activeStamp || '';
   return `
