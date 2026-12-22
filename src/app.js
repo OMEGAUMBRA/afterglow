@@ -780,13 +780,19 @@ function buildDayLineGraph(container, allDays) {
 
   const styles = getComputedStyle(document.documentElement);
   const accent = styles.getPropertyValue('--accent').trim() || '#ff6b9d';
+  const accent2 = styles.getPropertyValue('--accent-2').trim() || '#3b82f6';
   const photoRing = styles.getPropertyValue('--photo-ring').trim() || '#c084fc';
   const crosshairColor = styles.getPropertyValue('--crosshair').trim() || 'rgba(148,163,184,0.3)';
 
   const defs = el('defs', {});
-  const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '0', y2: '1' }, defs);
-  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.26' }, grad);
-  el('stop', { offset: '100%', 'stop-color': accent, 'stop-opacity': '0.01' }, grad);
+  const lineGrad = el('linearGradient', { id: 'ag-line-grad', x1: '0', y1: '0', x2: '1', y2: '0' }, defs);
+  el('stop', { offset: '0%', 'stop-color': accent }, lineGrad);
+  el('stop', { offset: '100%', 'stop-color': accent2 }, lineGrad);
+
+  const grad = el('linearGradient', { id: 'ag-area-grad', x1: '0', y1: '0', x2: '1', y2: '1' }, defs);
+  el('stop', { offset: '0%', 'stop-color': accent, 'stop-opacity': '0.28' }, grad);
+  el('stop', { offset: '55%', 'stop-color': accent2, 'stop-opacity': '0.16' }, grad);
+  el('stop', { offset: '100%', 'stop-color': accent2, 'stop-opacity': '0.02' }, grad);
 
   [0, 5, 10].forEach((v) => {
     const y = yAt(v);
@@ -808,7 +814,7 @@ function buildDayLineGraph(container, allDays) {
       const firstX = xAt(seg[0]).toFixed(1);
       const lastX = xAt(seg[seg.length - 1]).toFixed(1);
       el('path', { d: `${pts} L${lastX},${baseY.toFixed(1)} L${firstX},${baseY.toFixed(1)} Z`, fill: 'url(#ag-area-grad)' });
-      el('path', { d: pts, fill: 'none', stroke: accent, 'stroke-width': '2.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      el('path', { d: pts, class: 'ag-draw-path', pathLength: '1', fill: 'none', stroke: 'url(#ag-line-grad)', 'stroke-width': '3.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
     }
     seg = [];
   };
@@ -1602,6 +1608,179 @@ function matchesMoodFilter(d) {
   return true;
 }
 
+/* ---------- v116: Playful Helpers (Day Stamps, Canvas Poster PNG Export, Story Poster Bands) ---------- */
+const DAY_STAMP_OPTIONS = ['❤️', '😂', '☕', '🔥', '🌙', '✨'];
+function dayStampKey(s = state.skeleton) {
+  return `ag_stamps_v116_${(s?.meta?.youName || 'y')}_${(s?.meta?.partnerName || 'p')}_${s?.meta?.startDate || '0'}`.slice(0, 64);
+}
+function loadDayStamps(s) {
+  try { return JSON.parse(localStorage.getItem(dayStampKey(s)) || '{}') || {}; } catch { return {}; }
+}
+function saveDayStamps(map, s) {
+  try { localStorage.setItem(dayStampKey(s), JSON.stringify(map)); } catch {}
+}
+
+async function downloadSharePosterPng(kind = 'receipt') {
+  try {
+    const s = hydrateArchive(state.skeleton);
+    const st = s.psychStats || {};
+    const peakHr = peakArchiveHour(s.story.hourly);
+    const v = s.verdict || {};
+    const styles = getComputedStyle(document.documentElement);
+    const bg = styles.getPropertyValue('--bg').trim() || '#fff8f0';
+    const ink = styles.getPropertyValue('--text').trim() || '#1d1624';
+    const muted = styles.getPropertyValue('--muted').trim() || '#52435e';
+    const acc = styles.getPropertyValue('--accent').trim() || '#ff6b2b';
+    const acc2 = styles.getPropertyValue('--accent-2').trim() || '#3b82f6';
+    const isDark = state.theme === 'cafe';
+
+    if (document.fonts?.ready) {
+      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]);
+    }
+
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement('canvas');
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // Vibrant two-tone backdrop
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, bg);
+    grad.addColorStop(1, isDark ? '#2d211b' : '#ffeef7');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft glow blobs
+    const g1 = ctx.createRadialGradient(200, 200, 10, 200, 200, 380);
+    g1.addColorStop(0, acc + '44');
+    g1.addColorStop(1, 'transparent');
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+    const g2 = ctx.createRadialGradient(900, 1140, 10, 900, 1140, 420);
+    g2.addColorStop(0, acc2 + '3b');
+    g2.addColorStop(1, 'transparent');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+
+    // Main rounded poster card
+    const pad = 74;
+    const paper = isDark ? '#f4eadb' : '#fffdf9';
+    const pInk = '#1d1624';
+    ctx.fillStyle = paper;
+    ctx.beginPath();
+    ctx.roundRect(pad, 92, W - pad * 2, H - 184, 42);
+    ctx.fill();
+    ctx.strokeStyle = isDark ? '#d4a373' : 'rgba(29,22,36,0.12)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    // Header brand strip
+    ctx.fillStyle = acc;
+    ctx.beginPath(); ctx.roundRect(pad + 64, 158, 220, 48, 24); ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 22px "DM Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('AFTERGLOW', pad + 174, 190);
+
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#6b5b73';
+    ctx.font = '600 24px "DM Sans", system-ui, sans-serif';
+    ctx.fillText(`${s.meta.startDate}  →  ${s.meta.endDate}`, pad + 64, 260);
+
+    // Main Title
+    ctx.fillStyle = pInk;
+    ctx.font = '800 66px "Bricolage Grotesque", system-ui, sans-serif';
+    const headline = kind === 'verdict' ? (v.title || 'Your Chat Match') : `${s.meta.youName} & ${s.meta.partnerName}`;
+    ctx.fillText(headline.slice(0, 26), pad + 64, 344);
+
+    if (kind === 'verdict' && v.tagline) {
+      ctx.fillStyle = '#52435e';
+      ctx.font = '500 30px "DM Sans", system-ui, sans-serif';
+      const words = v.tagline.split(' ');
+      let line = '', y = 408;
+      for (const w of words) {
+        const test = line ? `${line} ${w}` : w;
+        if (ctx.measureText(test).width > W - pad * 2 - 128) {
+          ctx.fillText(line, pad + 64, y);
+          line = w; y += 42;
+          if (y > 510) break;
+        } else line = test;
+      }
+      if (line && y <= 510) ctx.fillText(line, pad + 64, y);
+    }
+
+    // Dashed divider
+    const divY = kind === 'verdict' ? 548 : 408;
+    ctx.setLineDash([12, 10]);
+    ctx.strokeStyle = 'rgba(29,22,36,0.22)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(pad + 64, divY); ctx.lineTo(W - pad - 64, divY); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Itemized receipt rows
+    const topEmoji = (s.story.top_emojis_you?.[0]?.e || s.story.top_emojis_partner?.[0]?.e || '✨');
+    const pages = s.arc?.metrics?.approxBookPages || Math.max(1, Math.round((s.meta.messageCount * 6) / 250));
+    const rows = kind === 'verdict'
+      ? [
+          ['MATCH', `${v.category || s.meta.mode || 'friends'}`.toUpperCase()],
+          ['MESSAGES', s.meta.messageCount.toLocaleString()],
+          ['ACTIVE DAYS', `${s.meta.dayCount}`],
+          ['TYPICAL REPLY', st.medianReplyMins ? `${st.medianReplyMins} min` : '—'],
+          ['PEAK HOUR', peakHr.label],
+          ['TOP EMOJI', topEmoji],
+        ]
+      : [
+          ['TOTAL MESSAGES', s.meta.messageCount.toLocaleString()],
+          ['ACTIVE DAYS', `${s.meta.dayCount} days`],
+          ['YOU / THEM', `${s.story.you_total.toLocaleString()} / ${s.story.partner_total.toLocaleString()}`],
+          ['PEAK HOUR', `${peakHr.label} (${peakHr.total} msgs)`],
+          ['TYPICAL REPLY', st.medianReplyMins ? `${st.medianReplyMins} min` : '—'],
+          ['BOOK PAGES', `~${pages} pages`],
+          ['LONGEST STREAK', `${s.arc?.metrics?.longestStreak || 1} days`],
+          ['SIGNATURE EMOJI', topEmoji],
+        ];
+
+    let ry = divY + 64;
+    for (const [k, val] of rows) {
+      ctx.fillStyle = '#6b5b73';
+      ctx.font = '600 24px "JetBrains Mono", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(k, pad + 64, ry);
+      ctx.fillStyle = pInk;
+      ctx.font = '700 30px "DM Sans", system-ui, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillText(String(val), W - pad - 64, ry);
+      ry += 68;
+    }
+
+    // Barcode footer
+    const bcY = H - 236;
+    ctx.fillStyle = pInk;
+    for (let x = pad + 180; x < W - pad - 180; x += 12) {
+      const w = ((x * 7 + s.meta.messageCount) % 5 === 0) ? 7 : 3;
+      ctx.fillRect(x, bcY, w, 68);
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#6b5b73';
+    ctx.font = '600 20px "JetBrains Mono", monospace';
+    ctx.fillText(`ORDER #${String(s.meta.dayCount).padStart(4, '0')} · PRIVATE & LOCAL`, W / 2, bcY + 104);
+
+    // Trigger download
+    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `afterglow-${kind}-${s.meta.startDate || 'chat'}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  } catch (e) {
+    console.error('Poster export failed:', e);
+  }
+}
+
 /* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
 function renderStory() {
   const s = hydrateArchive(state.skeleton);
@@ -1635,24 +1814,133 @@ function renderStory() {
       <div class="wrapped-top">
         <div style="min-width:0;flex:1">
           <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</div>
-          <h1 class="wrapped-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} — Story</h1>
+          <h1 class="wrapped-title"><span class="hl-a">${esc(s.meta.youName)}</span> &amp; <span class="hl-b">${esc(s.meta.partnerName)}</span> — Story</h1>
           <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(mm.title)} · ${esc(mm.desc)}</p>
           <div class="mode-strip">
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
-            <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🎡 What are we?</button>
-            <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✅ Take Quiz</button>
+            <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
+            <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
           </div>
         </div>
-        <div class="wrapped-emoji-hero" aria-hidden="true">${mm.emoji}</div>
+        <div class="wrapped-emoji-hero die-cut" aria-hidden="true">${verdict3dHtml(s.verdict?.id || 'locked', mm.emoji, 'verdict-3d-emoji verdict-3d-lg')}</div>
       </div>
 
       <div class="wrapped-stats-row">
-        <div class="wrapped-stat"><div class="ws-val" data-count-to="${s.meta.messageCount}">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
+        <div class="wrapped-stat"><div class="ws-val hl-a" data-count-to="${s.meta.messageCount}">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
         <div class="wrapped-stat"><div class="ws-val" data-count-to="${s.meta.dayCount}">${s.meta.dayCount}</div><div class="ws-lbl">Active days</div></div>
-        <div class="wrapped-stat"><div class="ws-val">${esc(peakHr.label)}</div><div class="ws-lbl">Peak hour (${peakHr.total})</div></div>
+        <div class="wrapped-stat"><div class="ws-val hl-b">${esc(peakHr.label)}</div><div class="ws-lbl">Peak hour (${peakHr.total})</div></div>
         <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Typical reply time</div></div>
       </div>
     </section>
+
+    ${(() => {
+      // Band 2: Era / Vibe Strip (Early / Middle / Latest)
+      const all = s.days || [];
+      const third = Math.max(1, Math.ceil(all.length / 3));
+      const slices = [
+        ['Chapter 1', all.slice(0, third)],
+        ['Chapter 2', all.slice(third, third * 2)],
+        ['Latest Era', all.slice(third * 2)],
+      ].filter(([, arr]) => arr.length > 0);
+      if (slices.length < 2) return '';
+      const eraEmoji = (avg, late) => late >= 25 ? '🌙' : avg >= 8 ? '🔥' : avg >= 6.5 ? '✨' : '☕';
+      const eraLabel = (avg, late) => late >= 25 ? 'Late-Night Era' : avg >= 8 ? 'Peak Energy Era' : avg >= 6.5 ? 'Easy Flow Era' : 'Quiet Check-In Era';
+      return `
+        <section class="poster-band reveal-card" aria-label="Your chat chapters">
+          <div class="band-head">
+            <span class="band-kicker">Your Evolution</span>
+            <h2 class="band-title">From <span class="hl-a">day one</span> to <span class="hl-b">right now</span></h2>
+          </div>
+          <div class="era-strip">
+            ${slices.map(([ch, arr], i) => {
+              const avg = (arr.reduce((sum, d) => sum + (Number(d.score) || 0), 0) / arr.length).toFixed(1);
+              const late = Math.round(arr.reduce((sum, d) => sum + (d.rhythm?.late_pct || 0), 0) / arr.length);
+              const msgs = arr.reduce((sum, d) => sum + (d.total || 0), 0);
+              return `
+                <button type="button" class="era-card" data-jump="${arr[0].date}" style="--tilt:${i === 0 ? -1.4 : i === 2 ? 1.4 : 0}deg">
+                  <div class="era-top"><span class="era-ch">${ch}</span><span class="era-emo">${eraEmoji(Number(avg), late)}</span></div>
+                  <div class="era-name">${eraLabel(Number(avg), late)}</div>
+                  <div class="era-dates">${arr[0].date.slice(5)} → ${arr[arr.length - 1].date.slice(5)}</div>
+                  <div class="era-meter"><i style="width:${Math.min(100, Math.round(Number(avg) * 10))}%"></i></div>
+                  <div class="era-meta">${msgs.toLocaleString()} msgs · avg ${avg}/10</div>
+                </button>`;
+            }).join('')}
+          </div>
+        </section>`;
+    })()}
+
+    ${(() => {
+      // Band 3: Collectible Superlative Sticker Wall
+      const busiest = (s.days || []).slice().sort((a, b) => b.total - a.total)[0];
+      const warmest = (s.days || []).slice().sort((a, b) => b.score - a.score)[0];
+      const nightDay = (s.days || []).slice().sort((a, b) => (b.rhythm?.late_pct || 0) - (a.rhythm?.late_pct || 0))[0];
+      const doubleTexter = (st.youMsgsPerTurn ?? 1) >= (st.partnerMsgsPerTurn ?? 1) ? s.meta.youName : s.meta.partnerName;
+      const essayist = (st.youAvgChars ?? 0) >= (st.partnerAvgChars ?? 0) ? s.meta.youName : s.meta.partnerName;
+      const starter = (st.youInitPct ?? 50) >= 50 ? s.meta.youName : s.meta.partnerName;
+      const awards = [
+        { emo: '🔥', title: 'Biggest Flood', who: busiest ? `${busiest.total} msgs` : '—', date: busiest?.date, color: 'var(--accent)', rot: -4 },
+        { emo: '⚡', title: 'Double-Texter', who: doubleTexter, date: busiest?.date, color: 'var(--accent-2)', rot: 3 },
+        { emo: '📝', title: 'Storyteller', who: essayist, date: warmest?.date, color: 'var(--accent-3)', rot: -2 },
+        { emo: '🌙', title: 'Night Owl Peak', who: nightDay ? `${nightDay.rhythm?.late_pct || 0}% late` : '—', date: nightDay?.date, color: 'var(--accent-2)', rot: 4 },
+        { emo: '🚀', title: 'Ice Breaker', who: starter, date: s.days?.[0]?.date, color: 'var(--accent)', rot: -3 },
+        { emo: '🏆', title: 'Warmest Day', who: warmest ? `${warmest.score}/10` : '—', date: warmest?.date, color: 'var(--green)', rot: 2 },
+      ];
+      return `
+        <section class="poster-band open-band reveal-card" aria-label="Chat award stickers">
+          <div class="band-head">
+            <span class="band-kicker">Sticker Sheet</span>
+            <h2 class="band-title">Your chat’s <span class="hl-a">hall of fame</span></h2>
+            <p class="card-sub">Tap any sticker to jump right to the day it happened.</p>
+          </div>
+          <div class="award-wall">
+            ${awards.map((a) => `
+              <button type="button" class="award-sticker" style="--rot:${a.rot}deg;--st-c:${a.color}" ${a.date ? `data-jump="${a.date}"` : ''}>
+                <span class="award-emo" aria-hidden="true">${a.emo}</span>
+                <span class="award-lbl">${esc(a.title)}</span>
+                <span class="award-who">${esc(a.who)}</span>
+              </button>`).join('')}
+          </div>
+        </section>`;
+    })()}
+
+    ${(() => {
+      // Band 4: Tilted Polaroid Quote Strip (real standout quotes)
+      const quotes = [];
+      const seen = new Set();
+      for (const d of (s.days || []).slice().sort((a, b) => b.score - a.score || b.total - a.total)) {
+        const m = (d.moments || []).find((x) => {
+          const clean = String(x).replace(/^\[\d{2}:\d{2}\]\s*[^:]+:\s*/, '').trim();
+          const k = clean.toLowerCase();
+          return clean.length >= 16 && clean.length <= 120 && !seen.has(k) && (seen.add(k), true);
+        });
+        if (m) {
+          const match = /^\[(\d{2}:\d{2})\]\s*([^:]+):\s*(.+)$/.exec(m);
+          quotes.push({
+            date: d.date,
+            time: match ? match[1] : d.rhythm?.peak_hour || '',
+            who: match ? match[2] : d.tone_tag,
+            text: match ? match[3] : m,
+          });
+        }
+        if (quotes.length >= 3) break;
+      }
+      if (!quotes.length) return '';
+      return `
+        <section class="poster-band open-band reveal-card" aria-label="Polaroid highlights">
+          <div class="band-head">
+            <span class="band-kicker">Saved Moments</span>
+            <h2 class="band-title">Lines worth <span class="hl-b">framing</span></h2>
+          </div>
+          <div class="polaroid-row">
+            ${quotes.map((q, i) => `
+              <button type="button" class="polaroid-card" data-jump="${q.date}" style="--rot:${i === 0 ? -2.8 : i === 1 ? 1.8 : -1.5}deg">
+                <span class="polaroid-tape" aria-hidden="true"></span>
+                <div class="polaroid-quote">“${esc(q.text)}”</div>
+                <div class="polaroid-foot"><strong>${esc(q.who)}</strong><span>${q.date}${q.time ? ` · ${q.time}` : ''}</span></div>
+              </button>`).join('')}
+          </div>
+        </section>`;
+    })()}
 
     <div class="story-magazine">
       <div class="card">
@@ -1830,6 +2118,35 @@ function renderStory() {
         </ul>
       </div>
     </details>
+
+    ${(() => {
+      // Closing Thermal Chat Receipt Poster + Canvas 2D PNG Download
+      const topEmoji = (s.story.top_emojis_you?.[0]?.e || s.story.top_emojis_partner?.[0]?.e || '✨');
+      const pages = s.arc?.metrics?.approxBookPages || Math.max(1, Math.round((s.meta.messageCount * 6) / 250));
+      return `
+        <section class="poster-band open-band reveal-card" aria-label="Shareable chat receipt">
+          <div class="receipt-wrap">
+            <article class="receipt-paper">
+              <div class="rcpt-brand">AFTERGLOW RECEIPT</div>
+              <div class="rcpt-sub">ORDER #${String(s.meta.dayCount).padStart(4, '0')} · ${esc(s.meta.startDate)} → ${esc(s.meta.endDate)}</div>
+              <div class="rcpt-dash"></div>
+              <div class="rcpt-row"><span>CHAT</span><strong>${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</strong></div>
+              <div class="rcpt-row"><span>TOTAL MESSAGES</span><strong>${s.meta.messageCount.toLocaleString()}</strong></div>
+              <div class="rcpt-row"><span>YOU / THEM</span><strong>${youPct}% / ${partnerPct}%</strong></div>
+              <div class="rcpt-row"><span>ACTIVE DAYS</span><strong>${s.meta.dayCount} days</strong></div>
+              <div class="rcpt-row"><span>PEAK HOUR</span><strong>${esc(peakHr.label)}</strong></div>
+              <div class="rcpt-row"><span>TYPICAL REPLY</span><strong>${st.medianReplyMins ? `${st.medianReplyMins} min` : '—'}</strong></div>
+              <div class="rcpt-row"><span>LONGEST STREAK</span><strong>${s.arc?.metrics?.longestStreak || 1} days</strong></div>
+              <div class="rcpt-row"><span>BOOK EQUIVALENT</span><strong>~${pages} pages</strong></div>
+              <div class="rcpt-row"><span>TOP EMOJI</span><strong>${topEmoji}</strong></div>
+              <div class="rcpt-dash"></div>
+              <div class="rcpt-barcode" aria-hidden="true"></div>
+              <div class="rcpt-foot">PRIVATE · 100% LOCAL · THANK YOU FOR CHATTING</div>
+            </article>
+            <button type="button" class="btn-primary" id="btn-dl-receipt" style="margin-top:16px">Download Story Poster (PNG)</button>
+          </div>
+        </section>`;
+    })()}
 
     ${(visibleLenses.length || visibleSpotted.length || hiddenCount > 0) ? `
       <details class="story-section">
@@ -2045,12 +2362,15 @@ function renderAllDays() {
   }
   const filtered = state.monthFilter === 'all' ? allDays : allDays.filter((d) => d.date.startsWith(state.monthFilter));
 
+  const stamps = loadDayStamps(s);
+  const stampCount = Object.keys(stamps).length;
+  const activeStamp = state.activeStamp || '';
   return `
     <section class="cube-wall-card">
       <div class="row-between">
         <div>
-          <h1 class="card-title" style="font-size:26px">Every day at a glance (${allDays.length} days)</h1>
-          <p class="card-sub">Hover a square to peek at that day, or click to read it</p>
+          <h1 class="card-title" style="font-size:26px">Every day at a glance <span class="hl-a">(${allDays.length} days)</span></h1>
+          <p class="card-sub">${activeStamp ? `Stamp mode: click any day to slap a ${activeStamp} sticker on it` : 'Hover a square to peek at that day, or pick a sticker below to stamp favorites'}</p>
         </div>
         <div class="row-gap mono">
           <span style="color:var(--green)">● 8+</span>
@@ -2058,6 +2378,12 @@ function renderAllDays() {
           <span style="color:var(--amber)">● 4+</span>
           <span style="color:var(--rose)">● &lt;4</span>
         </div>
+      </div>
+      <div class="stamp-tray" role="group" aria-label="Sticker stamp tray">
+        <span class="stamp-tray-lbl">Stamp days:</span>
+        ${DAY_STAMP_OPTIONS.map((em) => `<button type="button" class="stamp-pick ${activeStamp === em ? 'active' : ''}" data-pick-stamp="${em}">${em}</button>`).join('')}
+        ${activeStamp ? `<button type="button" class="stamp-pick" data-pick-stamp="">Read mode</button>` : ''}
+        ${stampCount ? `<span class="stamp-count">${stampCount} stamped</span>` : ''}
       </div>
       <div class="cube-preview-bar" id="cube-preview-bar">
         <span>Hover a square to see the vibe, score, and message count</span>
@@ -2067,8 +2393,10 @@ function renderAllDays() {
         ${filtered.map((d) => {
           const pct = Math.max(8, Math.min(100, Math.round((Number(d.score) || 0) * 10)));
           const tier = scoreTier(d.score);
+          const stamped = stamps[d.date] || '';
           return `
-          <button type="button" class="heat-cube" data-tier="${tier}" data-jump="${d.date}" data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}">
+          <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}">
+            ${stamped ? `<span class="cube-stamp" aria-hidden="true">${stamped}</span>` : ''}
             <span class="cube-top"><span class="cube-dot"></span><span class="cube-date">${d.date.slice(5)}</span></span>
             <span class="cube-score">${d.score}<small>/10</small></span>
             <span class="cube-meter"><i style="width:${pct}%"></i></span>
@@ -2195,9 +2523,13 @@ function renderVerdict() {
           </div>
         ` : ''}
 
-        <div class="row-between" style="position:relative;z-index:1;margin-top:22px;padding-top:14px;border-top:1px solid var(--border)">
+        <div class="verdict-rubber-stamp${popCls ? ' slam' : ''}" aria-hidden="true">${esc(catLabel.toUpperCase())} ✓</div>
+        <div class="row-between" style="position:relative;z-index:1;margin-top:22px;padding-top:14px;border-top:1px solid var(--border);gap:10px;flex-wrap:wrap">
           <span class="card-sub" style="font-size:12px">${esc(v.caveat)}</span>
-          <button type="button" class="btn-secondary" id="btn-goto-quiz" style="padding:7px 14px;font-size:12.5px">Try the Chat Quiz →</button>
+          <div class="row-gap">
+            <button type="button" class="btn-secondary" id="btn-dl-verdict" style="padding:7px 14px;font-size:12.5px">Save Card (PNG)</button>
+            <button type="button" class="btn-primary" id="btn-goto-quiz" style="padding:7px 14px;font-size:12.5px">Try the Chat Quiz →</button>
+          </div>
         </div>
       </section>
     </div>
@@ -2690,6 +3022,30 @@ function bindDashboardEvents() {
     posterCard.addEventListener('pointerleave', () => {
       if (tiltRaf) { cancelAnimationFrame(tiltRaf); tiltRaf = 0; }
       posterCard.style.transform = '';
+    });
+  }
+
+  document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));
+  document.getElementById('btn-dl-verdict')?.addEventListener('click', () => downloadSharePosterPng('verdict'));
+
+  // Calendar sticker-stamping tray
+  appEl.querySelectorAll('[data-pick-stamp]').forEach((btn) => {
+    btn.onclick = () => {
+      state.activeStamp = btn.dataset.pickStamp || '';
+      render();
+    };
+  });
+  if (state.activeStamp) {
+    appEl.querySelectorAll('[data-date-cell]').forEach((cell) => {
+      cell.onclick = (e) => {
+        e.preventDefault();
+        const dt = cell.dataset.dateCell;
+        const map = loadDayStamps(state.skeleton);
+        if (map[dt] === state.activeStamp) delete map[dt];
+        else map[dt] = state.activeStamp;
+        saveDayStamps(map, state.skeleton);
+        render();
+      };
     });
   }
 
