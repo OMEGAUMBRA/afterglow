@@ -1,5 +1,5 @@
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=80';
+import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=114';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -500,10 +500,14 @@ function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
   scored.sort((a, b) => b.w - a.w);
 
   const chosen = [];
+  const seenTexts = new Set();
   const minGap = Math.min(8, Math.max(1, Math.floor(dayMsgs.length / 4)));
   for (const item of scored) {
     if (chosen.length >= 5) break;
+    const norm = String(item.m.text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (norm && seenTexts.has(norm)) continue;
     if (chosen.some((c) => Math.abs(c.idx - item.idx) < minGap)) continue;
+    if (norm) seenTexts.add(norm);
     chosen.push(item);
   }
   chosen.sort((a, b) => a.idx - b.idx);
@@ -715,7 +719,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=29', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=114', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

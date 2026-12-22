@@ -1,38 +1,7 @@
 // Personalized 3-voice chat reading engine + topic extraction + story arc builder.
-import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE } from './psych-engine.js?v=35';
+import { buildArchivePsychology, classifyDayPsych, detectChatMode, PLAYFUL_RE, STOP_WORDS, canonicalizeToken } from './psych-engine.js?v=114';
 
-const STOP = new Set([
-  // English fillers & chat chrome
-  'that', 'this', 'with', 'have', 'from', 'just', 'like', 'what', 'when', 'your', 'about', 'they', 'them', 'then',
-  'were', 'been', 'will', 'would', 'could', 'should', 'there', 'their', 'here', 'some', 'more', 'very', 'really',
-  'okay', 'okey', 'okie', 'yeah', 'yep', 'yup', 'nah', 'nope', 'bro', 'dude', 'also', 'into', 'only', 'even', 'still',
-  'much', 'good', 'well', 'know', 'think', 'want', 'going', 'went', 'make', 'made', 'said', 'sent', 'tell', 'told',
-  'message', 'deleted', 'edited', 'photo', 'image', 'video', 'audio', 'voice', 'sticker', 'attachment', 'omitted', 'null',
-  'call', 'missed', 'https', 'http', 'www', 'com', 'instagram', 'reel', 'shared', 'react', 'liked', 'you', 'are', 'was',
-  'for', 'the', 'and', 'but', 'not', 'all', 'get', 'got', 'can', 'did', 'does', 'out', 'too', 'now', 'one', 'two', 'see',
-  'how', 'why', 'who', 'where', 'had', 'has', 'our', 'hers', 'his', 'its', 'she', 'him', 'her', 'been', 'being', 'done',
-  'back', 'time', 'thing', 'things', 'stuff', 'feel', 'need', 'mean', 'look', 'looks', 'come', 'came', 'maybe', 'probably',
-  'actually', 'literally', 'basically', 'always', 'never', 'ever', 'today', 'tomorrow', 'yesterday', 'night', 'again',
-  'after', 'before', 'over', 'under', 'without', 'because', 'though', 'while', 'until', 'since', 'once', 'every', 'other',
-  'another', 'many', 'most', 'same', 'sure', 'fine', 'cool', 'nice', 'true', 'real', 'wait', 'stop', 'bye', 'hello', 'helo',
-  'hey', 'hii', 'hiii', 'hmm', 'hmmm', 'ohh', 'ohhh', 'ahh', 'uff', 'oof', 'btw', 'omg', 'wtf', 'wth', 'plz', 'pls',
-  'please', 'thank', 'thanks', 'sorry', 'sry', 'dont', 'cant', 'didnt', 'wont', 'thats', 'isnt', 'wasnt', 'arent', 'wouldnt',
-  'haha', 'hahaha', 'lmao', 'lmfao', 'rofl', 'idk', 'idc', 'tbh', 'ngl', 'istg', 'fr', 'rn', 'ya', 'yo',
-  // Hinglish / Hindi-in-Latin fillers (so real Indian chats surface actual topics, not "nahi, raha, matlab")
-  'kya', 'kyu', 'kyun', 'kyuki', 'kyunki', 'nahi', 'nahin', 'nhi', 'nai', 'haan', 'haa', 'han', 'thik', 'theek', 'acha',
-  'accha', 'achha', 'yaar', 'yar', 'bhai', 'behen', 'dost', 'mein', 'main', 'mujhe', 'mujhse', 'mujko', 'mera', 'meri',
-  'mere', 'tera', 'teri', 'tere', 'tujhe', 'tum', 'tumhe', 'tumhara', 'tumhari', 'aap', 'apna', 'apni', 'apne', 'hum',
-  'hume', 'hamara', 'hamari', 'uska', 'uski', 'uske', 'usko', 'unka', 'unki', 'unke', 'isse', 'bhi', 'toh', 'kar', 'kro',
-  'karo', 'karna', 'krna', 'karta', 'karti', 'karte', 'krta', 'krti', 'krega', 'kiya', 'liya', 'diya', 'gaya', 'gayi',
-  'gaye', 'raha', 'rahi', 'rahe', 'rha', 'rhi', 'rhe', 'hoga', 'hogi', 'honge', 'hota', 'hoti', 'hote', 'tha', 'thi',
-  'the', 'hun', 'hoon', 'hain', 'hai', 'kuch', 'kuchh', 'koi', 'sab', 'saare', 'yeh', 'ye', 'woh', 'wo', 'aur', 'par',
-  'lekin', 'magar', 'isliye', 'wala', 'wali', 'wale', 'bahut', 'bhot', 'bohot', 'zyada', 'zada', 'thoda', 'thodi',
-  'abhi', 'phir', 'fir', 'baad', 'pehle', 'aaj', 'kal', 'parso', 'kaise', 'kaisa', 'kaisi', 'kaha', 'kahan', 'kaun',
-  'kitna', 'kitni', 'matlab', 'mtlb', 'samajh', 'smjh', 'dekh', 'dekho', 'suno', 'sun', 'bolo', 'bol', 'bata', 'batao',
-  'pata', 'pta', 'idhar', 'udhar', 'yaha', 'yahan', 'waha', 'wahan', 'jab', 'tab', 'kab', 'agar', 'tak', 'saath', 'sath',
-  'bina', 'sahi', 'galat', 'glt', 'chalo', 'chal', 'jao', 'aao', 'rakho', 'bhejo', 'bas', 'oye', 'abe', 'arre', 'arey',
-  'bkl', 'mc', 'bc', 'chhod', 'waise', 'wese', 'sirf', 'lag', 'laga', 'lagi', 'raho', 'sakta', 'sakti', 'sakte',
-]);
+const STOP = STOP_WORDS;
 
 const THEMES = [
   { key: 'love', label: 'affection', re: /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|miss\s+kr|baby|babe|cute|cutie|cutest|trust|hug|kiss|sweet|adore|proud\s+of|good\s*night|goodnight|take\s+care|pyaar|yaad\s+aa|jaan|dil\s+se|apna\s+dhyan|accha\s+lagta|khana\s+khaya|ghar\s+pahunch|so\s+ja)\b|[❤️💕🥹🫶]/i, weight: 1.4 },
@@ -54,45 +23,115 @@ function toMins(hhmm) {
   return (h || 0) * 60 + (m || 0);
 }
 
+function hashStr(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function normText(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
 export function extractChatTopics(messages, limit = 6) {
   const counts = new Map();
+  const surfCounts = new Map();
+  const bigramCounts = new Map();
   let links = 0;
+
   for (const m of messages) {
+    if (!m || !m.text) continue;
     if (/https?:\/\//i.test(m.text)) links++;
-    const words = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9_]{3,}/g) || [];
-    for (const w of words) {
-      if (STOP.has(w)) continue;
-      counts.set(w, (counts.get(w) || 0) + 1);
+    const rawWords = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9_]{2,}/g) || [];
+    const kept = [];
+    for (const raw of rawWords) {
+      const canon = canonicalizeToken(raw);
+      if (!canon || canon.length < 3 || STOP.has(raw) || STOP.has(canon)) {
+        kept.push(null);
+        continue;
+      }
+      kept.push(raw);
+      if (canon.length >= 4) {
+        counts.set(canon, (counts.get(canon) || 0) + 1);
+        let sMap = surfCounts.get(canon);
+        if (!sMap) { sMap = new Map(); surfCounts.set(canon, sMap); }
+        sMap.set(raw, (sMap.get(raw) || 0) + 1);
+      }
+    }
+    for (let i = 0; i < kept.length - 1; i++) {
+      const a = kept[i];
+      const b = kept[i + 1];
+      if (!a || !b || a === b) continue;
+      if (a.length < 3 || b.length < 3) continue;
+      const pair = `${a} ${b}`;
+      bigramCounts.set(pair, (bigramCounts.get(pair) || 0) + 1);
     }
   }
-  const topWords = [...counts.entries()]
+
+  const bigrams = [...bigramCounts.entries()]
     .filter(([, c]) => c >= 2)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)
     .map(([word, count]) => ({ word, count }));
-  return { topWords, links };
+
+  const unigrams = [...counts.entries()]
+    .filter(([, c]) => c >= 2)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit * 2)
+    .map(([canon, count]) => {
+      const sMap = surfCounts.get(canon);
+      const word = sMap ? [...sMap.entries()].sort((a, b) => b[1] - a[1])[0][0] : canon;
+      return { word, count };
+    });
+
+  // Prefer crisp unigrams; surface top repeated bigrams when they add real specificity
+  const topWords = [];
+  const used = new Set();
+  for (const bi of bigrams.slice(0, Math.min(2, limit))) {
+    topWords.push(bi);
+    used.add(bi.word);
+  }
+  for (const uni of unigrams) {
+    if (topWords.length >= limit) break;
+    if (used.has(uni.word)) continue;
+    if (topWords.some((t) => t.word.includes(uni.word) && t.count >= uni.count * 0.4)) continue;
+    topWords.push(uni);
+    used.add(uni.word);
+  }
+
+  return { topWords: topWords.slice(0, limit), bigrams, links };
 }
 
-function pickQuotesForPerson(dayMsgs, targetSender, themeRe, limit = 2) {
+function pickQuotesForPerson(dayMsgs, targetSender, themeRe, limit = 2, usedTexts = new Set()) {
   const pool = [];
   for (let i = 0; i < dayMsgs.length; i++) {
     const m = dayMsgs[i];
     if (m.sender !== targetSender) continue;
     const t = m.text.trim();
     if (t.length < 10 || t.length > 160 || t.startsWith('<attached:') || t === '[Photo]') continue;
+    const key = normText(t);
+    if (!key || usedTexts.has(key)) continue;
     let w = Math.min(t.length, 110);
     if (themeRe && themeRe.test(t)) w += 70;
     if (m.text.includes('?')) w += 20;
     if (m.hour >= 0 && m.hour <= 4) w += 20;
-    pool.push({ idx: i, m, w });
+    pool.push({ idx: i, m, w, key });
   }
   pool.sort((a, b) => b.w - a.w);
   const picked = [];
+  const localSeen = new Set();
   for (const item of pool) {
     if (picked.length >= limit) break;
+    if (localSeen.has(item.key)) continue;
     if (picked.some((p) => Math.abs(p.idx - item.idx) < 3)) continue;
+    localSeen.add(item.key);
     picked.push(item);
   }
+  for (const item of picked) usedTexts.add(item.key);
   return picked.sort((a, b) => a.idx - b.idx);
 }
 
@@ -120,10 +159,10 @@ function countTheme(msgs, theme, phraseOverrides = {}) {
   return msgs.filter((m) => theme.re.test(m.text)).length;
 }
 
-function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, stats, contexts) {
+function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, stats, contexts, usedQuotes = new Set()) {
   const personMsgs = dayMsgs.filter((m) => m.sender === personName);
   if (!personMsgs.length) {
-    return `${personName} stayed silent today while ${otherName} logged ${dayMsgs.length} messages.`;
+    return `${personName} stayed quiet today while ${otherName} sent ${dayMsgs.length} messages.`;
   }
 
   const count = personMsgs.length;
@@ -135,18 +174,35 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
 
   const hits = THEMES.map((t) => ({ ...t, n: countTheme(personMsgs, t) })).filter((t) => t.n > 0).sort((a, b) => b.n - a.n);
   const dayTopics = extractChatTopics(personMsgs, 3).topWords.map((x) => x.word);
-  const opener = dayMsgs[0]?.sender === personName ? `started the day at ${dayMsgs[0].time}` : `replied after ${otherName}`;
-  const style = avgLen > 75 ? 'longer messages' : avgLen < 26 ? 'short quick texts' : 'normal back-and-forth';
+  const started = dayMsgs[0]?.sender === personName;
+  const opener = started ? `started things off at ${dayMsgs[0].time}` : `jumped in after ${otherName}`;
+  const style = avgLen > 75 ? 'longer messages' : avgLen < 26 ? 'short quick texts' : 'easy back-and-forth';
   const topTheme = hits[0];
-  const quotes = pickQuotesForPerson(dayMsgs, personName, topTheme?.re, 2);
+  const quotes = pickQuotesForPerson(dayMsgs, personName, topTheme?.re, 2, usedQuotes);
 
   for (const q of quotes) {
     const key = cleanQuote(q.m.text, 95);
     if (!contexts[key]) contexts[key] = buildContextSlice(dayMsgs, q.idx, youName, partnerName);
   }
 
-  const s1 = `${personName} ${opener} — ${count} ${count === 1 ? 'text' : 'texts'} (${pct}%), mostly ${style}${topTheme ? ` about ${topTheme.label}` : ''}${dayTopics.length ? ` (${dayTopics.join(', ')})` : ''}.`;
-  const q1 = quotes[0] ? `At ${quotes[0].m.time}: '${cleanQuote(quotes[0].m.text, 95)}'.` : '';
+  const unit = count === 1 ? 'text' : 'texts';
+  const topicTail = dayTopics.length ? ` (${dayTopics.join(', ')})` : '';
+  const themeBit = topTheme ? ` leaning into ${topTheme.label}` : '';
+  const seed = hashStr(`${dayMsgs[0]?.date || ''}:${personName}:${count}`);
+  const s1Templates = [
+    `${personName} ${opener} — ${count} ${unit} (${pct}%), mostly ${style}${themeBit}${topicTail}.`,
+    `${count} ${unit} from ${personName} (${pct}% of the day), starting when they ${opener}. Mostly ${style}${themeBit}${topicTail}.`,
+    `${personName} accounted for ${pct}% of today (${count} ${unit}) and ${opener}, keeping things to ${style}${themeBit}${topicTail}.`,
+    `Today ${personName} ${opener} and sent ${count} ${unit} (${pct}%), mostly ${style}${themeBit}${topicTail}.`,
+  ];
+  const s1 = s1Templates[seed % s1Templates.length];
+
+  const q1Leads = ['Standout line', 'One line from', 'At', 'Memorable note at'];
+  const q1 = quotes[0]
+    ? (seed % 4 === 2
+      ? `At ${quotes[0].m.time}: '${cleanQuote(quotes[0].m.text, 95)}'.`
+      : `${q1Leads[seed % q1Leads.length]} ${quotes[0].m.time}: '${cleanQuote(quotes[0].m.text, 95)}'.`)
+    : '';
   const extra = [];
   if (questions >= 2) extra.push(`${questions} questions`);
   if (late >= 3) extra.push(`${late} texts after midnight`);
@@ -224,8 +280,9 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
   const score = Number(clamped.toFixed(1));
 
   const tone_tag = chooseToneTag(themeHits, dayMsgs, latePct, volRatio, hasShift, mode);
-  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, { peakHour }, contexts);
-  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, { peakHour }, contexts);
+  const usedQuotes = new Set();
+  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes);
+  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, { peakHour }, contexts, usedQuotes);
 
   const openerName = dayMsgs[0].sender === youName ? youName : partnerName;
   const closerName = dayMsgs[total - 1].sender === youName ? youName : partnerName;
@@ -233,12 +290,22 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
 
   const topThemesText = themeHits.slice(0, 2).map((t) => t.label).join(' and ');
   const dayWords = extractChatTopics(dayMsgs, 4).topWords.map((x) => x.word);
-  const keyQuote = pickQuotesForPerson(dayMsgs, openerName, themeHits[0]?.re, 1)[0] || pickQuotesForPerson(dayMsgs, partnerName, null, 1)[0];
+  const keyQuote = pickQuotesForPerson(dayMsgs, openerName, themeHits[0]?.re, 1, usedQuotes)[0] || pickQuotesForPerson(dayMsgs, partnerName, null, 1, usedQuotes)[0];
 
+  const daySeed = hashStr(`${dayMsgs[0]?.date || ''}:${total}`);
+  const soloOpeners = [
+    `${total} notes from ${dayMsgs[0].time} to ${dayMsgs[total - 1].time} (${paceNote}, busiest around ${peakHour}).`,
+    `You jotted down ${total} notes between ${dayMsgs[0].time} and ${dayMsgs[total - 1].time}, peaking near ${peakHour} (${paceNote}).`,
+    `A ${paceNote} day of notes: ${total} entries from ${dayMsgs[0].time} until ${dayMsgs[total - 1].time}, mostly around ${peakHour}.`,
+  ];
+  const duoOpeners = [
+    `${openerName} started at ${dayMsgs[0].time}; last message from ${closerName} at ${dayMsgs[total - 1].time} (${total} total, ${paceNote}, busiest at ${peakHour}).`,
+    `The day kicked off when ${openerName} started at ${dayMsgs[0].time}, wrapping with ${closerName} at ${dayMsgs[total - 1].time} — ${total} messages, ${paceNote}, peaking at ${peakHour}.`,
+    `${openerName} started at ${dayMsgs[0].time} and you traded ${total} messages (${paceNote}) until ${closerName} closed it out at ${dayMsgs[total - 1].time}, busiest around ${peakHour}.`,
+    `It ran until ${dayMsgs[total - 1].time} (${closerName}) after ${openerName} started at ${dayMsgs[0].time} — ${total} messages, ${paceNote}, with peak chatter at ${peakHour}.`,
+  ];
   const readingParts = [
-    mode === 'solo'
-      ? `${total} notes from ${dayMsgs[0].time} to ${dayMsgs[total - 1].time} (${paceNote}, busiest around ${peakHour}).`
-      : `${openerName} started at ${dayMsgs[0].time}; last message from ${closerName} at ${dayMsgs[total - 1].time} (${total} total, ${paceNote}, busiest at ${peakHour}).`,
+    mode === 'solo' ? soloOpeners[daySeed % soloOpeners.length] : duoOpeners[daySeed % duoOpeners.length],
   ];
   if (topThemesText || dayWords.length) {
     const what = [topThemesText, dayWords.length ? `words that kept coming up: ${dayWords.join(', ')}` : ''].filter(Boolean).join(' — ');
@@ -304,13 +371,22 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
   const topTopics = extractChatTopics(messages, 8).topWords;
   const topWords = topTopics.slice(0, 4).map((t) => t.word);
   const topPhrase = story.phrases.slice().sort((a, b) => b.total - a.total)[0];
+  const approxWords = messages.reduce((s, m) => s + (m?.text ? String(m.text).trim().split(/\s+/).filter(Boolean).length : 0), 0);
+  const approxBookPages = approxWords >= 250 ? Math.max(1, Math.round(approxWords / 250)) : 0;
+  const bookAnchor = approxBookPages
+    ? `That adds up to roughly ${approxWords.toLocaleString()} words — about ${approxBookPages} book ${approxBookPages === 1 ? 'page' : 'pages'} of reading.`
+    : '';
 
   const summary = mode === 'solo'
-    ? `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), you logged ${meta.messageCount.toLocaleString()} entries. Overall, the busiest hour across all days was ${peakHourLabel} (${peakHourCount} entries)${topWords.length ? `, with common words including ${topWords.join(', ')}` : ''}. Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} entries).`
+    ? [
+        `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), you logged ${meta.messageCount.toLocaleString()} entries. Overall, the busiest hour across all days was ${peakHourLabel} (${peakHourCount} entries)${topWords.length ? `, with common words including ${topWords.join(', ')}` : ''}. Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} entries).`,
+        bookAnchor,
+      ].filter(Boolean).join(' ')
     : [
         `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), ${meta.youName} (${youPct}%) and ${meta.partnerName} (${100 - youPct}%) exchanged ${meta.messageCount.toLocaleString()} messages${topWords.length ? `, with common topics including ${topWords.join(', ')}` : ''}.`,
         `Across all days combined, ${peakHourLabel} was the busiest hour (${peakHourCount} msgs total), while individual days peaked at their own times.`,
         `Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} msgs; ${best.date === busiest.date ? `activity index ${best.score}/10` : `highest activity index on ${best.date} at ${best.score}/10`}).`,
+        bookAnchor,
         topPhrase?.total ? `Tracked phrase "${topPhrase.label}" appeared ${topPhrase.total} times (${meta.youName} ${topPhrase.you}, ${meta.partnerName} ${topPhrase.partner}).` : '',
       ].filter(Boolean).join(' ');
 
@@ -326,6 +402,8 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
         biggestFlood: { date: busiest.date, total: busiest.total },
         peakWarmth: { date: best.date, score: best.score },
         nightOwlAvg: avgLate,
+        approxWords,
+        approxBookPages,
         whiplash: whiplashDay && Math.abs(maxDrop) >= 2.0 ? { date: whiplashDay.date, drop: Number(maxDrop.toFixed(1)) } : null,
       },
       turning_points: [

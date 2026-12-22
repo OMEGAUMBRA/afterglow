@@ -499,79 +499,551 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   };
 }
 
-export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends') {
-  const busiest = days.slice().sort((a, b) => b.total - a.total)[0];
-  const peak = story?.archivePeak?.label || busiest?.rhythm?.peak_hour || '23:00';
-  const youTotal = story?.you_total || 0;
-  const partnerTotal = story?.partner_total || 0;
-  const total = Math.max(1, youTotal + partnerTotal);
-  const youPct = Math.round((youTotal / total) * 100);
-  const starterLabel = (stats.youInitPct ?? 50) >= 55 ? youName : (stats.youInitPct ?? 50) <= 45 ? partnerName : 'Both equally';
-  const topPhrase = (story?.phrases || []).slice().sort((a, b) => b.total - a.total).find((p) => p.total > 0);
-  const fmtDate = (d) => d || 'Day 1';
+export const STOP_WORDS = new Set([
+  // English fillers & chat chrome
+  'that', 'this', 'with', 'have', 'from', 'just', 'like', 'what', 'when', 'your', 'about', 'they', 'them', 'then',
+  'were', 'been', 'will', 'would', 'could', 'should', 'there', 'their', 'here', 'some', 'more', 'very', 'really',
+  'okay', 'okey', 'okie', 'yeah', 'yep', 'yup', 'nah', 'nope', 'bro', 'dude', 'also', 'into', 'only', 'even', 'still',
+  'much', 'good', 'well', 'know', 'think', 'want', 'going', 'went', 'make', 'made', 'said', 'sent', 'tell', 'told',
+  'message', 'deleted', 'edited', 'photo', 'image', 'video', 'audio', 'voice', 'sticker', 'attachment', 'omitted', 'null',
+  'call', 'missed', 'https', 'http', 'www', 'com', 'instagram', 'reel', 'shared', 'react', 'liked', 'you', 'are', 'was',
+  'for', 'the', 'and', 'but', 'not', 'all', 'get', 'got', 'can', 'did', 'does', 'out', 'too', 'now', 'one', 'two', 'see',
+  'how', 'why', 'who', 'where', 'had', 'has', 'our', 'hers', 'his', 'its', 'she', 'him', 'her', 'being', 'done',
+  'back', 'time', 'thing', 'things', 'stuff', 'feel', 'need', 'mean', 'look', 'looks', 'come', 'came', 'maybe', 'probably',
+  'actually', 'literally', 'basically', 'always', 'never', 'ever', 'today', 'tomorrow', 'yesterday', 'night', 'again',
+  'after', 'before', 'over', 'under', 'without', 'because', 'though', 'while', 'until', 'since', 'once', 'every', 'other',
+  'another', 'many', 'most', 'same', 'sure', 'fine', 'cool', 'nice', 'true', 'real', 'wait', 'stop', 'bye', 'hello', 'helo',
+  'hey', 'hii', 'hiii', 'hmm', 'hmmm', 'ohh', 'ohhh', 'ahh', 'uff', 'oof', 'btw', 'omg', 'wtf', 'wth', 'plz', 'pls',
+  'please', 'thank', 'thanks', 'sorry', 'sry', 'dont', 'cant', 'didnt', 'wont', 'thats', 'isnt', 'wasnt', 'arent', 'wouldnt',
+  'haha', 'hahaha', 'lmao', 'lmfao', 'rofl', 'idk', 'idc', 'tbh', 'ngl', 'istg', 'fr', 'rn', 'ya', 'yo',
+  // Noisy generic conversational words
+  'sounds', 'pretty', 'thinking', 'must', 'definitely', 'totally', 'getting', 'having', 'doing', 'trying',
+  'making', 'coming', 'looking', 'saying', 'wanted', 'needed', 'feels', 'felt', 'little', 'great', 'better', 'right',
+  'which', 'place', 'just', 'bad', 'now', 'bit', 'new', 'finally', 'any', 'grab', 'want', 'text',
+  'those', 'these', 'send', 'later', 'still', 'also', 'already', 'always', 'never', 'every', 'about',
+  // Hinglish / Hindi-in-Latin fillers
+  'kya', 'kyu', 'kyun', 'kyuki', 'kyunki', 'nahi', 'nahin', 'nhi', 'nai', 'haan', 'haa', 'han', 'thik', 'theek', 'acha',
+  'accha', 'achha', 'yaar', 'yar', 'bhai', 'behen', 'dost', 'mein', 'main', 'mujhe', 'mujhse', 'mujko', 'mera', 'meri',
+  'mere', 'tera', 'teri', 'tere', 'tujhe', 'tum', 'tumhe', 'tumhara', 'tumhari', 'aap', 'apna', 'apni', 'apne', 'hum',
+  'hume', 'hamara', 'hamari', 'uska', 'uski', 'uske', 'usko', 'unka', 'unki', 'unke', 'isse', 'bhi', 'toh', 'kar', 'kro',
+  'karo', 'karna', 'krna', 'karta', 'karti', 'karte', 'krta', 'krti', 'krega', 'kiya', 'liya', 'diya', 'gaya', 'gayi',
+  'gaye', 'raha', 'rahi', 'rahe', 'rha', 'rhi', 'rhe', 'hoga', 'hogi', 'honge', 'hota', 'hoti', 'hote', 'tha', 'thi',
+  'hun', 'hoon', 'hain', 'hai', 'kuch', 'kuchh', 'koi', 'sab', 'saare', 'yeh', 'ye', 'woh', 'wo', 'aur', 'par',
+  'lekin', 'magar', 'isliye', 'wala', 'wali', 'wale', 'bahut', 'bhot', 'bohot', 'zyada', 'zada', 'thoda', 'thodi',
+  'abhi', 'phir', 'fir', 'baad', 'pehle', 'aaj', 'kal', 'parso', 'kaise', 'kaisa', 'kaisi', 'kaha', 'kahan', 'kaun',
+  'kitna', 'kitni', 'matlab', 'mtlb', 'samajh', 'smjh', 'dekh', 'dekho', 'suno', 'sun', 'bolo', 'bol', 'bata', 'batao',
+  'pata', 'pta', 'idhar', 'udhar', 'yaha', 'yahan', 'waha', 'wahan', 'jab', 'tab', 'kab', 'agar', 'tak', 'saath', 'sath',
+  'bina', 'sahi', 'galat', 'glt', 'chalo', 'chal', 'jao', 'aao', 'rakho', 'bhejo', 'bas', 'oye', 'abe', 'arre', 'arey',
+  'bkl', 'mc', 'bc', 'chhod', 'waise', 'wese', 'sirf', 'lag', 'laga', 'lagi', 'raho', 'sakta', 'sakti', 'sakte',
+]);
 
-  const questions = [
-    {
+const HINGLISH_CANON = new Map([
+  ['nhi', 'nahi'], ['nai', 'nahi'], ['ni', 'nahi'], ['nahin', 'nahi'], ['nahii', 'nahi'],
+  ['bht', 'bahut'], ['bohot', 'bahut'], ['bhot', 'bahut'], ['bhut', 'bahut'], ['boht', 'bahut'],
+  ['acha', 'accha'], ['achha', 'accha'], ['acchaa', 'accha'], ['achaa', 'accha'],
+  ['plz', 'please'], ['pls', 'please'], ['plss', 'please'],
+  ['sry', 'sorry'], ['srry', 'sorry'],
+  ['msg', 'message'], ['msgs', 'message'],
+  ['rha', 'raha'], ['rhi', 'rahi'], ['rhe', 'rahe'],
+  ['kr', 'kar'], ['kro', 'karo'], ['krna', 'karna'], ['krta', 'karta'], ['krti', 'karti'],
+  ['mtlb', 'matlab'], ['smjh', 'samajh'], ['pta', 'pata'], ['glt', 'galat'],
+  ['han', 'haan'], ['haa', 'haan'], ['hm', 'hmm'],
+  ['thik', 'theek'], ['thk', 'theek'],
+  ['kyu', 'kyun'], ['yar', 'yaar'], ['wese', 'waise'],
+  ['fir', 'phir'], ['sath', 'saath'], ['zada', 'zyada'],
+  ['thx', 'thanks'], ['tnx', 'thanks'], ['ty', 'thanks'],
+]);
+
+export function canonicalizeToken(raw) {
+  const lower = String(raw || '').toLowerCase().trim();
+  if (!lower) return '';
+  if (HINGLISH_CANON.has(lower)) return HINGLISH_CANON.get(lower);
+  const collapsed = lower.replace(/([a-z])\1{2,}/g, '$1$1');
+  if (HINGLISH_CANON.has(collapsed)) return HINGLISH_CANON.get(collapsed);
+  const single = collapsed.replace(/([a-z])\1+/g, '$1');
+  if (HINGLISH_CANON.has(single)) return HINGLISH_CANON.get(single);
+  return collapsed;
+}
+
+export function computeSignatureWords(messages = [], youName = 'You', partnerName = 'Partner', options = {}) {
+  const alpha0 = options.alpha0 ?? 500;
+  const minCount = options.minCount ?? 3;
+  const minZ = options.minZ ?? 1.5;
+  const limit = options.limit ?? 8;
+
+  const countsYou = new Map();
+  const countsPartner = new Map();
+  const surfaceCounts = new Map();
+  let totalYou = 0;
+  let totalPartner = 0;
+
+  for (const m of messages || []) {
+    if (!m || m.isMediaOnly || !m.text) continue;
+    const isYou = m.sender === youName;
+    const cleaned = String(m.text).replace(/https?:\/\/\S+/g, ' ').replace(/<attached:[^>]+>/gi, ' ');
+    const tokens = cleaned.toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) || [];
+    for (const raw of tokens) {
+      const canon = canonicalizeToken(raw);
+      if (!canon || canon.length < 3 || STOP_WORDS.has(raw) || STOP_WORDS.has(canon)) continue;
+      if (isYou) {
+        countsYou.set(canon, (countsYou.get(canon) || 0) + 1);
+        totalYou++;
+      } else {
+        countsPartner.set(canon, (countsPartner.get(canon) || 0) + 1);
+        totalPartner++;
+      }
+      let sMap = surfaceCounts.get(canon);
+      if (!sMap) { sMap = new Map(); surfaceCounts.set(canon, sMap); }
+      sMap.set(raw, (sMap.get(raw) || 0) + 1);
+    }
+  }
+
+  const nBg = totalYou + totalPartner;
+  if (!nBg || !totalYou || !totalPartner) return { you: [], partner: [], all: [] };
+
+  const allKeys = new Set([...countsYou.keys(), ...countsPartner.keys()]);
+  const effAlpha0 = Math.min(alpha0, Math.max(10, Math.round(nBg * 0.25)));
+  const scored = [];
+  for (const canon of allKeys) {
+    const y = countsYou.get(canon) || 0;
+    const p = countsPartner.get(canon) || 0;
+    const total = y + p;
+    if (total < minCount) continue;
+    const alphaW = Math.max(0.01, effAlpha0 * (total / nBg));
+    const denomY = Math.max(1, totalYou + effAlpha0 - y - alphaW);
+    const denomP = Math.max(1, totalPartner + effAlpha0 - p - alphaW);
+    const delta = Math.log((y + alphaW) / denomY) - Math.log((p + alphaW) / denomP);
+    const z = delta / Math.sqrt(1 / (y + alphaW) + 1 / (p + alphaW));
+    if (Math.abs(z) < minZ) continue;
+    const sMap = surfaceCounts.get(canon);
+    const word = [...sMap.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || canon;
+    scored.push({
+      word,
+      canon,
+      you: y,
+      partner: p,
+      total,
+      z: Number(z.toFixed(2)),
+      leader: z >= 0 ? youName : partnerName,
+    });
+  }
+
+  return {
+    you: scored.filter((x) => x.z > 0).sort((a, b) => b.z - a.z).slice(0, limit),
+    partner: scored.filter((x) => x.z < 0).sort((a, b) => a.z - b.z).slice(0, limit),
+    all: scored.slice().sort((a, b) => Math.abs(b.z) - Math.abs(a.z)).slice(0, limit * 2),
+  };
+}
+
+function hashSeed(str) {
+  let h = 2166136261;
+  const s = String(str || '');
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function seededShuffle(arr, seedStr) {
+  const out = arr.slice();
+  let s = hashSeed(seedStr);
+  for (let i = out.length - 1; i > 0; i--) {
+    s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+    const j = s % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+function uniqOpts(items, max = 4) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    const val = String(item ?? '').trim();
+    if (!val || seen.has(val)) continue;
+    seen.add(val);
+    out.push(val);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+function fmtHour(h) {
+  const hr = ((Number(h) % 24) + 24) % 24;
+  if (hr === 0) return '12 AM';
+  if (hr < 12) return `${hr} AM`;
+  if (hr === 12) return '12 PM';
+  return `${hr - 12} PM`;
+}
+
+function stripMomentPrefix(line) {
+  return String(line || '')
+    .replace(/^\[\d{1,2}:\d{2}\]\s*[^:]+:\s*/, '')
+    .split(/\s*\/\s*[A-Z][A-Z0-9 _'-]*:\s*/)[0]
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', messages = []) {
+  const safeDays = Array.isArray(days) ? days : [];
+  const safeMsgs = Array.isArray(messages) ? messages : [];
+  const textMsgs = safeMsgs.filter((m) => m && !m.isMediaOnly && String(m.text || '').trim());
+  const byVol = safeDays.slice().sort((a, b) => (b.total || 0) - (a.total || 0));
+  const busiest = byVol[0];
+  const byScore = safeDays.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (b.total || 0) - (a.total || 0));
+  const warmest = byScore[0];
+  const totalAll = Math.max(1, (story?.you_total || 0) + (story?.partner_total || 0) || safeDays.reduce((s, d) => s + (d.total || 0), 0));
+  const lateCount = safeDays.reduce((s, d) => s + (d.rhythm?.late_count ?? Math.round(((d.rhythm?.late_pct || 0) / 100) * (d.total || 0))), 0);
+  const latePct = Math.round((lateCount / totalAll) * 100);
+  const seedBase = `${safeDays[0]?.date || ''}:${safeDays.length}:${totalAll}:${youName}:${partnerName}`;
+  const isSolo = mode === 'solo';
+
+  const questions = [];
+  const pushQ = (q) => {
+    if (!q || !q.prompt || !q.answer) return;
+    const opts = uniqOpts(q.options, 4);
+    if (opts.length < 2 || !opts.includes(String(q.answer).trim())) return;
+    questions.push({
+      id: q.id,
+      prompt: q.prompt,
+      options: q.keepOrder ? opts : seededShuffle(opts, `${seedBase}:${q.id}`),
+      answer: String(q.answer).trim(),
+      fact: q.fact || '',
+    });
+  };
+
+  // 1. Who said it? (real memorable quote uniquely attributed to one speaker)
+  if (!isSolo) {
+    let quotePick = null;
+    if (textMsgs.length) {
+      const speakersByNorm = new Map();
+      for (const m of textMsgs) {
+        const clean = m.text.replace(/\s+/g, ' ').trim();
+        const key = clean.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        if (!key) continue;
+        let entry = speakersByNorm.get(key);
+        if (!entry) { entry = { speakers: new Set(), sample: m }; speakersByNorm.set(key, entry); }
+        entry.speakers.add(m.sender === youName ? youName : partnerName);
+      }
+      const candidates = [...speakersByNorm.values()]
+        .filter(({ speakers, sample }) => {
+          if (speakers.size !== 1) return false;
+          const t = sample.text.replace(/\s+/g, ' ').trim();
+          return t.length >= 24 && t.length <= 140 && !/https?:\/\/|<attached:|\[Photo\]|\[Video\]|\[Voice note\]|\[Sticker\]/i.test(t);
+        })
+        .sort((a, b) => {
+          const score = (m) => {
+            let s = Math.min(m.text.length, 90);
+            if (m.text.includes('?')) s += 15;
+            if (m.text.includes('!')) s += 12;
+            if (m.hour >= 0 && m.hour <= 4) s += 15;
+            if (/[❤️🥹😂😭💀🙏]/u.test(m.text)) s += 20;
+            return s;
+          };
+          return score(b.sample) - score(a.sample);
+        });
+      if (candidates.length) {
+        const picked = candidates[hashSeed(seedBase) % Math.min(candidates.length, 5)];
+        const m = picked.sample;
+        const who = m.sender === youName ? youName : partnerName;
+        quotePick = { text: m.text.replace(/\s+/g, ' ').trim(), who, when: `${m.date} at ${m.time}` };
+      }
+    }
+    if (!quotePick && !textMsgs.length) {
+      for (const d of byVol) {
+        for (const rawM of d.moments || []) {
+          const m = /^(?:\[\d{1,2}:\d{2}\])\s*([^:]+):\s*(.*)$/.exec(rawM);
+          if (!m) continue;
+          const rawWho = m[1].trim().toUpperCase();
+          const who = rawWho === 'YOU' || rawWho === youName.toUpperCase() ? youName : partnerName;
+          const text = stripMomentPrefix(rawM);
+          if (text.length >= 24 && text.length <= 140 && !/https?:\/\/|Shared post\/reel/i.test(text)) {
+            quotePick = { text, who, when: d.date };
+            break;
+          }
+        }
+        if (quotePick) break;
+      }
+    }
+    if (quotePick) {
+      pushQ({
+        id: 'q-who-said',
+        prompt: `Who sent this line: "${quotePick.text}"?`,
+        options: [youName, partnerName],
+        answer: quotePick.who,
+        fact: `${quotePick.who} sent this on ${quotePick.when}.`,
+      });
+    }
+  }
+
+  // 2. Top emoji showdown
+  const emojiTotals = new Map();
+  for (const row of [...(story?.top_emojis_you || []), ...(story?.top_emojis_partner || [])]) {
+    if (!row?.e || !row?.c) continue;
+    emojiTotals.set(row.e, (emojiTotals.get(row.e) || 0) + row.c);
+  }
+  const rankedEmojis = [...emojiTotals.entries()].sort((a, b) => b[1] - a[1]);
+  if (rankedEmojis.length >= 2 && rankedEmojis[0][1] > rankedEmojis[1][1]) {
+    const top4 = rankedEmojis.slice(0, 4).map(([e]) => e);
+    pushQ({
+      id: 'q-emoji',
+      prompt: isSolo ? `Which emoji did you drop the most?` : `Which emoji showed up the most across this chat?`,
+      options: top4,
+      answer: rankedEmojis[0][0],
+      fact: `${rankedEmojis[0][0]} appeared ${rankedEmojis[0][1]} times (runner-up: ${rankedEmojis[1][0]} with ${rankedEmojis[1][1]}).`,
+    });
+  }
+
+  // 3. Word battle (signature words via Monroe's log-odds, or fallback to tracked phrases)
+  if (!isSolo) {
+    const sig = computeSignatureWords(textMsgs, youName, partnerName, { minCount: 3, minZ: 1.5, limit: 6 });
+    const sigPick = sig.all.find((x) => x.you !== x.partner);
+    if (sigPick) {
+      pushQ({
+        id: 'q-word-battle',
+        prompt: `Who dropped "${sigPick.word}" more?`,
+        options: [youName, partnerName],
+        answer: sigPick.leader,
+        fact: `"${sigPick.word}" showed up ${sigPick.total} times (${youName}: ${sigPick.you}, ${partnerName}: ${sigPick.partner}).`,
+      });
+    } else {
+      const phraseLead = (story?.phrases || [])
+        .filter((p) => p.total >= 2 && p.you !== p.partner)
+        .sort((a, b) => b.total - a.total)[0];
+      if (phraseLead) {
+        const leader = phraseLead.you > phraseLead.partner ? youName : partnerName;
+        pushQ({
+          id: 'q-word-battle',
+          prompt: `Who said "${phraseLead.label}" more often?`,
+          options: [youName, partnerName],
+          answer: leader,
+          fact: `"${phraseLead.label}" appeared ${phraseLead.total} times (${youName}: ${phraseLead.you}, ${partnerName}: ${phraseLead.partner}).`,
+        });
+      }
+    }
+  } else {
+    const wCounts = new Map();
+    const wSurf = new Map();
+    for (const m of textMsgs) {
+      const toks = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9_]{3,}/g) || [];
+      for (const raw of toks) {
+        const canon = canonicalizeToken(raw);
+        if (!canon || STOP_WORDS.has(raw) || STOP_WORDS.has(canon)) continue;
+        wCounts.set(canon, (wCounts.get(canon) || 0) + 1);
+        if (!wSurf.has(canon)) wSurf.set(canon, raw);
+      }
+    }
+    const rankedWords = [...wCounts.entries()].filter(([, c]) => c >= 2).sort((a, b) => b[1] - a[1]);
+    if (rankedWords.length >= 2 && rankedWords[0][1] > rankedWords[1][1]) {
+      const topOpts = rankedWords.slice(0, 4).map(([k]) => wSurf.get(k));
+      pushQ({
+        id: 'q-word-battle',
+        prompt: `Which word popped up most in your notes?`,
+        options: topOpts,
+        answer: wSurf.get(rankedWords[0][0]),
+        fact: `"${wSurf.get(rankedWords[0][0])}" appeared ${rankedWords[0][1]} times (next: "${wSurf.get(rankedWords[1][0])}" at ${rankedWords[1][1]}).`,
+      });
+    }
+  }
+
+  // 4. Busiest day (date + topic hint vs up to 3 other active dates)
+  if (busiest && byVol.length >= 2 && (busiest.total || 0) > (byVol[1]?.total || 0)) {
+    const dayLabel = (d) => {
+      const hint = d?.topics?.find((t) => t && !['everyday', 'late-night'].includes(t));
+      return hint ? `${d.date} · ${hint}` : d.date;
+    };
+    const otherDays = byVol.slice(1).filter((d) => d.date !== busiest.date);
+    const chosenOthers = [];
+    if (otherDays.length) chosenOthers.push(otherDays[0]);
+    if (otherDays.length >= 2) chosenOthers.push(otherDays[Math.floor(otherDays.length / 2)]);
+    if (otherDays.length >= 3) chosenOthers.push(otherDays[otherDays.length - 1]);
+    const ansLabel = dayLabel(busiest);
+    pushQ({
       id: 'q-busiest',
-      prompt: `Which day had the highest message volume (${busiest?.total || 0} msgs)?`,
-      options: [...new Set([fmtDate(busiest?.date), fmtDate(days[0]?.date), fmtDate(days[Math.floor(days.length / 2)]?.date)].filter(Boolean))],
-      answer: fmtDate(busiest?.date),
-      fact: busiest ? `${busiest.date} peaked at ${busiest.total} messages (${busiest.tone_tag}).` : 'Based on message count per day.',
-    },
-    {
-      id: 'q-pace',
-      prompt: mode === 'solo'
-        ? `What hour of the day do you log the most notes?`
-        : `Who usually starts the conversation after a quiet gap?`,
-      options: mode === 'solo'
-        ? [...new Set([peak, '14:00', '23:00'])]
-        : [youName, partnerName, 'Both equally'],
-      answer: mode === 'solo' ? peak : starterLabel,
-      fact: mode === 'solo'
-        ? `Your archive-wide busiest hour is ${peak}.`
-        : `${youName} starts ${stats.youInitPct ?? 50}% of conversations; median reply gap is ${stats.medianReplyMins ?? 0}m.`,
-    },
-    {
-      id: 'q-balance',
-      prompt: mode === 'solo'
-        ? `How many active days are in this export?`
-        : `Who sends longer messages on average?`,
-      options: mode === 'solo'
-        ? [...new Set([`${days.length} days`, `${Math.max(1, days.length - 2)} days`, `${days.length + 3} days`])]
-        : [youName, partnerName, 'Roughly even'],
-      answer: mode === 'solo'
-        ? `${days.length} days`
-        : Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0)) < 6
-          ? 'Roughly even'
-          : ((stats.youAvgChars || 0) > (stats.partnerAvgChars || 0) ? youName : partnerName),
-      fact: mode === 'solo'
-        ? `${days.length} active days logged (${youTotal} entries).`
-        : `${youName} averages ${stats.youAvgChars ?? 0} chars (${youPct}% of volume) vs ${partnerName} ${stats.partnerAvgChars ?? 0} chars.`,
-    },
-    {
-      id: 'q-vibe',
-      prompt: topPhrase
-        ? `Which tracked phrase showed up most (${topPhrase.total} times)?`
-        : `What percentage of messages landed between 12 AM and 4:59 AM?`,
-      options: topPhrase
-        ? [...new Set([topPhrase.label, 'sorry', 'miss you', 'promise'])].slice(0, 3)
-        : ['Under 10%', '10%–25%', 'Over 25%'],
-      answer: topPhrase
-        ? topPhrase.label
-        : (() => {
-            const late = Math.round((days.reduce((s, d) => s + (d.rhythm?.late_count || 0), 0) / total) * 100);
-            return late < 10 ? 'Under 10%' : late <= 25 ? '10%–25%' : 'Over 25%';
-          })(),
-      fact: topPhrase
-        ? `"${topPhrase.label}" appeared ${topPhrase.total} times (${youName} ${topPhrase.you}, ${partnerName} ${topPhrase.partner}).`
-        : `Archive peak hour overall is ${peak}.`,
-    },
-  ];
+      prompt: `Which day had the biggest flood of messages (${busiest.total} msgs)?`,
+      options: [ansLabel, ...chosenOthers.map(dayLabel)],
+      answer: ansLabel,
+      fact: `${busiest.date} peaked at ${busiest.total} messages (${busiest.tone_tag}).`,
+    });
+  }
+
+  // 5. Peak hour (true busiest hour vs 3 shifted hours)
+  const peakInfo = story?.archivePeak;
+  const hourly = Array.isArray(story?.hourly) ? story.hourly : [];
+  if (peakInfo && (peakInfo.tiedCount || 1) === 1 && (peakInfo.count || 0) > 0) {
+    const peakH = peakInfo.hour ?? Number(String(peakInfo.label || '00:00').slice(0, 2));
+    const shifts = [3, 7, 13, 17, 10, 5];
+    const distractors = [];
+    for (const sh of shifts) {
+      if (distractors.length >= 3) break;
+      const h = (peakH + sh) % 24;
+      if ((hourly[h]?.total || 0) >= peakInfo.count) continue;
+      const lbl = fmtHour(h);
+      if (!distractors.includes(lbl) && lbl !== fmtHour(peakH)) distractors.push(lbl);
+    }
+    if (distractors.length >= 2) {
+      pushQ({
+        id: 'q-peak-hour',
+        prompt: isSolo ? `What time of day do you write the most notes?` : `What hour of the day is your true peak chat time?`,
+        options: [fmtHour(peakH), ...distractors],
+        answer: fmtHour(peakH),
+        fact: `${fmtHour(peakH)} led the whole chat with ${peakInfo.count} messages.`,
+      });
+    }
+  }
+
+  // 6. Who starts the convos? (skip in solo mode)
+  if (!isSolo && typeof stats.youInitPct === 'number' && Math.abs(stats.youInitPct - 50) >= 4) {
+    const starter = stats.youInitPct > 50 ? youName : partnerName;
+    pushQ({
+      id: 'q-starter',
+      prompt: `After a quiet gap, who usually texts first?`,
+      options: [youName, partnerName],
+      answer: starter,
+      fact: `${youName} started ${stats.youInitPct}% of new conversations vs ${partnerName}'s ${100 - stats.youInitPct}%.`,
+    });
+  }
+
+  // 7. Double-texting champion (skip in solo mode)
+  if (!isSolo) {
+    if (safeMsgs.length >= 4) {
+      let youBursts = 0; let partnerBursts = 0;
+      let youMaxRun = 1; let partnerMaxRun = 1;
+      let run = 1; let prev = safeMsgs[0].sender;
+      for (let i = 1; i < safeMsgs.length; i++) {
+        const s = safeMsgs[i].sender;
+        if (s === prev) {
+          run++;
+        } else {
+          if (prev === youName) {
+            if (run >= 2) youBursts++;
+            if (run > youMaxRun) youMaxRun = run;
+          } else {
+            if (run >= 2) partnerBursts++;
+            if (run > partnerMaxRun) partnerMaxRun = run;
+          }
+          prev = s;
+          run = 1;
+        }
+      }
+      if (prev === youName) {
+        if (run >= 2) youBursts++;
+        if (run > youMaxRun) youMaxRun = run;
+      } else {
+        if (run >= 2) partnerBursts++;
+        if (run > partnerMaxRun) partnerMaxRun = run;
+      }
+      if (youBursts !== partnerBursts && (youBursts >= 2 || partnerBursts >= 2)) {
+        const champ = youBursts > partnerBursts ? youName : partnerName;
+        pushQ({
+          id: 'q-double-text',
+          prompt: `Who is the bigger double-texter (sending 2+ messages in a row)?`,
+          options: [youName, partnerName],
+          answer: champ,
+          fact: `${youName} had ${youBursts} back-to-back runs (longest: ${youMaxRun}) vs ${partnerName}'s ${partnerBursts} (longest: ${partnerMaxRun}).`,
+        });
+      } else if (youMaxRun !== partnerMaxRun && Math.max(youMaxRun, partnerMaxRun) >= 3) {
+        const champ = youMaxRun > partnerMaxRun ? youName : partnerName;
+        pushQ({
+          id: 'q-double-text',
+          prompt: `Who pulled off the longest rapid-fire text streak?`,
+          options: [youName, partnerName],
+          answer: champ,
+          fact: `${champ} sent ${Math.max(youMaxRun, partnerMaxRun)} messages in a row without waiting for a reply.`,
+        });
+      }
+    } else if (Math.abs((stats.youMsgsPerTurn || 1) - (stats.partnerMsgsPerTurn || 1)) >= 0.2) {
+      const champ = (stats.youMsgsPerTurn || 1) > (stats.partnerMsgsPerTurn || 1) ? youName : partnerName;
+      pushQ({
+        id: 'q-double-text',
+        prompt: `Who sends more messages in a row per turn?`,
+        options: [youName, partnerName],
+        answer: champ,
+        fact: `${youName} averages ${stats.youMsgsPerTurn} texts in a row vs ${partnerName}'s ${stats.partnerMsgsPerTurn}.`,
+      });
+    }
+  }
+
+  // 8. Who sends longer messages? (skip in solo mode)
+  const charDiff = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
+  if (!isSolo && charDiff >= 3) {
+    const longer = (stats.youAvgChars || 0) > (stats.partnerAvgChars || 0) ? youName : partnerName;
+    pushQ({
+      id: 'q-longer',
+      prompt: `Who writes longer messages on average?`,
+      options: [youName, partnerName],
+      answer: longer,
+      fact: `${youName} averages ${stats.youAvgChars ?? 0} letters/msg vs ${partnerName}'s ${stats.partnerAvgChars ?? 0} letters/msg.`,
+    });
+  }
+
+  // 9. Late-night share (midnight–5 AM with smart scaled distractors)
+  if (totalAll >= 10) {
+    const pctAns = `${latePct}%`;
+    const candidates = latePct <= 10
+      ? [latePct + 14, latePct + 29, latePct + 45]
+      : latePct >= 80
+        ? [latePct - 18, latePct - 35, latePct - 52]
+        : [Math.max(0, latePct - 15), Math.min(99, latePct + 16), latePct >= 45 ? Math.max(0, latePct - 32) : Math.min(99, latePct + 33)];
+    const pctOpts = uniqOpts([pctAns, ...candidates.map((v) => `${Math.max(0, Math.min(99, v))}%`)], 4);
+    pushQ({
+      id: 'q-late-night',
+      prompt: `About what share of messages landed between midnight and 5 AM?`,
+      options: pctOpts,
+      answer: pctAns,
+      keepOrder: false,
+      fact: `${lateCount.toLocaleString()} of ${totalAll.toLocaleString()} messages (${latePct}%) were sent between midnight and 5 AM.`,
+    });
+  }
+
+  // 10. First message throwback (2-person) / Warmest day / Solo active days
+  if (!isSolo && textMsgs.length) {
+    const firstMsg = textMsgs[0];
+    const firstWho = firstMsg.sender === youName ? youName : partnerName;
+    const preview = firstMsg.text.replace(/\s+/g, ' ').trim();
+    const showPreview = preview.length >= 6 && preview.length <= 70 && !/https?:\/\//i.test(preview);
+    pushQ({
+      id: 'q-first-msg',
+      prompt: showPreview
+        ? `Who broke the ice on ${firstMsg.date} with "${preview}"?`
+        : `Who sent the very first message on ${firstMsg.date}?`,
+      options: [youName, partnerName],
+      answer: firstWho,
+      fact: `${firstWho} sent the first message on ${firstMsg.date} at ${firstMsg.time}.`,
+    });
+  }
+
+  if (warmest && byScore.length >= 2 && (warmest.score || 0) > (byScore[1]?.score || 0)) {
+    const others = byScore.slice(1).filter((d) => d.date !== warmest.date).slice(0, 3);
+    pushQ({
+      id: 'q-warmest-day',
+      prompt: isSolo
+        ? `Which day had your highest energy score (${warmest.score}/10)?`
+        : `Which day scored highest overall (${warmest.score}/10)?`,
+      options: [warmest.date, ...others.map((d) => d.date)],
+      answer: warmest.date,
+      fact: `${warmest.date} led with ${warmest.score}/10 (${warmest.tone_tag}).`,
+    });
+  }
+
+  if (isSolo && safeDays.length >= 1) {
+    const dCount = safeDays.length;
+    const dAns = `${dCount} ${dCount === 1 ? 'day' : 'days'}`;
+    const dOpts = [dAns, `${dCount + 3} days`, `${Math.max(1, dCount + (dCount > 3 ? -2 : 6))} days`, `${dCount + 8} days`];
+    pushQ({
+      id: 'q-active-days',
+      prompt: `How many active days are in this notebook?`,
+      options: dOpts,
+      answer: dAns,
+      fact: `${dCount} active ${dCount === 1 ? 'day' : 'days'} logged (${totalAll} total entries).`,
+    });
+  }
 
   return {
     mode,
-    questions,
-    reflectionPrompt: mode === 'solo'
+    questions: questions.slice(0, 10),
+    reflectionPrompt: isSolo
       ? 'Pick one pattern from your own notes that surprised you — what were you dealing with on your busiest day?'
       : `Share your quiz answers with ${partnerName} to compare what each of you noticed vs what the numbers show.`,
   };

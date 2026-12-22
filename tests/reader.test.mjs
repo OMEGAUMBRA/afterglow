@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { parseWhatsAppText, buildSkeleton, reanalyzeSkeleton } from '../src/parser.js';
-import { buildChatQuiz } from '../src/psych-engine.js';
+import { buildChatQuiz, computeSignatureWords, canonicalizeToken } from '../src/psych-engine.js';
 
 test('sample_chat.txt is internally consistent and marks short 3-day sample as insufficient for habit lenses', () => {
   const txt = fs.readFileSync(new URL('../sample_chat.txt', import.meta.url), 'utf8');
@@ -72,8 +72,9 @@ test('multi-week archive produces neutral observable lenses with evidence dates 
   assert.ok(Array.isArray(skel.verdict?.evidence) && skel.verdict.evidence.length >= 1);
 
   const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Maya', 'Rohan', skel.meta.mode);
-  assert.equal(quiz.questions.length, 4);
+  assert.ok(quiz.questions.length >= 3);
   assert.ok(quiz.questions.every((q) => q.options.includes(q.answer)));
+  assert.ok(quiz.questions.every((q) => new Set(q.options).size === q.options.length));
   assert.ok(skel.meta.mediaSummary.omitted >= 1);
   const allCopy = skel.psychology.map((c) => `${c.concept} ${c.source} ${c.meaning} ${c.fix}`).join('\n');
   assert.doesNotMatch(allCopy, /FBI|Gottman|Levine|anxious-avoidant|What helps/i);
@@ -104,4 +105,83 @@ test('local reader detects Hinglish code-switching and applies user phraseOverri
   assert.equal(skel.psychStats.languageProfile.code, 'hinglish');
   assert.doesNotMatch(skel.days[0].tone_tag, /friction|tension/i);
   assert.equal(skel.meta.phraseOverrides.pagal, 'banter');
+});
+
+test('v114 quiz & dedup: sample_chat.txt avoids duplicate moments/quotes and builds >= 7 fair distinct quiz questions', () => {
+  const txt = fs.readFileSync(new URL('../sample_chat.txt', import.meta.url), 'utf8');
+  const msgs = parseWhatsAppText(txt);
+  const skel = buildSkeleton(msgs, 'Jamie', 'Alex');
+
+  // Verify moments are deduplicated by normalized primary message text within each day
+  for (const d of skel.days) {
+    const primaryNorms = d.moments.map((line) =>
+      line
+        .replace(/^\[\d{1,2}:\d{2}\]\s*[^:]+:\s*/, '')
+        .split(/\s*\/\s*[A-Z][A-Z0-9 _'-]*:\s*/)[0]
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+    );
+    assert.equal(new Set(primaryNorms).size, primaryNorms.length, `Duplicate moment found on ${d.date}`);
+  }
+
+  // Verify no duplicate quoted line appears inside a day's you_text + partner_text + reading
+  for (const d of skel.days) {
+    const combined = `${d.you_text} ${d.partner_text} ${d.reading}`;
+    const quotes = [...combined.matchAll(/'([^']{10,})'/g)].map((m) => m[1].toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
+    assert.equal(new Set(quotes).size, quotes.length, `Duplicate quote in narrative on ${d.date}: ${quotes.join(' | ')}`);
+  }
+
+  // Book page anchor present for >= 250 words
+  assert.match(skel.arc.summary, /book pages?/i);
+  assert.ok(skel.arc.metrics.approxBookPages >= 1);
+
+  const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Jamie', 'Alex', skel.meta.mode, msgs);
+  assert.ok(quiz.questions.length >= 7, `Expected >= 7 quiz questions, got ${quiz.questions.length}`);
+  const ids = quiz.questions.map((q) => q.id);
+  assert.equal(new Set(ids).size, ids.length, 'Quiz question IDs must be unique');
+  for (const q of quiz.questions) {
+    assert.ok(q.options.includes(q.answer), `Answer missing from options for ${q.id}`);
+    assert.equal(new Set(q.options).size, q.options.length, `Duplicate options in ${q.id}`);
+  }
+  // Must not include ambiguous who-said fallback when every quote is shared by both speakers
+  assert.ok(!ids.includes('q-who-said'));
+});
+
+test('v114 Hinglish canonicalizer, signature words, and full 9-10 question quiz on rich chat', () => {
+  assert.equal(canonicalizeToken('nhi'), 'nahi');
+  assert.equal(canonicalizeToken('bht'), 'bahut');
+  assert.equal(canonicalizeToken('bohot'), 'bahut');
+  assert.equal(canonicalizeToken('acchaaa'), 'accha');
+  assert.equal(canonicalizeToken('plz'), 'please');
+
+  const lines = [
+    '[01/05/26, 23:10:00] Kabir: literally cannot wait for the monsoon roadtrip tomorrow! 😂😂',
+    '[01/05/26, 23:11:00] Kabir: roadtrip roadtrip playlists are already ready 😂',
+    '[01/05/26, 23:12:00] Kabir: seriously packing snacks for the roadtrip rn 🔥',
+    '[01/05/26, 23:15:00] Mira: wait check the hotel booking confirmation before leaving 😭',
+    '[01/05/26, 23:17:00] Mira: hotel guys said breakfast starts early too ✨',
+    '[02/05/26, 00:40:00] Kabir: roadtrip music is elite no debate 😂',
+    '[02/05/26, 00:42:00] Kabir: also bringing film camera for the roadtrip',
+    '[02/05/26, 00:45:00] Mira: love that idea, hotel terrace has sunset views 🥹',
+    '[02/05/26, 00:46:00] Mira: did you confirm the hotel parking pass? 😭',
+    '[02/05/26, 00:47:00] Mira: also hotel check-in closes at 11pm just checking',
+    '[02/05/26, 00:48:00] Mira: hotel front desk sent the voucher link too',
+    '[02/05/26, 00:49:00] Mira: hotel pool is open till 9pm hotel lobby looks neat',
+    '[02/05/26, 14:20:00] Kabir: confirmed! roadtrip starts at 6am sharp 😂',
+    '[02/05/26, 14:25:00] Mira: perfect, sleep early tonight promise? 🥹',
+    '[03/05/26, 01:10:00] Mira: best weekend ever, still thinking about that sunset view',
+  ];
+  const msgs = parseWhatsAppText(lines.join('\n'), 'DMY');
+  const sig = computeSignatureWords(msgs, 'Kabir', 'Mira');
+  assert.ok(sig.all.some((w) => w.word === 'roadtrip' && w.leader === 'Kabir'));
+  assert.ok(sig.all.some((w) => w.word === 'hotel' && w.leader === 'Mira'));
+
+  const skel = buildSkeleton(msgs, 'Kabir', 'Mira');
+  const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Kabir', 'Mira', skel.meta.mode, msgs);
+  assert.ok(quiz.questions.length >= 8, `Expected >= 8 rich quiz questions, got ${quiz.questions.length}`);
+  assert.ok(quiz.questions.every((q) => q.options.includes(q.answer)));
+  assert.ok(quiz.questions.every((q) => new Set(q.options).size === q.options.length));
+  // Ensure no [HH:MM] WHO: prefix leaks into prompts
+  assert.ok(quiz.questions.every((q) => !/^\[\d{2}:\d{2}\]/.test(q.prompt)));
 });

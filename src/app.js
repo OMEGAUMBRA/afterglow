@@ -6,8 +6,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=90';
-import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=90';
+} from './parser.js?v=114';
+import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=114';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -15,7 +15,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=35';
+import { askOracle } from './oracle.js?v=114';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=109';
 
@@ -2132,7 +2132,8 @@ function renderVerdict() {
 /* ---------- VIEW 5: DEDICATED QUIZ & REFLECTION PAGE (Ishit!) ---------- */
 function renderQuiz() {
   const s = hydrateArchive(state.skeleton);
-  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode);
+  const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
   const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
   const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
   const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
