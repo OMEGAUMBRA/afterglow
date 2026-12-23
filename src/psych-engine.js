@@ -8,7 +8,7 @@ const HEDGE_RE = /\b(?:maybe|sort\s+of|kind\s+of|probably|i\s+guess|perhaps|shay
 const HINGLISH_RE = /\b(?:kya|kyu|kyun|nahi|nhi|thik|theek|acha|accha|yaar|bhai|bas|chal|kar|raha|rahi|haan|haa|bol|sun|pyaar|yaad|maaf|gussa|naraz|pagal|abe|oye|kaisa|kaisi|kaise|matlab|samajh|bata|dekh|chhod|bhot|bahut|bhej|paaye|paye|paise|paisa|khana|khaya|dawai|tabiyat|ghar|padhai|lakshan|laskshan|sudhar|daant|beta|mummy|papa)\b/i;
 const WE_RE = /\b(?:we|us|our|ours|let's|lets)\b/gi;
 
-export const VERDICT_VERSION = 2;
+export const VERDICT_VERSION = 3;
 
 export function detectLanguageProfile(messages) {
   if (!messages?.length) return { code: 'english', label: 'English', hinglishPct: 0 };
@@ -501,6 +501,62 @@ function collectVerdictEvidence(days = [], limit = 3) {
   return evidence;
 }
 
+// Titles are earned by repeated, observable cues. Keep the existing emblem IDs
+// so the artwork stays consistent with the selected verdict family.
+const VERDICT_MOTIFS = [
+  { key: 'tea or coffee', re: /\b(?:chai|tea|coffee|cafe|caf[eé])\b/i, titles: {
+    family: 'The Chai Check-In Line', friends: 'The Chai Break Club', romantic: 'The Café Regulars', work: 'The Coffee Break Desk'
+  } },
+  { key: 'food', re: /\b(?:khana|khaya|khai|roti|dinner|lunch|breakfast|pizza|biryani|food|hungry)\b/i, titles: {
+    family: 'The Kitchen Check-In Line', friends: 'The Food Plan Club', romantic: 'The Dinner-Date Notes'
+  } },
+  { key: 'money', re: /\b(?:upi|gpay|paytm|phonepe|paise|paisa|rent|bill|recharge|fees)\b/i, titles: {
+    family: 'The Money Check-In Line', friends: 'The Money Thread', work: 'The Payment Updates Desk'
+  } },
+  { key: 'study', re: /\b(?:exam|viva|assignment|syllabus|lecture|padhai|notes|submission)\b/i, titles: {
+    work: 'The Exam Notes Exchange', friends: 'The Revision Club', family: 'The Study Update Line'
+  } },
+  { key: 'project', re: /\b(?:project|deadline|client|meeting|slides|presentation|handoff)\b/i, titles: {
+    work: 'The Deadline Desk', friends: 'The Project Planning Crew'
+  } },
+  { key: 'media', re: /\b(?:reel|meme|playlist|song|movie|episode|series)\b/i, titles: {
+    friends: 'The Media Exchange', romantic: 'The Media Duet', family: 'The Family Screen Club'
+  } },
+  { key: 'travel', re: /\b(?:trip|tickets|train|flight|hotel|vacation|travel|ghumne)\b/i, titles: {
+    friends: 'The Trip Planning Desk', romantic: 'The Getaway Planners', family: 'The Family Travel Desk'
+  } },
+  { key: 'games', re: /\b(?:gaming|game|match|ranked|valorant|minecraft|chess|cricket)\b/i, titles: {
+    friends: 'The Match-Day Lobby', romantic: 'The Two-Player Club', family: 'The Match-Day Thread'
+  } },
+];
+
+function verdictMotif(messages, mode) {
+  const ranked = [];
+  for (const motif of VERDICT_MOTIFS) {
+    if (!motif.titles[mode]) continue;
+    const hits = messages.filter(m => motif.re.test(m.text || ''));
+    const dates = new Set(hits.map(m => m.date).filter(Boolean));
+    if (hits.length >= 3 && dates.size >= 2) ranked.push({ ...motif, hits, days: dates.size });
+  }
+  return ranked.sort((a, b) => b.days - a.days || b.hits.length - a.hits.length)[0] || null;
+}
+
+function motifEvidence(motif, fallback, limit = 3) {
+  if (!motif) return fallback;
+  const found = [], dates = new Set(), speakers = new Set();
+  const candidates = motif.hits.filter(m => {
+    const t = String(m.text || '').trim();
+    return m.date && t.length >= 12 && t.length <= 180 && !m.isMediaOnly && !/https?:\/\//i.test(t);
+  });
+  for (const m of candidates) {
+    if (found.length >= limit) break;
+    if (dates.has(m.date)) continue;
+    found.push({ date: m.date, quote: `${m.sender ? m.sender + ': ' : ''}${String(m.text).trim()}` });
+    dates.add(m.date); speakers.add(m.sender);
+  }
+  return found.length ? found : fallback;
+}
+
 export function buildVerdict(days = [], messages = [], stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', totalLate = 0, lateAvg = 0) {
   const totalMsgs = messages.length || days.reduce((s, d) => s + (d.total || 0), 0);
   const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
@@ -532,7 +588,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   }
 
   // Defensive guard: a clear family contact name can NEVER receive a romantic or non-family verdict
-  if (mode !== 'family' && FAMILY_STRONG_NAME_RE.test(`${youName || ''} ${partnerName || ''}`)) {
+  if (mode !== 'family' && FAMILY_STRONG_NAME_RE.test(partnerName || '')) {
     mode = 'family';
   }
 
@@ -574,7 +630,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
         emoji: '🍲',
         themeId: 'cafe',
         themeLabel: 'Cozy Café',
-        tagline: `${foodCareHits} food, meal, or health check-ins across ${days.length} day(s) — proof that care mostly shows up as asking if you ate.`,
+        tagline: `${foodCareHits} food, meal, or health check-ins across ${days.length} day(s) — food and care mentions in the text.`,
       };
     } else if (Math.max(youAvgChars, partnerAvgChars) >= 60 || (adviceHits >= 2 && Math.max(youAvgChars, partnerAvgChars) >= 40)) {
       const advisor = youAvgChars >= partnerAvgChars ? youName : partnerName;
@@ -605,7 +661,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
         emoji: '☎️',
         themeId: 'cafe',
         themeLabel: 'Cozy Café',
-        tagline: `Crisp family pings (~${avgCharsAll} letters/msg) with a ${medianReply}m usual reply — the rest clearly happens on calls or at home.`,
+        tagline: `Crisp family pings (~${avgCharsAll} letters/msg) with a ${medianReply}m usual reply across ${days.length} active day(s).`,
       };
     }
   } else if (mode === 'work') {
@@ -644,7 +700,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     if (affectionHits >= Math.max(4, Math.floor(safeTextCount * 0.06)) && medianReply <= 20) {
       pick = {
         id: 'should-get-married',
-        title: 'Just Get Married Already',
+        title: 'The Affectionate Dispatch',
         category: 'romantic',
         emoji: '💘',
         themeId: 'anime',
@@ -664,7 +720,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     } else if (days.length >= 7 && Math.abs(youShare - 50) <= 15 && medianReply <= 30) {
       pick = {
         id: 'old-married',
-        title: 'Old Married Couple',
+        title: 'The Steady Reply Duo',
         category: 'romantic',
         emoji: '☕',
         themeId: 'cafe',
@@ -685,12 +741,12 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   } else if (lateAvg >= 20 && totalLate >= Math.min(25, Math.max(8, Math.floor(totalMsgs * 0.2)))) {
     pick = {
       id: 'night-owls',
-      title: '3 AM Overthinkers',
+      title: 'After-Midnight Correspondents',
       category: 'friends',
       emoji: '🌙',
       themeId: 'cafe',
       themeLabel: 'Cozy Café',
-      tagline: `${lateAvg}% of your messages (${totalLate} texts) landed between midnight and 4:59 AM — your real chat starts after dark.`,
+      tagline: `${lateAvg}% of your messages (${totalLate} texts) landed between midnight and 4:59 AM during the midnight–5 AM window.`,
     };
   } else if ((laughHits >= Math.max(4, Math.floor(safeTextCount * 0.08)) && (mediaOrLinkHits >= 2 || laughHits >= 8)) || mediaOrLinkHits / Math.max(1, totalMsgs) >= 0.15) {
     pick = {
@@ -745,6 +801,14 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     };
   }
 
+  const motif = verdictMotif(textMsgs.filter(m => m.sender === youName || m.sender === partnerName), mode);
+  if (motif) {
+    pick = {
+      ...pick,
+      title: motif.titles[mode],
+      tagline: `${motif.hits.length} messages across ${motif.days} active days mention ${motif.key}. ${pick.tagline}`
+    };
+  }
   return {
     version: VERDICT_VERSION,
     ...pick,
@@ -753,7 +817,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
       `Median reply ${medianReply}m`,
       `${lateAvg}% late-night (12–4 AM)`,
     ],
-    evidence,
+    evidence: motifEvidence(motif, evidence),
     caveat,
   };
 }
@@ -1135,7 +1199,9 @@ function stripMomentPrefix(line) {
 export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', messages = []) {
   const safeDays = Array.isArray(days) ? days : [];
   const safeMsgs = Array.isArray(messages) ? messages : [];
-  const textMsgs = safeMsgs.filter((m) => m && !m.isMediaOnly && String(m.text || '').trim());
+  const duoMsgs = mode === 'solo' ? safeMsgs.filter(m => m?.sender === youName)
+    : safeMsgs.filter(m => m && (m.sender === youName || m.sender === partnerName));
+  const textMsgs = duoMsgs.filter((m) => m && !m.isMediaOnly && String(m.text || '').trim());
   const byVol = safeDays.slice().sort((a, b) => (b.total || 0) - (a.total || 0));
   const busiest = byVol[0];
   const byScore = safeDays.slice().sort((a, b) => (b.score || 0) - (a.score || 0) || (b.total || 0) - (a.total || 0));
@@ -1174,11 +1240,11 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
   const careRe = /\b(?:khana|khaya|nashta|roti|dawa(?:i)?|tabiyat|so\s+ja(?:o)?|neend|ghar\s+pahunch\w*|take\s+care|dhyan|aaram|eat\s+well|did\s+you\s+eat)\b/i;
   const moneyRe = /\b(?:upi|gpay|paytm|phonepe|paise|paisa|bhej\s*paay[ea]?|transfer|bill|recharge|fees|rent|qr|rs\.?|inr)\b|₹\s*\d+/i;
 
-  if (safeMsgs.length) {
+  if (duoMsgs.length) {
     let run = 1;
-    let prev = safeMsgs[0];
-    for (let i = 0; i < safeMsgs.length; i++) {
-      const m = safeMsgs[i];
+    let prev = duoMsgs[0];
+    for (let i = 0; i < duoMsgs.length; i++) {
+      const m = duoMsgs[i];
       const isYou = m.sender === youName;
       const t = String(m.text || '');
       if (laughRe.test(t)) { if (isYou) youLaughs++; else partnerLaughs++; }
@@ -1278,6 +1344,60 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     }
   }
 
+  // A real exchange makes a better memory question than an arbitrary date.
+  // Require an unambiguous prompt and real, distinct replies as distractors.
+  if (!isSolo && youName !== partnerName) {
+    const cleanLine = m => {
+      const t = String(m?.text || '').replace(/\s+/g, ' ').trim();
+      return !m?.isMediaOnly && t.length >= 18 && t.length <= 100 &&
+        !GENERIC_AUTO_RE.test(t) && !/https?:\/\/|<attached:|\[(?:Photo|Video|Voice note|Sticker)\]/i.test(t) ? t : '';
+    };
+    const normLine = t => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const exchanges = [];
+    const promptReplies = new Map();
+    for (let i = 1; i < safeMsgs.length; i++) {
+      const a = safeMsgs[i - 1], b = safeMsgs[i];
+      if (!a || !b || ![youName, partnerName].includes(a.sender) ||
+          ![youName, partnerName].includes(b.sender) || a.sender === b.sender ||
+          !a.date || a.date !== b.date || !a.time || !b.time) continue;
+      const gap = toMins(b.time) - toMins(a.time);
+      const prompt = cleanLine(a), reply = cleanLine(b);
+      if (gap < 0 || gap > 30 || !prompt || !reply) continue;
+      const key = `${a.sender}:${normLine(prompt)}`;
+      if (!promptReplies.has(key)) promptReplies.set(key, new Set());
+      promptReplies.get(key).add(normLine(reply));
+      exchanges.push({ prompt, reply, sender: a.sender, responder: b.sender, key, date: b.date });
+    }
+    const candidates = exchanges.filter(e => promptReplies.get(e.key)?.size === 1);
+    const linesBySender = new Map();
+    for (const m of textMsgs) {
+      const t = cleanLine(m), key = normLine(t);
+      if (!t || !key) continue;
+      if (!linesBySender.has(m.sender)) linesBySender.set(m.sender, new Map());
+      linesBySender.get(m.sender).set(key, t);
+    }
+    const start = candidates.length ? hashSeed(seedBase + ':callback') % candidates.length : 0;
+    for (let i = 0; i < candidates.length; i++) {
+      const e = candidates[(start + i) % candidates.length];
+      const answerKey = normLine(e.reply);
+      const alternatives = [];
+      for (const [k, t] of linesBySender.get(e.responder) || []) {
+        if (k === answerKey || k === normLine(e.prompt)) continue;
+        alternatives.push(t);
+        alternatives.sort((a, b) => Math.abs(a.length - e.reply.length) - Math.abs(b.length - e.reply.length));
+        if (alternatives.length > 3) alternatives.pop();
+      }
+      if (alternatives.length < 2) continue;
+      pushQ({
+        id: 'q-next-line',
+        prompt: `After ${e.sender} said “${e.prompt}”, what did ${e.responder} reply?`,
+        options: [e.reply, ...alternatives], answer: e.reply,
+        fact: `On ${e.date}, ${e.responder} replied “${e.reply}”.`
+      });
+      break;
+    }
+  }
+
   // 2. Signature word / catchphrase battle (Monroe's log-odds or tracked phrases)
   if (!isSolo) {
     const sig = computeSignatureWords(textMsgs, youName, partnerName, { minCount: 3, minZ: 1.5, limit: 6 });
@@ -1350,10 +1470,13 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     const biYou = new Map();
     for (const m of textMsgs) {
       const toks = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z]{3,}/g) || [];
-      const kept = toks.filter((w) => !STOP_WORDS.has(w) && !STOP_WORDS.has(canonicalizeToken(w)));
-      for (let i = 0; i < kept.length - 1; i++) {
-        if (kept[i] === kept[i + 1]) continue;
-        const pair = `${kept[i]} ${kept[i + 1]}`;
+      const seenPairs = new Set();
+      for (let i = 0; i < toks.length - 1; i++) {
+        const a = toks[i], b = toks[i + 1];
+        if (a === b || (STOP_WORDS.has(a) && STOP_WORDS.has(b))) continue;
+        const pair = `${a} ${b}`;
+        if (seenPairs.has(pair)) continue;
+        seenPairs.add(pair);
         biCounts.set(pair, (biCounts.get(pair) || 0) + 1);
         if (m.sender === youName) biYou.set(pair, (biYou.get(pair) || 0) + 1);
       }
@@ -1441,7 +1564,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     const asker = stats.youQuestionPct > stats.partnerQuestionPct ? youName : partnerName;
     pushQ({
       id: 'q-asker',
-      prompt: `Who asks more questions (like playing 20 Questions)?`,
+      prompt: `Who has the higher share of questions (20 Questions)?`,
       options: [youName, partnerName],
       answer: asker,
       fact: `${stats.youQuestionPct}% of ${youName}'s texts were questions vs ${stats.partnerQuestionPct}% of ${partnerName}'s.`,

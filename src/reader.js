@@ -8,7 +8,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=120';
+} from './psych-engine.js?v=123';
 
 const STOP = STOP_WORDS;
 
@@ -481,6 +481,47 @@ function computeDayMetrics(dayMsgs, fullDayMsgs, youName, partnerName, archiveCt
   };
 }
 
+// Find an observable exchange without assuming the reply resolved the question.
+// A shared topic is required, so adjacent but unrelated messages are not linked.
+function findTopicExchange(dayMsgs) {
+  let best = null;
+  for (let i = 0; i < dayMsgs.length - 1; i++) {
+    const question = dayMsgs[i];
+    if (!/[?]/.test(question.text || '') && !/\b(?:kya|kab|kaise|kyun|kyu|kitne|kitni|kahan)\b/i.test(question.text || '')) continue;
+    for (let j = i + 1; j < Math.min(dayMsgs.length, i + 5); j++) {
+      const reply = dayMsgs[j];
+      const gap = toMins(reply.time) - toMins(question.time);
+      if (gap < 0 || gap > 45) break;
+      if (reply.sender === question.sender) continue;
+      const shared = MICRO_TOPICS.filter(t =>
+        !['hurt', 'stress', 'affection', 'banter', 'scolding', 'repair'].includes(t.key) &&
+        t.re.test(question.text || '') && t.re.test(reply.text || ''));
+      if (shared.length) {
+        const topic = shared.sort((a, b) => b.weight - a.weight)[0];
+        const score = topic.weight + (j === i + 1 ? .3 : 0) + (gap <= 10 ? .2 : 0);
+        if (!best || score > best.score) best = { question, reply, topic, gap, score };
+      }
+      // Only the next other speaker's message is a candidate.
+      break;
+    }
+  }
+  return best;
+}
+
+// Topic changes need repeated evidence on each side of the day.
+function findTopicTransition(dayMsgs) {
+  if (dayMsgs.length < 8) return null;
+  const topics = MICRO_TOPICS.filter(t => !['hurt', 'stress', 'affection', 'banter', 'scolding', 'repair'].includes(t.key));
+  const midpoint = Math.floor(dayMsgs.length / 2);
+  const dominant = (part) => topics.map(t => ({ topic: t, count: part.filter(m => t.re.test(m.text || '')).length }))
+    .filter(t => t.count >= 2)
+    .sort((a, b) => b.count - a.count || b.topic.weight - a.topic.weight)[0];
+  const early = dominant(dayMsgs.slice(0, midpoint));
+  const late = dominant(dayMsgs.slice(midpoint));
+  if (!early || !late || early.topic.key === late.topic.key) return null;
+  return { early: early.topic, late: late.topic, at: dayMsgs[midpoint].time };
+}
+
 function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics) {
   const personMsgs = dayMsgs.filter((m) => m.sender === personName);
   if (!personMsgs.length) {
@@ -499,14 +540,10 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
   const started = dayMsgs[0]?.sender === personName;
   const opener = started ? `opened at ${dayMsgs[0].time}` : `replied after ${otherName}`;
 
-  const delta = metrics.lenDeltaPct;
   const style = avgLen > 78 ? 'longer, detailed messages'
-    : avgLen < 22 ? 'rapid, short pings'
     : (metrics.maxBurstSender === personName && metrics.maxBurstLen >= 4) ? `multi-text runs (up to ${metrics.maxBurstLen} straight)`
-    : delta >= 35 ? 'wordier notes than usual'
-    : delta <= -30 ? 'terser replies than usual'
-    : metrics.replyPace === 'instant' ? 'quick ping-pong replies'
-    : 'steady everyday replies';
+    : avgLen < 22 ? 'short messages'
+    : 'medium-length messages';
 
   const topTheme = hits[0];
   const quotes = pickQuotesForPerson(dayMsgs, personName, topTheme?.re, 2, usedQuotes, archiveCtx, dayIdx);
@@ -545,6 +582,10 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
     : (extra.length ? `${extra.join(', ')}.` : '');
 
   return [s1, q1, s2].filter(Boolean).join(' ');
+}
+
+function displayShortTopic(theme, mode) {
+  return theme.key === 'affection' && mode === 'family' ? 'family care' : theme.label;
 }
 
 function pickUniqueToneTag(themeHits, dayMsgs, metrics, volRatio, hasShift, mode, entities, archiveCtx, date) {
@@ -592,6 +633,12 @@ function pickUniqueToneTag(themeHits, dayMsgs, metrics, volRatio, hasShift, mode
   });
 
   let chosen = pool[0];
+  // A handful of messages cannot establish a sustained rhythm.
+  if (dayMsgs.length <= 3) {
+    const label = themeHits[0] ? displayShortTopic(themeHits[0], mode) : '';
+    const prefix = dayMsgs.length === 1 ? (mode === 'solo' ? 'One note' : 'One message') : 'Brief exchange';
+    chosen = label ? `${prefix} · ${label}` : prefix;
+  }
   // Guarantee adjacent-day uniqueness even on 100-day archives that exhaust a pool
   if (chosen === lastTitle || (titleCounts.get(chosen) || 0) >= 2) {
     const suffix = entities[0] ? `(${entities[0]})` : `· ${metrics.peakWindow.part}`;
@@ -699,16 +746,20 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
     .sort((a, b) => (b.n * Math.max(0.5, Math.abs(b.weight))) - (a.n * Math.max(0.5, Math.abs(a.weight))));
 
   const mid = Math.floor(total / 2);
-  const firstWarm = dayMsgs.slice(0, mid).some((m) => /love|miss|proud|haha|😂|🥹/i.test(m.text));
-  const lateTense = dayMsgs.slice(mid).some((m) => /\b(?:annoying|dry|upset|hurt|quiet|cold)\b/i.test(m.text) && !PLAYFUL_RE.test(m.text) && !hasPositiveOverride(m.text, phraseOverrides));
-  const hasShift = mode !== 'solo' && total >= 6 && firstWarm && lateTense;
+  const firstWarm = dayMsgs.slice(0, mid).some((m) => /\b(?:love|miss|proud|haha+)\b|😂|🥹/i.test(m.text));
+  const lateTense = dayMsgs.slice(mid).filter((m) => /\b(?:annoying|upset|hurt|angry|gussa|naraz|jhagda|ignored)\b/i.test(m.text) && !PLAYFUL_RE.test(m.text) && !hasPositiveOverride(m.text, phraseOverrides));
+  const hasShift = mode !== 'solo' && total >= 6 && firstWarm && lateTense.length >= 2;
 
   const volRatio = archiveAvg > 0 ? total / archiveAvg : 1;
   const entities = extractDayEntities(dayMsgs);
 
   // Hinglish phrase-level gloss hint (e.g. "a UPI/payment exchange", "playful scolding & teasing")
-  const joinedDay = dayMsgs.map((m) => m.text).join(' ');
-  const glossHit = HINGLISH_PHRASE_GLOSSES.find((g) => g.re.test(joinedDay));
+  // Match a gloss within a message about the leading topic, rather than the
+  // first Hindi phrase anywhere in the day.
+  const glossHit = themeHits[0] && dayMsgs
+    .filter(m => themeHits[0].re.test(m.text || ''))
+    .map(m => HINGLISH_PHRASE_GLOSSES.find(g => g.re.test(m.text || '')))
+    .find(Boolean);
 
   // Initial score (recomputed cleanly against exact chat baselines in parser.js when available)
   const interimMatrices = computeDayMatrices(metrics, total, {
@@ -755,13 +806,22 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
   const readingParts = [
     mode === 'solo' ? soloOpeners[seedOpen % soloOpeners.length] : duoOpeners[seedOpen % duoOpeners.length],
   ];
-  if (dayWords.length) {
-    readingParts.push(`Recurring words: ${dayWords.join(', ')}.`);
+  const exchange = mode !== 'solo' ? findTopicExchange(dayMsgs) : null;
+  if (total <= 3) {
+    readingParts.push('This is a short snapshot, so it cannot establish a usual pattern.');
+  } else if (exchange) {
+    readingParts.push(`${exchange.question.sender} asked about ${displayThemeLabel(exchange.topic)} at ${exchange.question.time}; ${exchange.reply.sender}'s next message at ${exchange.reply.time} mentioned the same topic.`);
+  } else if (dayWords.length) {
+    readingParts.push(`Repeated words in the messages: ${dayWords.join(', ')}.`);
   }
   if (metrics.maxGapMins >= 120 && metrics.gapWho && mode !== 'solo') {
     readingParts.push(`Longest quiet pause was ~${Math.round(metrics.maxGapMins / 60)}h before ${metrics.gapWho} picked it back up at ${metrics.gapAt}.`);
   }
-  if (hasShift) readingParts.push('Tone grew noticeably cooler later in the day.');
+  if (hasShift) readingParts.push('Warm words appeared in the first half; several later messages used words associated with frustration.');
+  const transition = findTopicTransition(dayMsgs);
+  if (transition) {
+    readingParts.push(`The earlier messages focused more on ${displayThemeLabel(transition.early)}; after roughly ${transition.at}, ${displayThemeLabel(transition.late)} appeared more often.`);
+  }
   if (keyQuote) {
     const qClean = cleanQuote(keyQuote.m.text, 100);
     if (!contexts[qClean]) contexts[qClean] = buildContextSlice(dayMsgs, keyQuote.idx, youName, partnerName);

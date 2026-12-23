@@ -1,3 +1,4 @@
+import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
   parseUploadedFiles,
   parseFromUrl,
@@ -6,8 +7,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=120';
-import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=120';
+} from './parser.js?v=123';
+import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=123';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -15,7 +16,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=120';
+import { askOracle } from './oracle.js?v=123';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=119';
 
@@ -437,6 +438,10 @@ function hydrateArchive(skel, rawMessages = []) {
     skel.discoveredPatterns = res.discovered;
     skel.verdict = res.verdict;
     skel.meta.mode = res.mode;
+  }
+  if (rawMessages.length && skel.chaptersVersion !== CHAPTERS_VERSION) {
+    skel.conversationChapters = buildConversationChapters(rawMessages);
+    skel.chaptersVersion = CHAPTERS_VERSION;
   }
   return skel;
 }
@@ -1832,6 +1837,29 @@ function eraIllustration(kind) {
   return '';
 }
 
+function renderConversationChapters(chapters = []) {
+  if (!chapters.length) return '';
+  return `<section class="poster-band chapter-band reveal-card" aria-label="Conversation threads">
+    <div class="band-head">
+      <span class="band-kicker">From your messages</span>
+      <h2 class="band-title">Threads through the chat</h2>
+      <p class="card-sub">Recurring words and topics, with examples from different days. Open a date to see its full context.</p>
+    </div>
+    <div class="chapter-grid">${chapters.map(c => `
+      <article class="chapter-card">
+        <div class="chapter-meta">${c.kind === 'phrase' ? 'Repeated wording' : 'Recurring topic'} · ${c.dayCount} days</div>
+        <h3>${esc(c.title)}</h3>
+        <p class="chapter-summary">Appears in ${c.count.toLocaleString()} messages across ${c.dayCount} days${c.speakerCount > 1 ? ` from ${c.speakerCount} speakers` : ''}.</p>
+        ${c.examples.map((ex, i) => `
+          <div class="chapter-example">
+            <div class="chapter-example-head"><button type="button" class="date-chip" data-jump="${esc(ex.message.date)}">${esc(ex.message.date)} ↗</button><span>Example ${i + 1}</span></div>
+            <p><strong>${esc(ex.message.sender)} · ${esc(ex.message.time)}</strong> “${esc(ex.message.text)}”</p>
+            ${ex.next ? `<p class="chapter-next"><strong>Next from ${esc(ex.next.sender)} · ${esc(ex.next.time)}</strong> “${esc(ex.next.text)}”</p>` : ''}
+          </div>`).join('')}
+      </article>`).join('')}</div>
+  </section>`;
+}
+
 /* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
 function renderStory() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
@@ -1883,6 +1911,8 @@ function renderStory() {
         <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Typical reply time</div></div>
       </div>
     </section>
+
+    ${renderConversationChapters(s.conversationChapters)}
 
     ${(() => {
       // Band 2: Era / Vibe Strip (Early / Middle / Latest)
@@ -2785,6 +2815,23 @@ function renderOracle() {
 
 /* ---------- Event Binding ---------- */
 function bindDashboardEvents() {
+  // Track the light inside each Story tile without moving its hit area.
+  if (window.matchMedia?.('(hover: hover) and (pointer: fine)').matches &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    appEl.querySelectorAll('.wrapped-stat').forEach(tile => {
+      tile.addEventListener('pointermove', e => {
+        if (e.pointerType === 'touch') return;
+        const r = tile.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        tile.style.setProperty('--tile-x', `${(e.clientX - r.left) / r.width * 100}%`);
+        tile.style.setProperty('--tile-y', `${(e.clientY - r.top) / r.height * 100}%`);
+      }, { passive: true });
+      tile.addEventListener('pointerleave', () => {
+        tile.style.removeProperty('--tile-x');
+        tile.style.removeProperty('--tile-y');
+      });
+    });
+  }
   const inpSearch = document.getElementById('inp-search');
   if (inpSearch) inpSearch.oninput = (e) => {
     const pos = e.target.selectionStart;

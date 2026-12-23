@@ -3962,3 +3962,116 @@ button.stat-card:focus-visible,
   .verdict-tilt-frame { transform: none !important; }
   .heat-cube::before, .heat-cube::after { transition: none; }
 }
+
+.chapter-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(310px, 100%), 1fr)); gap: 14px; }
+.chapter-card { min-width: 0; padding: 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-solid); }
+.chapter-meta { font-size: 11px; font-weight: 700; color: var(--accent); }
+.chapter-card h3 { margin: 5px 0; font: 750 21px var(--font-display); color: var(--text); overflow-wrap: anywhere; }
+.chapter-summary, .chapter-example p { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.chapter-summary { margin: 0 0 12px; }
+.chapter-example { border-top: 1px solid var(--border); padding: 10px 0 2px; }
+.chapter-example-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.chapter-example-head span { font-size: 11px; color: var(--muted); }
+.chapter-example p { margin: 6px 0; overflow-wrap: anywhere; }
+.chapter-example strong { color: var(--text); font-size: 11px; }
+.chapter-next { padding-left: 10px; border-left: 2px solid var(--accent-soft); }
+
+/* Theme finishes */
+[data-theme="anime"] {
+  --finish-light: 255, 255, 255;
+  --finish-edge: rgba(201, 91, 151, .24);
+  --finish-glow: rgba(236, 72, 153, .19);
+}
+[data-theme="bubblegum"] {
+  --finish-light: 255, 255, 255;
+  --finish-edge: rgba(210, 93, 39, .28);
+  --finish-glow: rgba(255, 107, 43, .20);
+}
+[data-theme="cafe"] {
+  --finish-light: 255, 238, 207;
+  --finish-edge: rgba(242, 204, 143, .28);
+  --finish-glow: rgba(224, 122, 95, .22);
+}
+
+/* Sakura uses a fine paper edge and a translucent wash. */
+[data-theme="anime"] .wrapped-poster,
+[data-theme="anime"] .poster-band:not(.open-band),
+[data-theme="anime"] .verdict-poster-card,
+[data-theme="anime"] .quiz-deck-card {
+  border: 1px solid rgba(211, 126, 174, .32);
+  background-color: #fffafd;
+  box-shadow: 0 16px 38px -22px rgba(130, 52, 105, .30),
+    inset 0 1px 0 rgba(255,255,255,.95);
+}
+[data-theme="anime"] .wrapped-poster {
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(244,114,182,.18), transparent 48%),
+    radial-gradient(ellipse at 0% 100%, rgba(147,197,253,.16), transparent 45%);
+}
+[data-theme="anime"] .wrapped-title,
+[data-theme="anime"] .verdict-title {
+  letter-spacing: -.045em;
+}
+
+/* Bubblegum uses offset ink edges and warm printed color. */
+[data-theme="bubblegum"] .wrapped-poster,
+[data-theme="bubblegum"] .poster-band:not(.open-band),
+[data-theme="bubblegum"] .verdict-poster-card,
+[data-theme="bubblegum"] .quiz-deck-card {
+  border: 1px solid rgba(117, 66, 42, .19);
+  background-color: #fffaf3;
+  box-shadow: 0 16px 32px -23px rgba(94, 48, 35, .34),
+    3px 3px 0 rgba(255, 107, 43, .12), inset 0 1px 0 #fff;
+}
+[data-theme="bubblegum"] .wrapped-poster {
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(255, 107, 43, .19), transparent 46%),
+    radial-gradient(ellipse at 0% 100%, rgba(185,246,195,.25), transparent 45%);
+}
+[data-theme="bubblegum"] .band-kicker,
+[data-theme="bubblegum"] .chapter-meta {
+  color: #a43c13;
+}
+
+/* Moving glass light stays inside the tile and never intercepts input. */
+.wrapped-stat {
+  isolation: isolate;
+  --tile-x: 50%;
+  --tile-y: 20%;
+  transition: border-color 220ms ease, box-shadow 220ms ease, background-color 220ms ease;
+}
+.view-shell[data-view="story"] .wrapped-stat { animation-fill-mode: backwards; }
+.wrapped-stat::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  background: radial-gradient(ellipse at var(--tile-x) var(--tile-y),
+    rgba(var(--finish-light), .85), var(--finish-glow) 38%, transparent 75%);
+}
+[data-theme="cafe"] .wrapped-stat::after {
+  background: radial-gradient(ellipse at var(--tile-x) var(--tile-y),
+    rgba(var(--finish-light), .19), var(--finish-glow) 38%, transparent 75%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .wrapped-stat:hover {
+    transform: none;
+    border-color: var(--finish-edge);
+    box-shadow: 0 8px 22px -12px var(--finish-glow), inset 0 1px 0 rgba(var(--finish-light), .55);
+  }
+  .wrapped-stat:hover::after { opacity: 1; }
+  .verdict-stage:hover .verdict-glare {
+    mix-blend-mode: normal;
+    background: radial-gradient(ellipse at var(--mx, 50%) var(--my, 24%),
+      rgba(var(--finish-light), .23), transparent 47%);
+  }
+  .verdict-stage:hover .verdict-poster-card {
+    box-shadow: 0 22px 50px -25px var(--finish-glow), inset 0 1px 0 rgba(var(--finish-light), .6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wrapped-stat, .wrapped-stat::after { transition: none; }
+  .verdict-tilt-frame { transform: none !important; }
+}
