@@ -52,3 +52,27 @@ test('a topic transition is supported by repeated messages in both halves', () =
   ]);
   assert.match(day.reading, /earlier messages focused more on food.*work & exams/i);
 });
+
+test('person readings cite the other speaker’s actual nearby turn', () => {
+  const day = read([
+    '[04/06/26, 18:00:00] Asha: chai pe milna hai?',
+    '[04/06/26, 18:03:00] Kabir: chai at the station stall',
+    '[04/06/26, 18:10:00] Asha: bring your notebook please',
+    '[04/06/26, 18:12:00] Kabir: notebook packed for class'
+  ]);
+  assert.match(day.you_text, /Asha asked at 18:00; Kabir next wrote at 18:03: 'chai at the station stall'/);
+  assert.match(day.partner_text, /Kabir's message at 18:03 followed Asha's question: 'chai pe milna hai\?'/);
+  assert.ok(day.contexts['chai at the station stall']);
+  assert.ok(day.contexts['chai pe milna hai?']);
+});
+
+test('unrelated next turns are not linked in personal readings', () => {
+  const day = read([
+    '[04/06/26, 18:00:00] Asha: chai pe milna hai?',
+    '[04/06/26, 18:03:00] Kabir: assignment deadline tomorrow',
+    '[04/06/26, 18:05:00] Asha: project notes ready',
+    '[04/06/26, 18:08:00] Kabir: okay noted'
+  ]);
+  assert.doesNotMatch(day.you_text, /Kabir next wrote/);
+  assert.doesNotMatch(day.partner_text, /followed Asha's question/);
+});

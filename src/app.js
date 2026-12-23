@@ -1,3 +1,4 @@
+import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
   parseUploadedFiles,
@@ -7,8 +8,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=123';
-import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=123';
+} from './parser.js?v=124';
+import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=124';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -16,7 +17,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=123';
+import { askOracle } from './oracle.js?v=124';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=119';
 
@@ -1508,10 +1509,28 @@ function renderLanding() {
       render();
     }
   });
-  document.getElementById('btn-resume')?.addEventListener('click', (e) => {
+  document.getElementById('btn-resume')?.addEventListener('click', async (e) => {
     e.stopPropagation();
     if (!state.savedArchive?.skeleton) return;
-    const rawMsgs = state.savedArchive.messages || [];
+    let rawMsgs = state.savedArchive.messages || [];
+    let namesRecovered = false;
+    const recovery = recoverInstagramNames(rawMsgs);
+    if (recovery.suggestions.length) {
+      const old = state.savedArchive.skeleton.meta;
+      const lookup = name => recovery.suggestions.find(x => x.original === name)?.name || name;
+      try {
+        const rebuilt = await runWorkerBuild({ messages: recovery.messages,
+          youName: lookup(old.youName), partnerName: lookup(old.partnerName),
+          modeOverride: old.modeOverride || 'auto', partnerFilter: 'all',
+          phraseOverrides: old.phraseOverrides || {} });
+        rawMsgs = recovery.messages;
+        state.savedArchive.skeleton = rebuilt;
+        state.savedArchive.messages = rawMsgs;
+        namesRecovered = true;
+      } catch {
+        // The saved reading remains available if rebuilding fails.
+      }
+    }
     const beforeCat = state.savedArchive.skeleton?.verdict?.category;
     const beforeVer = state.savedArchive.skeleton?.verdict?.version;
     state.skeleton = hydrateArchive(state.savedArchive.skeleton, rawMsgs);
@@ -1521,7 +1540,7 @@ function renderLanding() {
       messages: rawMsgs,
       mediaIndex: state.savedArchive.mediaIndex || createLazyMediaIndex(),
     };
-    if (beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
+    if (namesRecovered || beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
       saveArchive(state.skeleton, rawMsgs, state.savedArchive.mediaIndex).catch(() => {});
     }
     render();
@@ -1863,6 +1882,7 @@ function renderConversationChapters(chapters = []) {
 /* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
 function renderStory() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
+  const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
   const peakHr = peakArchiveHour(s.story.hourly);
@@ -1895,10 +1915,12 @@ function renderStory() {
           <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</div>
           <h1 class="wrapped-title"><span class="hl-a">${esc(s.meta.youName)}</span> &amp; <span class="hl-b">${esc(s.meta.partnerName)}</span> — Story</h1>
           <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(mm.title)} · ${esc(mm.desc)}</p>
+          ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
           <div class="mode-strip">
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
+            ${state.parsed?.messages?.length && s.meta.youName !== s.meta.partnerName ? '<button type="button" class="btn-ghost" data-edit-names>Edit chat names</button>' : ''}
           </div>
         </div>
         <div class="wrapped-emoji-hero die-cut" aria-hidden="true">${verdict3dHtml(s.verdict?.id || 'locked', mm.emoji, 'verdict-3d-emoji verdict-3d-lg')}</div>
@@ -3358,6 +3380,68 @@ function render() {
   renderMuseDrawer();
   bindDashboardEvents();
 }
+
+/* Names can be corrected after import. Rebuild all readings with the same names. */
+const nameDialog = document.createElement('dialog');
+nameDialog.className = 'name-dialog';
+nameDialog.setAttribute('aria-labelledby', 'name-dialog-title');
+nameDialog.innerHTML = `
+  <form id="name-edit-form">
+    <h2 id="name-dialog-title">Edit chat names</h2>
+    <p>Choose the names shown throughout your Story, timeline and quiz.</p>
+    <label>Your name <input name="you" maxlength="60" required autocomplete="off"></label>
+    <label>Other person <input name="partner" maxlength="60" required autocomplete="off"></label>
+    <p class="name-edit-error" role="alert"></p>
+    <div class="row-gap"><button type="button" class="btn-ghost" data-close-names>Cancel</button>
+      <button type="submit" class="btn-primary">Save names</button></div>
+  </form>`;
+document.body.appendChild(nameDialog);
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-edit-names]') || !state.skeleton || !state.parsed?.messages?.length) return;
+  const form = nameDialog.querySelector('form');
+  form.elements.you.value = state.skeleton.meta.youName;
+  form.elements.partner.value = state.skeleton.meta.partnerName;
+  nameDialog.querySelector('.name-edit-error').textContent = '';
+  nameDialog.showModal();
+});
+nameDialog.querySelector('[data-close-names]').onclick = () => nameDialog.close();
+nameDialog.querySelector('form').onsubmit = async e => {
+  e.preventDefault();
+  const form = e.currentTarget, error = nameDialog.querySelector('.name-edit-error');
+  const you = form.elements.you.value.trim(), partner = form.elements.partner.value.trim();
+  const old = state.skeleton.meta;
+  const otherNames = new Set(state.parsed.messages.map(m => m.sender)
+    .filter(n => n !== old.youName && n !== old.partnerName));
+  if (!you || !partner || you.toLocaleLowerCase() === partner.toLocaleLowerCase() ||
+      [...otherNames].some(n => [you, partner].some(v => v.toLocaleLowerCase() === n.toLocaleLowerCase()))) {
+    error.textContent = 'Use two distinct names that do not match another participant.';
+    return;
+  }
+  const messages = state.parsed.messages.map(m => {
+    const sender = m.sender === old.youName ? you : m.sender === old.partnerName ? partner : m.sender;
+    if (sender === m.sender) return m;
+    const { nameRecoveryReason, ...rest } = m;
+    return { ...rest, originalSender: m.originalSender || m.sender, sender };
+  });
+  const submit = form.querySelector('[type="submit"]');
+  submit.disabled = true;
+  try {
+    const skeleton = await runWorkerBuild({ messages, youName: you, partnerName: partner,
+      modeOverride: state.modeOverride || 'auto', partnerFilter: 'all', phraseOverrides: state.phraseOverrides });
+    state.parsed.messages = messages;
+    state.skeleton = skeleton;
+    state.participants = detectParticipants(messages);
+    state.partnerFilter = 'all';
+    state.oracleLog = [];
+    nameDialog.close();
+    render();
+    await saveArchive(skeleton, messages, state.parsed.mediaIndex);
+  } catch {
+    if (nameDialog.open) error.textContent = 'Could not rebuild the reading. Please try again.';
+  } finally {
+    submit.disabled = false;
+  }
+};
 
 /* ---------- Global Wiring ---------- */
 renderThemePopover();

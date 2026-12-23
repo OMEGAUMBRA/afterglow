@@ -8,7 +8,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=123';
+} from './psych-engine.js?v=124';
 
 const STOP = STOP_WORDS;
 
@@ -483,8 +483,8 @@ function computeDayMetrics(dayMsgs, fullDayMsgs, youName, partnerName, archiveCt
 
 // Find an observable exchange without assuming the reply resolved the question.
 // A shared topic is required, so adjacent but unrelated messages are not linked.
-function findTopicExchange(dayMsgs) {
-  let best = null;
+function findTopicExchanges(dayMsgs) {
+  const exchanges = [];
   for (let i = 0; i < dayMsgs.length - 1; i++) {
     const question = dayMsgs[i];
     if (!/[?]/.test(question.text || '') && !/\b(?:kya|kab|kaise|kyun|kyu|kitne|kitni|kahan)\b/i.test(question.text || '')) continue;
@@ -499,13 +499,13 @@ function findTopicExchange(dayMsgs) {
       if (shared.length) {
         const topic = shared.sort((a, b) => b.weight - a.weight)[0];
         const score = topic.weight + (j === i + 1 ? .3 : 0) + (gap <= 10 ? .2 : 0);
-        if (!best || score > best.score) best = { question, reply, topic, gap, score };
+        exchanges.push({ question, reply, topic, gap, score, questionIdx: i, replyIdx: j });
       }
       // Only the next other speaker's message is a candidate.
       break;
     }
   }
-  return best;
+  return exchanges.sort((a, b) => b.score - a.score || a.questionIdx - b.questionIdx);
 }
 
 // Topic changes need repeated evidence on each side of the day.
@@ -522,7 +522,7 @@ function findTopicTransition(dayMsgs) {
   return { early: early.topic, late: late.topic, at: dayMsgs[midpoint].time };
 }
 
-function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics) {
+function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics, exchanges = []) {
   const personMsgs = dayMsgs.filter((m) => m.sender === personName);
   if (!personMsgs.length) {
     return `${personName} stayed quiet today while ${otherName} sent ${dayMsgs.length} messages.`;
@@ -581,7 +581,23 @@ function buildPersonNarrative(personName, otherName, dayMsgs, youName, partnerNa
     ? `Later (${quotes[1].m.time}): '${cleanQuote(quotes[1].m.text, 95)}'${extra.length ? ` · ${extra.join(', ')}` : ''}.`
     : (extra.length ? `${extra.join(', ')}.` : '');
 
-  return [s1, q1, s2].filter(Boolean).join(' ');
+  const asked = exchanges.filter(e => e.question.sender === personName);
+  const followed = exchanges.filter(e => e.reply.sender === personName);
+  const personalExchange = asked[0] || followed[0];
+  let exchangeLine = '';
+  if (personalExchange && mode !== 'solo') {
+    const initiated = personalExchange.question.sender === personName;
+    const counterpart = initiated ? personalExchange.reply : personalExchange.question;
+    const idx = initiated ? personalExchange.replyIdx : personalExchange.questionIdx;
+    const quote = cleanQuote(counterpart.text, 95);
+    if (!contexts[quote]) contexts[quote] = buildContextSlice(dayMsgs, idx, youName, partnerName);
+    const topic = personalExchange.topic.key === 'affection' && mode === 'family'
+      ? 'family care & warmth' : personalExchange.topic.label;
+    exchangeLine = initiated
+      ? `On ${topic}, ${personName} asked at ${personalExchange.question.time}; ${counterpart.sender} next wrote at ${counterpart.time}: '${quote}'.`
+      : `On ${topic}, ${personName}'s message at ${personalExchange.reply.time} followed ${counterpart.sender}'s question: '${quote}'.`;
+  }
+  return [s1, q1, exchangeLine, s2].filter(Boolean).join(' ');
 }
 
 function displayShortTopic(theme, mode) {
@@ -775,9 +791,10 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
   const pickedTag = pickUniqueToneTag(themeHits, dayMsgs, metrics, volRatio, hasShift, mode, entities, archiveCtx, dayMsgs[0]?.date || '');
   const tone_tag = pickedTag.title;
 
+  const exchanges = mode !== 'solo' ? findTopicExchanges(dayMsgs) : [];
   const usedQuotes = new Set();
-  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics);
-  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics);
+  const you_text = buildPersonNarrative(youName, partnerName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics, exchanges);
+  const partner_text = buildPersonNarrative(partnerName, youName, dayMsgs, youName, partnerName, contexts, usedQuotes, mode, phraseOverrides, archiveCtx, dayIdx, metrics, exchanges);
 
   const otherName = metrics.openerName === youName ? partnerName : youName;
   const paceNote = volRatio >= 1.5 ? `${volRatio.toFixed(1)}× busier than usual` : volRatio <= 0.55 ? 'quieter than usual' : 'around your normal pace';
@@ -806,7 +823,7 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
   const readingParts = [
     mode === 'solo' ? soloOpeners[seedOpen % soloOpeners.length] : duoOpeners[seedOpen % duoOpeners.length],
   ];
-  const exchange = mode !== 'solo' ? findTopicExchange(dayMsgs) : null;
+  const exchange = exchanges[0] || null;
   if (total <= 3) {
     readingParts.push('This is a short snapshot, so it cannot establish a usual pattern.');
   } else if (exchange) {

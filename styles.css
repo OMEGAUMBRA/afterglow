@@ -4075,3 +4075,119 @@ button.stat-card:focus-visible,
   .wrapped-stat, .wrapped-stat::after { transition: none; }
   .verdict-tilt-frame { transform: none !important; }
 }
+
+/* Bubblegum controls use a warm tint, with a stronger selected state. */
+[data-theme="bubblegum"] {
+  --tab-tint: #ffeadb;
+  --tab-line: rgba(183, 85, 42, .20);
+  --tab-hover: #ffdcc2;
+  --tab-selected: #b94219;
+  --tab-selected-ink: #fff9f3;
+}
+[data-theme="bubblegum"] :is(.dock-nav, .seg-group, .mobile-dock) {
+  background: #ffe5d2;
+  border-color: var(--tab-line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 6px 18px -12px rgba(135,67,35,.28);
+}
+[data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill):not(.active) {
+  background: var(--tab-tint);
+  color: #64402f;
+}
+[data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill):not(.active):is(:hover, :focus-visible) {
+  background: var(--tab-hover);
+  color: #492718;
+}
+[data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill).active {
+  background: var(--tab-selected);
+  color: var(--tab-selected-ink);
+  border-color: var(--tab-selected);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 4px 10px -5px rgba(115,40,12,.55);
+}
+[data-theme="bubblegum"] :is(.dock-btn, .dock-chip, .dock-select) {
+  background: var(--tab-tint);
+  border-color: var(--tab-line);
+  color: #563524;
+}
+[data-theme="bubblegum"] .dock-select option { background: #fff0e3; color: #492718; }
+
+/* Layered printed edges and enamel centers for the award stickers. */
+.award-sticker {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 16px 20px 15px;
+  border: 1px solid color-mix(in srgb, var(--st-c, var(--accent)) 38%, var(--border));
+  border-radius: 20px;
+  background: linear-gradient(150deg,
+    color-mix(in srgb, var(--st-c, var(--accent)) 10%, var(--surface-solid)),
+    var(--surface-solid) 68%);
+  box-shadow: 0 0 0 3px var(--surface-solid),
+    0 0 0 4px color-mix(in srgb, var(--st-c, var(--accent)) 38%, transparent),
+    0 12px 22px -13px rgba(29,22,36,.30);
+}
+.award-sticker::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border: 1px solid color-mix(in srgb, var(--st-c, var(--accent)) 20%, transparent);
+  border-radius: 15px;
+  pointer-events: none;
+  z-index: -1;
+}
+.award-emo {
+  display: grid;
+  place-items: center;
+  width: 53px;
+  height: 53px;
+  border-radius: 17px;
+  font-size: 32px;
+  background: radial-gradient(circle at 28% 16%, rgba(255,255,255,.80),
+    color-mix(in srgb, var(--st-c, var(--accent)) 24%, var(--surface-solid)) 72%);
+  border: 1px solid color-mix(in srgb, var(--st-c, var(--accent)) 32%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.72), 0 4px 8px -5px var(--st-c, var(--accent));
+}
+.award-sticker:hover, .award-sticker:focus-visible {
+  transform: rotate(0deg) translateY(-4px);
+  box-shadow: 0 0 0 3px var(--surface-solid),
+    0 0 0 4px var(--st-c, var(--accent)),
+    0 18px 30px -14px rgba(29,22,36,.35);
+}
+.stamp-pick {
+  background: color-mix(in srgb, var(--accent-soft) 35%, var(--surface-solid));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.32), 0 2px 5px -3px var(--border-strong);
+}
+.vc-stk {
+  opacity: .58;
+  filter: drop-shadow(0 2px 2px rgba(30,22,30,.18));
+}
+@media (prefers-reduced-motion: reduce) {
+  .award-sticker, .stamp-pick { transition: none; }
+  .vc-stk { animation: none; }
+}
+
+.name-dialog {
+  width: min(420px, calc(100% - 32px));
+  border: 1px solid var(--border-strong);
+  border-radius: 22px;
+  padding: 24px;
+  color: var(--text);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-lg);
+}
+.name-dialog::backdrop { background: rgba(28, 18, 30, .42); }
+.name-dialog h2 { margin: 0; font: 750 24px var(--font-display); }
+.name-dialog p { color: var(--muted); font-size: 14px; }
+.name-dialog label { display: grid; gap: 6px; margin: 14px 0; font-size: 13px; font-weight: 700; }
+.name-dialog input { width: 100%; padding: 10px 12px; border: 1px solid var(--border-strong);
+  border-radius: 10px; background: var(--surface-2); color: var(--text); font: inherit; }
+.name-dialog .name-edit-error { color: var(--rose); }
+.name-recovery-note {
+  display: inline-block;
+  margin: 4px 0 8px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+}
