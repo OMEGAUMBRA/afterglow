@@ -17,7 +17,7 @@ import {
 } from './ai-engine.js?v=29';
 import { askOracle } from './oracle.js?v=115';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
-import { initOneko } from './oneko.js?v=109';
+import { initOneko } from './oneko.js?v=118';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');

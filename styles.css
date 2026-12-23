@@ -238,6 +238,8 @@ a { color: var(--accent); }
   inset: 0;
   pointer-events: none;
   z-index: 0;
+  transform: translate3d(0, 0, 0);
+  contain: strict;
   background:
     radial-gradient(ellipse 68% 52% at 10% -5%, var(--aura-1), transparent 70%),
     radial-gradient(ellipse 58% 48% at 92% 8%, var(--aura-2), transparent 68%),
@@ -251,6 +253,8 @@ a { color: var(--accent); }
   pointer-events: none;
   z-index: 0;
   overflow: hidden;
+  transform: translate3d(0, 0, 0);
+  contain: strict;
 }
 
 .bg-pattern {
@@ -268,6 +272,9 @@ a { color: var(--accent); }
   background-repeat: no-repeat;
   background-size: cover;
   background-position: center;
+  transform: translate3d(0, 0, 0);
+  backface-visibility: hidden;
+  contain: strict;
   transition: opacity 0.35s ease, background-image 0.25s ease;
 }
 [data-theme="anime"] .theme-side-art {
@@ -281,9 +288,10 @@ a { color: var(--accent); }
   mix-blend-mode: multiply;
 }
 [data-theme="cafe"] .theme-side-art {
-  background-image: url('assets/bg-cafe.webp');
-  opacity: 0.68;
-  mix-blend-mode: lighten;
+  /* True 4K (3840x2160) alpha-transparent WebP — zero mix-blend-mode recomposite cost */
+  background-image: url('assets/bg-cafe.webp?v=118');
+  opacity: 0.48;
+  mix-blend-mode: normal;
 }
 
 /* Ruled Anime School Notebook lines */
@@ -308,11 +316,13 @@ a { color: var(--accent); }
 }
 
 /* Ambient Floating CSS Particles (Sakura Petals / Bubbles / Warm Motes) */
-.bg-particles { position: absolute; inset: 0; overflow: hidden; }
+.bg-particles { position: absolute; inset: 0; overflow: hidden; contain: layout style; }
 .bg-particles span {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+  will-change: transform, opacity;
+  backface-visibility: hidden;
 }
 
 /* Falling sakura petals in Anime mode */
@@ -349,14 +359,14 @@ a { color: var(--accent); }
   height: 10px;
 }
 
-/* Warm floating golden motes in Cozy Café mode */
+/* Warm floating golden motes in Cozy Café mode (radial-gradient avoids per-frame box-shadow blur!) */
 [data-theme="cafe"] .bg-particles span {
-  width: 5px;
-  height: 5px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #f2cc8f;
-  box-shadow: 0 0 8px rgba(242, 204, 143, 0.45);
-  opacity: 0.34;
+  background: radial-gradient(circle, rgba(242, 204, 143, 0.95) 0%, rgba(242, 204, 143, 0.38) 36%, transparent 72%);
+  box-shadow: none;
+  opacity: 0.42;
   animation: floatDust ease-in-out infinite;
 }
 
@@ -378,7 +388,7 @@ a { color: var(--accent); }
 .bg-particles span:nth-child(16) { left: 90%; top: 78%; animation-duration: 14s; animation-delay: 1.2s; }
 
 /* Cute Floating Outer-Margin Theme Stickers & Hearts */
-.ambient-stickers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.ambient-stickers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; contain: layout style; }
 .amb-stk {
   position: absolute;
   display: inline-flex;
@@ -386,20 +396,22 @@ a { color: var(--accent); }
   justify-content: center;
   font-size: 26px;
   opacity: 0.42;
-  filter: drop-shadow(0 6px 12px rgba(45, 27, 46, 0.14));
+  text-shadow: 0 6px 12px rgba(45, 27, 46, 0.14);
+  will-change: transform;
+  backface-visibility: hidden;
   animation: stickerDrift 5.4s ease-in-out infinite alternate;
   user-select: none;
 }
-.amb-stk.as-1 { left: 18px; top: 18%; transform: rotate(-12deg); animation-delay: 0s; font-size: 24px; }
-.amb-stk.as-2 { left: 28px; top: 54%; transform: rotate(9deg); animation-delay: -1.4s; font-size: 22px; }
-.amb-stk.as-3 { left: 16px; bottom: 14%; transform: rotate(-7deg); animation-delay: -2.6s; font-size: 26px; }
-.amb-stk.as-4 { right: 20px; top: 26%; transform: rotate(10deg); animation-delay: -0.8s; font-size: 26px; }
-.amb-stk.as-5 { right: 26px; top: 62%; transform: rotate(-10deg); animation-delay: -2.1s; font-size: 22px; }
-.amb-stk.as-6 { right: 18px; bottom: 16%; transform: rotate(8deg); animation-delay: -3.2s; font-size: 25px; }
-[data-theme="cafe"] .amb-stk { opacity: 0.34; filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.45)); }
+.amb-stk.as-1 { left: 18px; top: 18%; transform: translate3d(0, 0, 0) rotate(-12deg); animation-delay: 0s; font-size: 24px; }
+.amb-stk.as-2 { left: 28px; top: 54%; transform: translate3d(0, 0, 0) rotate(9deg); animation-delay: -1.4s; font-size: 22px; }
+.amb-stk.as-3 { left: 16px; bottom: 14%; transform: translate3d(0, 0, 0) rotate(-7deg); animation-delay: -2.6s; font-size: 26px; }
+.amb-stk.as-4 { right: 20px; top: 26%; transform: translate3d(0, 0, 0) rotate(10deg); animation-delay: -0.8s; font-size: 26px; }
+.amb-stk.as-5 { right: 26px; top: 62%; transform: translate3d(0, 0, 0) rotate(-10deg); animation-delay: -2.1s; font-size: 22px; }
+.amb-stk.as-6 { right: 18px; bottom: 16%; transform: translate3d(0, 0, 0) rotate(8deg); animation-delay: -3.2s; font-size: 25px; }
+[data-theme="cafe"] .amb-stk { opacity: 0.36; text-shadow: 0 6px 16px rgba(0, 0, 0, 0.45); }
 @keyframes stickerDrift {
-  0%   { transform: translateY(0) rotate(-8deg) scale(1); }
-  100% { transform: translateY(-10px) rotate(8deg) scale(1.08); }
+  0%   { transform: translate3d(0, 0, 0) rotate(-8deg) scale(1); }
+  100% { transform: translate3d(0, -10px, 0) rotate(8deg) scale(1.08); }
 }
 
 /* ---------- Shell & Main ---------- */
@@ -2682,8 +2694,8 @@ button.stat-card:focus-visible,
   50%      { opacity: 0.95; transform: scale(1.4); }
 }
 @keyframes floatDust {
-  0%, 100% { transform: translateY(0); opacity: 0.18; }
-  50%      { transform: translateY(-28px); opacity: 0.42; }
+  0%, 100% { transform: translate3d(0, 0, 0); opacity: 0.2; }
+  50%      { transform: translate3d(0, -28px, 0); opacity: 0.5; }
 }
 @keyframes emberRise {
   0%   { transform: translate3d(0, 40px, 0) scale(0.9); opacity: 0; }

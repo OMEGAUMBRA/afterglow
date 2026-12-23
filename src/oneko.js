@@ -34,8 +34,9 @@ export function initOneko() {
   nekoEl.id = 'oneko';
   nekoEl.setAttribute('aria-hidden', 'true');
   nekoEl.style.cssText = [
-    'width:32px', 'height:32px', 'position:fixed', 'pointer-events:none',
-    'image-rendering:pixelated', 'z-index:40',
+    'width:32px', 'height:32px', 'position:fixed', 'left:0', 'top:0', 'pointer-events:none',
+    'image-rendering:pixelated', 'z-index:40', 'will-change:transform',
+    'backface-visibility:hidden', 'contain:layout style paint',
     `background-image:url(${SKINS[skin]})`,
   ].join(';');
 
@@ -47,8 +48,13 @@ export function initOneko() {
   let idleTime = 0;
   let idleAnimation = null;
   let idleAnimationFrame = 0;
-  let lastTimestamp = 0;
+  let lastMoveTs = 0;
+  let lastSpriteTs = 0;
   let enabled = localStorage.getItem('ag_neko_v80') !== 'off';
+
+  const applyPos = () => {
+    nekoEl.style.transform = `translate3d(${(nekoPosX - 16).toFixed(1)}px, ${(nekoPosY - 16).toFixed(1)}px, 0)`;
+  };
 
   const setSprite = (name, frame) => {
     const list = SPRITE_SETS[name] || SPRITE_SETS.idle;
@@ -80,7 +86,25 @@ export function initOneko() {
     }
   };
 
-  const frame = () => {
+  // Classic 10Hz sprite animation decoupled from buttery 60/120fps GPU movement
+  const stepMovement = (dtMs) => {
+    const diffX = nekoPosX - mousePosX;
+    const diffY = nekoPosY - mousePosY;
+    const dist = Math.hypot(diffX, diffY);
+    if (dist < 44 || idleTime > 1) return;
+
+    const speedPerSec = 100; // matches original 10px per 100ms
+    const step = Math.min(dist - 40, speedPerSec * (dtMs / 1000));
+    if (step <= 0) return;
+
+    nekoPosX -= (diffX / dist) * step;
+    nekoPosY -= (diffY / dist) * step;
+    nekoPosX = Math.min(Math.max(16, nekoPosX), window.innerWidth - 16);
+    nekoPosY = Math.min(Math.max(16, nekoPosY), window.innerHeight - 16);
+    applyPos();
+  };
+
+  const stepSprite = () => {
     frameCount += 1;
     const diffX = nekoPosX - mousePosX;
     const diffY = nekoPosY - mousePosY;
@@ -104,14 +128,6 @@ export function initOneko() {
     if (diffX / dist > 0.5) dir += 'W';
     if (diffX / dist < -0.5) dir += 'E';
     setSprite(dir || 'idle', frameCount);
-
-    const speed = 10;
-    nekoPosX -= (diffX / dist) * speed;
-    nekoPosY -= (diffY / dist) * speed;
-    nekoPosX = Math.min(Math.max(16, nekoPosX), window.innerWidth - 16);
-    nekoPosY = Math.min(Math.max(16, nekoPosY), window.innerHeight - 16);
-    nekoEl.style.left = `${nekoPosX - 16}px`;
-    nekoEl.style.top = `${nekoPosY - 16}px`;
   };
 
   const onMove = (e) => {
@@ -121,16 +137,18 @@ export function initOneko() {
 
   const tick = (ts) => {
     if (!enabled) return;
-    if (!lastTimestamp) lastTimestamp = ts;
-    if (ts - lastTimestamp > 100) {
-      lastTimestamp = ts;
-      frame();
+    if (!lastMoveTs) { lastMoveTs = ts; lastSpriteTs = ts; }
+    const dt = Math.min(50, Math.max(0, ts - lastMoveTs));
+    lastMoveTs = ts;
+    stepMovement(dt);
+    if (ts - lastSpriteTs >= 100) {
+      lastSpriteTs = ts;
+      stepSprite();
     }
     requestAnimationFrame(tick);
   };
 
-  nekoEl.style.left = `${nekoPosX - 16}px`;
-  nekoEl.style.top = `${nekoPosY - 16}px`;
+  applyPos();
   nekoEl.style.display = enabled ? 'block' : 'none';
   document.body.appendChild(nekoEl);
   document.addEventListener('mousemove', onMove, { passive: true });
@@ -155,7 +173,8 @@ export function initOneko() {
         enabled = true;
         localStorage.setItem('ag_neko_v80', 'on');
         nekoEl.style.display = 'block';
-        lastTimestamp = 0;
+        lastMoveTs = 0;
+        lastSpriteTs = 0;
         requestAnimationFrame(tick);
       }
     },
@@ -164,7 +183,8 @@ export function initOneko() {
       localStorage.setItem('ag_neko_v80', enabled ? 'on' : 'off');
       nekoEl.style.display = enabled ? 'block' : 'none';
       if (enabled) {
-        lastTimestamp = 0;
+        lastMoveTs = 0;
+        lastSpriteTs = 0;
         requestAnimationFrame(tick);
       }
       return enabled;
