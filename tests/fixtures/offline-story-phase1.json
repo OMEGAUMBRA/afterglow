@@ -1,0 +1,4451 @@
+[
+  {
+    "id": "friends-01",
+    "split": "train",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-01",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-01",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Did you finish the lighthouse film?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-01",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Yes, the last scene was lovely.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-01",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Let’s watch the sequel on Saturday.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-01",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Saturday works.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "film",
+        "plans"
+      ]
+    }
+  },
+  {
+    "id": "friends-02",
+    "split": "train",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-02",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-02",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Who put salt in the tea?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-02",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Your genius friend did 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-02",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Never making you tea again haha.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "tea",
+        "humor"
+      ]
+    }
+  },
+  {
+    "id": "friends-03",
+    "split": "train",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-03",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-03",
+        "hour": 14,
+        "time": "14:00",
+        "text": "The bus is twenty minutes late.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-03",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I can wait with you.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-03",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, I am at the east stop.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "support",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "complaint",
+      "topics": [
+        "bus",
+        "waiting"
+      ]
+    }
+  },
+  {
+    "id": "friends-04",
+    "split": "train",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-04",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-04",
+        "hour": 14,
+        "time": "14:00",
+        "text": "One more chess game?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-04",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I need a break, talk tomorrow.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-04",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Sure, rest up.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "goodbye",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "goodbye",
+      "topics": [
+        "game",
+        "break"
+      ]
+    }
+  },
+  {
+    "id": "friends-05",
+    "split": "train",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-05",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-05",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I found the sketchbook under the sofa.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-05",
+        "hour": 14,
+        "time": "14:04",
+        "text": "It was there all week? haha",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-05",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Apparently so.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "good_news",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "good_news",
+      "topics": [
+        "sketchbook",
+        "drawings"
+      ]
+    }
+  },
+  {
+    "id": "friends-06",
+    "split": "dev",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-06",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-06",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Picnic at the lake tomorrow?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-06",
+        "hour": 14,
+        "time": "14:04",
+        "text": "The forecast says rain.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-06",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Then let’s meet at the indoor market.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "picnic",
+        "weather"
+      ]
+    }
+  },
+  {
+    "id": "friends-07",
+    "split": "dev",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-07",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-07",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Your shelf is a whole library now 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-07",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Membership is free for you.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-07",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Excellent, thanks.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-07",
+        "hour": 14,
+        "time": "14:12",
+        "text": "That market was crowded https://example.org/clip",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "books",
+        "joke"
+      ]
+    }
+  },
+  {
+    "id": "friends-08",
+    "split": "test",
+    "chatType": "friends",
+    "language": "English",
+    "date": "2025-01-08",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:00",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Are the balcony seats still available?",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Are the balcony seats still available?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:08",
+        "text": "B",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Only the early show has two seats.",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Only the early show has two seats.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:16",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Let’s take that one.",
+        "date": "2025-01-08",
+        "hour": 14,
+        "time": "14:20",
+        "text": "Let’s take that one.",
+        "isMediaOnly": false
+      }
+    ]
+  },
+  {
+    "id": "romantic-01",
+    "split": "train",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-09",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-09",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Thanks for making dinner.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-09",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I saved you the crispy potatoes.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-09",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Those are the best part 😂",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "thanks",
+      "topics": [
+        "dinner",
+        "cooking"
+      ]
+    }
+  },
+  {
+    "id": "romantic-02",
+    "split": "train",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-10",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-10",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I felt ignored when the call ended.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-10",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I’m sorry, the battery died.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-10",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Okay, can we talk after work?",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "apology",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "repair",
+      "topics": [
+        "call",
+        "apology"
+      ]
+    }
+  },
+  {
+    "id": "romantic-03",
+    "split": "train",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-11",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-11",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Want to walk by the river tonight?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-11",
+        "hour": 14,
+        "time": "14:04",
+        "text": "After eight works for me.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-11",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Meet at the bridge then.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "plan",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "walk",
+        "evening"
+      ]
+    }
+  },
+  {
+    "id": "romantic-04",
+    "split": "train",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-12",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-12",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I loved the note you left with the flowers.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-12",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I’m glad you found it.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-12",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thank you.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "affection",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "affection",
+      "topics": [
+        "flowers",
+        "note"
+      ]
+    }
+  },
+  {
+    "id": "romantic-05",
+    "split": "train",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-13",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-13",
+        "hour": 14,
+        "time": "14:00",
+        "text": "How did the appointment go?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-13",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I was nervous but it is done.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-13",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Want me to sit with you for a bit?",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "support",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "support",
+      "topics": [
+        "appointment",
+        "support"
+      ]
+    }
+  },
+  {
+    "id": "romantic-06",
+    "split": "dev",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-14",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-14",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Another dramatic playlist for breakfast? 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-14",
+        "hour": 14,
+        "time": "14:04",
+        "text": "It makes the toast exciting haha",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-14",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Fair enough.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "playlist",
+        "music"
+      ]
+    }
+  },
+  {
+    "id": "romantic-07",
+    "split": "dev",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-15",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-15",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I waited at the wrong platform.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-15",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Sorry, I sent the old platform number.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-15",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I found the new one, see you soon.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "apology",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "repair",
+      "topics": [
+        "train",
+        "delay"
+      ]
+    }
+  },
+  {
+    "id": "romantic-08",
+    "split": "test",
+    "chatType": "romantic",
+    "language": "English",
+    "date": "2025-01-16",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:00",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Can we have a quiet Sunday?",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Can we have a quiet Sunday?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:08",
+        "text": "B",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Yes, no errands before noon.",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Yes, no errands before noon.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:16",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "I’ll make breakfast.",
+        "date": "2025-01-16",
+        "hour": 14,
+        "time": "14:20",
+        "text": "I’ll make breakfast.",
+        "isMediaOnly": false
+      }
+    ]
+  },
+  {
+    "id": "family-01",
+    "split": "train",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-17",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-17",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Do we need rice?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-17",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Yes, the blue bag is empty.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-17",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’ll pick it up on the way home.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "groceries",
+        "rice"
+      ]
+    }
+  },
+  {
+    "id": "family-02",
+    "split": "train",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-18",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-18",
+        "hour": 14,
+        "time": "14:00",
+        "text": "How was the exam?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-18",
+        "hour": 14,
+        "time": "14:04",
+        "text": "The last section was hard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-18",
+        "hour": 14,
+        "time": "14:08",
+        "text": "You worked hard, take a break tonight.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "support",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "support",
+      "topics": [
+        "exam",
+        "support"
+      ]
+    }
+  },
+  {
+    "id": "family-03",
+    "split": "train",
+    "chatType": "family",
+    "language": "Hinglish",
+    "date": "2025-01-19",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-19",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Mehmaan kab aa rahe hain?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-19",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Shaam ko, around six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-19",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Main chai bana dunga.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "chai",
+        "visitors"
+      ]
+    }
+  },
+  {
+    "id": "family-04",
+    "split": "train",
+    "chatType": "family",
+    "language": "Hinglish",
+    "date": "2025-01-20",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-20",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Mujhe laga keys tumhare paas thi.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-20",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Sorry, they are in my bag.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-20",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Theek hai, I’ll wait.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "apology",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "repair",
+      "topics": [
+        "keys",
+        "confusion"
+      ]
+    }
+  },
+  {
+    "id": "family-05",
+    "split": "train",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-21",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-21",
+        "hour": 14,
+        "time": "14:00",
+        "text": "The lemon tree finally has flowers.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-21",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Already? Is it near the window?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-21",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Yes, next to the blue pot.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "good_news",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "good_news",
+      "topics": [
+        "garden",
+        "good news"
+      ]
+    }
+  },
+  {
+    "id": "family-06",
+    "split": "dev",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-22",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-22",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Thanks for the birthday card.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-22",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I drew the mountains myself.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-22",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’m keeping it on the shelf.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "affection",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "thanks",
+      "topics": [
+        "birthday",
+        "thanks"
+      ]
+    }
+  },
+  {
+    "id": "family-07",
+    "split": "dev",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-23",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-23",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Dinner at seven?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-23",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Make it eight, the train is delayed.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-23",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Okay, eight it is.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-23",
+        "hour": 14,
+        "time": "14:12",
+        "text": "A sent an attachment.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-23",
+        "hour": 14,
+        "time": "14:16",
+        "text": "Reacted ❤️ to your message",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "system"
+        },
+        {
+          "index": 4,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "reaction"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "dinner",
+        "timing"
+      ]
+    }
+  },
+  {
+    "id": "family-08",
+    "split": "test",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-01-24",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:00",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Photo omitted",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Photo omitted",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:08",
+        "text": "B",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Video omitted",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Video omitted",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:16",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Sticker omitted",
+        "date": "2025-01-24",
+        "hour": 14,
+        "time": "14:20",
+        "text": "Sticker omitted",
+        "isMediaOnly": false
+      }
+    ]
+  },
+  {
+    "id": "work-01",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-25",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-25",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Can you review slide four?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-25",
+        "hour": 14,
+        "time": "14:04",
+        "text": "The chart needs a unit label.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-25",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, I’ll add it before the meeting.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "slides",
+        "review"
+      ]
+    }
+  },
+  {
+    "id": "work-02",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-26",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-26",
+        "hour": 14,
+        "time": "14:00",
+        "text": "The draft arrived after the review slot.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-26",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Sorry, I missed the handoff.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-26",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Let’s use the noon slot tomorrow.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "apology",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "repair",
+      "topics": [
+        "deadline",
+        "repair"
+      ]
+    }
+  },
+  {
+    "id": "work-03",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-27",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-27",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Can we move the planning meeting to ten?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-27",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Ten is free on my calendar.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-27",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, I’ll update the invite.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "meeting",
+        "schedule"
+      ]
+    }
+  },
+  {
+    "id": "work-04",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-28",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-28",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Which column contains the weekly totals?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-28",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Column D, after the date.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-28",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, found it.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "question",
+      "topics": [
+        "report",
+        "question"
+      ]
+    }
+  },
+  {
+    "id": "work-05",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-29",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-29",
+        "hour": 14,
+        "time": "14:00",
+        "text": "The demo finally ran on the projector.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-29",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Great, the room is ready then.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-29",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’ll bring the adapter tomorrow.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "good_news",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "good_news",
+      "topics": [
+        "release",
+        "good news"
+      ]
+    }
+  },
+  {
+    "id": "work-06",
+    "split": "dev",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-30",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-01-30",
+        "hour": 14,
+        "time": "14:00",
+        "text": "The printer ate page two again 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-30",
+        "hour": 14,
+        "time": "14:04",
+        "text": "It has a favorite snack haha",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-30",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’ll print it upstairs.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "office",
+        "humor"
+      ]
+    }
+  },
+  {
+    "id": "work-07",
+    "split": "dev",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-01-31",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I’m stuck on the chart labels.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Send the column names and I can help.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, that would help.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Group name changed to Project Notes",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:16",
+        "text": "Forwarded: special offer, buy now",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-01-31",
+        "hour": 14,
+        "time": "14:20",
+        "text": "Your one-time code is 123456. Do not share it.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "support",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "system"
+        },
+        {
+          "index": 4,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "forwarded_or_promo"
+        },
+        {
+          "index": 5,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "sensitive"
+        }
+      ],
+      "event": "support",
+      "topics": [
+        "handoff",
+        "support"
+      ]
+    }
+  },
+  {
+    "id": "work-08",
+    "split": "test",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-02-01",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:00",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A sent an attachment.",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:04",
+        "text": "A sent an attachment.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:08",
+        "text": "B",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Reacted ❤️ to your message",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Reacted ❤️ to your message",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:16",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Group name changed to Project Notes",
+        "date": "2025-02-01",
+        "hour": 14,
+        "time": "14:20",
+        "text": "Group name changed to Project Notes",
+        "isMediaOnly": false
+      }
+    ]
+  },
+  {
+    "id": "group-01",
+    "split": "train",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-02",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-02",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Hike on Sunday from the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-02",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I can bring water.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-02",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’ll meet you at the gate at nine.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "hike",
+        "route"
+      ]
+    }
+  },
+  {
+    "id": "group-02",
+    "split": "train",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-03",
+    "messages": [
+      {
+        "sender": "C",
+        "date": "2025-02-03",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Pineapple pizza is banned by my very official vote 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-03",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Your vote counts twice now? haha",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-03",
+        "hour": 14,
+        "time": "14:08",
+        "text": "I’ll take the plain slice.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "pizza",
+        "jokes"
+      ]
+    }
+  },
+  {
+    "id": "group-03",
+    "split": "train",
+    "chatType": "group",
+    "language": "Hinglish",
+    "date": "2025-02-04",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-04",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Kisi ne assignment ka last part kiya?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-04",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Haan, graph ka scale change karo.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-04",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Thanks, ab samajh aaya.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "thanks",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "support",
+      "topics": [
+        "assignment",
+        "help"
+      ]
+    }
+  },
+  {
+    "id": "group-04",
+    "split": "train",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-05",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-05",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I went to the wrong station.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-05",
+        "hour": 14,
+        "time": "14:04",
+        "text": "Sorry, I wrote the south gate by mistake.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-05",
+        "hour": 14,
+        "time": "14:08",
+        "text": "The café at the north gate is open.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "complaint",
+          "sentiment": "negative",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "apology",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "repair",
+      "topics": [
+        "train",
+        "confusion"
+      ]
+    }
+  },
+  {
+    "id": "group-05",
+    "split": "train",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-06",
+    "messages": [
+      {
+        "sender": "B",
+        "date": "2025-02-06",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Our rehearsal recording is ready.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-06",
+        "hour": 14,
+        "time": "14:04",
+        "text": "The drum break sounds great.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-06",
+        "hour": 14,
+        "time": "14:08",
+        "text": "Let’s listen together after lunch.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "good_news",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "good_news",
+      "topics": [
+        "music",
+        "sharing"
+      ]
+    }
+  },
+  {
+    "id": "group-06",
+    "split": "dev",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-07",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:00",
+        "text": "Lunch at twelve in the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:04",
+        "text": "I have class until one.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:08",
+        "text": "One fifteen works for me.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Photo omitted",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:16",
+        "text": "https://example.org/watch?v=123",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-07",
+        "hour": 14,
+        "time": "14:20",
+        "text": "B changed the chat theme.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "shared_media"
+        },
+        {
+          "index": 4,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "link"
+        },
+        {
+          "index": 5,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "system"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "lunch",
+        "timing"
+      ]
+    }
+  },
+  {
+    "id": "group-07",
+    "split": "dev",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-08",
+    "messages": [
+      {
+        "sender": "C",
+        "date": "2025-02-08",
+        "hour": 14,
+        "time": "14:00",
+        "text": "I got the library volunteer spot.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-08",
+        "hour": 14,
+        "time": "14:04",
+        "text": "That’s wonderful, congrats!",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-08",
+        "hour": 14,
+        "time": "14:08",
+        "text": "When do you start?",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "good_news",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "congratulations",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "support",
+      "topics": [
+        "news",
+        "support"
+      ]
+    }
+  },
+  {
+    "id": "group-08",
+    "split": "test",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-09",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:00",
+        "text": "A",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A sent a photo.",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:04",
+        "text": "A sent a photo.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:08",
+        "text": "B",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "Reacted 😂 to a message",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:12",
+        "text": "Reacted 😂 to a message",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:16",
+        "text": "C",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "https://example.org/watch?v=123",
+        "date": "2025-02-09",
+        "hour": 14,
+        "time": "14:20",
+        "text": "https://example.org/watch?v=123",
+        "isMediaOnly": false
+      }
+    ]
+  },
+  {
+    "id": "extra-01",
+    "split": "train",
+    "chatType": "family",
+    "language": "Hinglish",
+    "date": "2025-02-10",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-10",
+        "hour": 9,
+        "time": "09:00",
+        "text": "Chai kitni banani hai?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-10",
+        "hour": 9,
+        "time": "09:03",
+        "text": "Chaar cups, mehmaan aa rahe hain.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-10",
+        "hour": 9,
+        "time": "09:06",
+        "text": "Theek hai, adrak bhi daal dunga.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "positive",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "chai",
+        "guests"
+      ]
+    }
+  },
+  {
+    "id": "extra-02",
+    "split": "train",
+    "chatType": "friends",
+    "language": "Hinglish",
+    "date": "2025-02-11",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-11",
+        "hour": 9,
+        "time": "09:00",
+        "text": "Wah, phir se chess haar gaye 😂",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-11",
+        "hour": 9,
+        "time": "09:03",
+        "text": "Arre practice kar raha hoon haha",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-11",
+        "hour": 9,
+        "time": "09:06",
+        "text": "Kal rematch karte hain.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "teasing",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "laughter",
+          "sentiment": "positive",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "teasing",
+      "topics": [
+        "game",
+        "teasing"
+      ]
+    }
+  },
+  {
+    "id": "extra-03",
+    "split": "train",
+    "chatType": "family",
+    "language": "English",
+    "date": "2025-02-12",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-12",
+        "hour": 9,
+        "time": "09:00",
+        "text": "Photo omitted",
+        "isMediaOnly": true
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-12",
+        "hour": 9,
+        "time": "09:03",
+        "text": "Video omitted",
+        "isMediaOnly": true
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-12",
+        "hour": 9,
+        "time": "09:06",
+        "text": "Sticker omitted",
+        "isMediaOnly": true
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "shared_media"
+        },
+        {
+          "index": 1,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "shared_media"
+        },
+        {
+          "index": 2,
+          "intent": "unknown",
+          "sentiment": "neutral",
+          "class": "shared_media"
+        }
+      ],
+      "event": "unknown",
+      "topics": [
+        "photos",
+        "media"
+      ]
+    }
+  },
+  {
+    "id": "extra-04",
+    "split": "train",
+    "chatType": "work",
+    "language": "English",
+    "date": "2025-02-13",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-13",
+        "hour": 9,
+        "time": "09:00",
+        "text": "Noted.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-13",
+        "hour": 9,
+        "time": "09:03",
+        "text": "Okay.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "unknown",
+      "topics": [
+        "schedule",
+        "review"
+      ]
+    }
+  },
+  {
+    "id": "group-long",
+    "split": "train",
+    "chatType": "group",
+    "language": "English",
+    "date": "2025-02-14",
+    "messages": [
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:00",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:01",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:02",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:03",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:04",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:05",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:06",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:07",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:08",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:09",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:10",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:11",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:12",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:13",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:14",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:15",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:16",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:17",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:18",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:19",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:20",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:21",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:22",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:23",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:24",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:25",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:26",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:27",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:28",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:29",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:30",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:31",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:32",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:33",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:34",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:35",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:36",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:37",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:38",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:39",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:40",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:41",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:42",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:43",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:44",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:45",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:46",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:47",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:48",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:49",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:50",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:51",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:52",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:53",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:54",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:55",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:56",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:57",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:58",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 10,
+        "time": "10:59",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:00",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:01",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:02",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:03",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:04",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:05",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:06",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:07",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:08",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:09",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:10",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:11",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:12",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:13",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:14",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:15",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:16",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:17",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:18",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:19",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:20",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:21",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:22",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:23",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:24",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:25",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:26",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:27",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:28",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:29",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:30",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:31",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:32",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:33",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:34",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:35",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:36",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:37",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:38",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:39",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:40",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:41",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:42",
+        "text": "Can we meet at the covered market?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:43",
+        "text": "The covered market is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:44",
+        "text": "I can bring the map to the covered market.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:45",
+        "text": "Can we meet at the river path?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:46",
+        "text": "The river path is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:47",
+        "text": "I can bring the map to the river path.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:48",
+        "text": "Can we meet at the north gate?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:49",
+        "text": "The north gate is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:50",
+        "text": "I can bring the map to the north gate.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:51",
+        "text": "Can we meet at the library steps?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:52",
+        "text": "The library steps is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:53",
+        "text": "I can bring the map to the library steps.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:54",
+        "text": "Can we meet at the courtyard?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:55",
+        "text": "The courtyard is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:56",
+        "text": "I can bring the map to the courtyard.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "A",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:57",
+        "text": "Can we meet at the station entrance?",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "B",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:58",
+        "text": "The station entrance is open until six.",
+        "isMediaOnly": false
+      },
+      {
+        "sender": "C",
+        "date": "2025-02-14",
+        "hour": 11,
+        "time": "11:59",
+        "text": "I can bring the map to the station entrance.",
+        "isMediaOnly": false
+      }
+    ],
+    "labels": {
+      "messages": [
+        {
+          "index": 0,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 1,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 2,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 3,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 4,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 5,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 6,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 7,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 8,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 9,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 10,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 11,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 12,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 13,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 14,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 15,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 16,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 17,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 18,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 19,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 20,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 21,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 22,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 23,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 24,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 25,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 26,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 27,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 28,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 29,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 30,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 31,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 32,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 33,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 34,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 35,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 36,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 37,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 38,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 39,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 40,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 41,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 42,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 43,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 44,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 45,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 46,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 47,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 48,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 49,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 50,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 51,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 52,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 53,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 54,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 55,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 56,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 57,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 58,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 59,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 60,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 61,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 62,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 63,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 64,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 65,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 66,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 67,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 68,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 69,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 70,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 71,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 72,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 73,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 74,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 75,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 76,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 77,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 78,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 79,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 80,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 81,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 82,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 83,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 84,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 85,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 86,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 87,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 88,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 89,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 90,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 91,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 92,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 93,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 94,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 95,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 96,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 97,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 98,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 99,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 100,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 101,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 102,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 103,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 104,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 105,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 106,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 107,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 108,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 109,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 110,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 111,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 112,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 113,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 114,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 115,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 116,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 117,
+          "intent": "question",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 118,
+          "intent": "answer",
+          "sentiment": "neutral",
+          "class": "conversation"
+        },
+        {
+          "index": 119,
+          "intent": "plan",
+          "sentiment": "neutral",
+          "class": "conversation"
+        }
+      ],
+      "event": "plan",
+      "topics": [
+        "meeting places",
+        "map"
+      ]
+    }
+  }
+]
