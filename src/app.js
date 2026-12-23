@@ -1811,6 +1811,27 @@ async function downloadSharePosterPng(kind = 'receipt') {
   }
 }
 
+function eraIllustration(kind) {
+  if (kind === 'late') return `<span class="era-art era-moon" aria-hidden="true">
+    <svg viewBox="0 0 64 64" fill="none">
+      <defs><linearGradient id="era-moon-g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff1b1"/><stop offset=".55" stop-color="#efb65d"/><stop offset="1" stop-color="#b66d32"/></linearGradient></defs>
+      <path d="M39 7A25 25 0 1 0 57 42C40 49 22 35 25 19 27 13 32 9 39 7Z" fill="url(#era-moon-g)" stroke="#c88a45" stroke-width="1.2"/>
+      <path d="M15 35c2 10 9 17 19 19" stroke="#fff0ba" stroke-opacity=".65" stroke-linecap="round"/>
+      <path class="era-star" d="m47 9 1.8 5.2 5.2 1.8-5.2 1.8L47 23l-1.8-5.2L40 16l5.2-1.8L47 9Z" fill="#ffe5a0"/>
+      <circle class="era-star" cx="57" cy="29" r="2" fill="#ffe5a0"/>
+    </svg>
+  </span>`;
+  if (kind === 'quiet') return `<span class="era-art era-cup" aria-hidden="true">
+    <svg viewBox="0 0 64 64" fill="none">
+      <path class="era-steam" d="M23 18c-5-5 5-7 0-13m10 13c-5-5 5-7 0-13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      <path d="M43 27h5a7 7 0 0 1 0 14h-5" stroke="currentColor" stroke-width="3"/>
+      <path d="M12 24h33v13a16 16 0 0 1-33 0V24Z" fill="currentColor" fill-opacity=".22" stroke="currentColor" stroke-width="2"/>
+      <path d="M8 54h43" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+  </span>`;
+  return '';
+}
+
 /* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
 function renderStory() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
@@ -1887,8 +1908,8 @@ function renderStory() {
               const late = Math.round(arr.reduce((sum, d) => sum + (d.rhythm?.late_pct || 0), 0) / arr.length);
               const msgs = arr.reduce((sum, d) => sum + (d.total || 0), 0);
               return `
-                <button type="button" class="era-card" data-jump="${arr[0].date}" style="--tilt:${i === 0 ? -1.4 : i === 2 ? 1.4 : 0}deg">
-                  <div class="era-top"><span class="era-ch">${ch}</span><span class="era-emo">${eraEmoji(Number(avg), late)}</span></div>
+                <button type="button" class="era-card ${late >= 25 ? 'era-late' : Number(avg) < 6.5 ? 'era-quiet' : ''}" data-jump="${arr[0].date}" style="--tilt:${i === 0 ? -1.4 : i === 2 ? 1.4 : 0}deg">
+                  <div class="era-top"><span class="era-ch">${ch}</span>${eraIllustration(late >= 25 ? 'late' : Number(avg) < 6.5 ? 'quiet' : '') || `<span class="era-emo">${eraEmoji(Number(avg), late)}</span>`}</div>
                   <div class="era-name">${eraLabel(Number(avg), late)}</div>
                   <div class="era-dates">${arr[0].date.slice(5)} → ${arr[arr.length - 1].date.slice(5)}</div>
                   <div class="era-meter"><i style="width:${Math.min(100, Math.round(Number(avg) * 10))}%"></i></div>
@@ -1897,6 +1918,24 @@ function renderStory() {
             }).join('')}
           </div>
         </section>`;
+    })()}
+
+    ${(() => {
+      const quiet = (s.days || []).filter(d => d.score >= 4 && d.score < 6 && (d.rhythm?.late_pct || 0) < 25)
+        .sort((a, b) => b.total - a.total)[0];
+      const late = (s.days || []).filter(d => (d.rhythm?.late_pct || 0) >= 25)
+        .sort((a, b) => (b.rhythm?.late_pct || 0) - (a.rhythm?.late_pct || 0))[0];
+      const picks = [
+        { day: quiet, kind: 'quiet', title: 'Quiet check-in', detail: quiet ? `${quiet.total} messages · ${quiet.score}/10` : '' },
+        { day: late, kind: 'late', title: 'Late-night moment', detail: late ? `${late.rhythm.late_pct}% after midnight` : '' }
+      ].filter(p => p.day);
+      if (!picks.length) return '';
+      return `<section class="poster-band story-night-band reveal-card" aria-label="Quiet and late-night moments">
+        <div class="band-head"><span class="band-kicker">Conversation rhythms</span><h2 class="band-title">Quiet &amp; after midnight</h2></div>
+        <div class="story-rhythm-grid">${picks.map(p => `<button type="button" class="story-rhythm-card rhythm-${p.kind}" data-jump="${p.day.date}">
+          ${eraIllustration(p.kind)}<span><strong>${p.title}</strong><small>${p.day.date} · ${p.detail}</small></span><span aria-hidden="true">↗</span>
+        </button>`).join('')}</div>
+      </section>`;
     })()}
 
     ${(() => {
@@ -2544,6 +2583,7 @@ function renderVerdict() {
   const popCls = state.verdictJustRevealed ? ' reveal-pop' : '';
   return `
     <div class="verdict-stage">
+      <div class="verdict-tilt-frame">
       <section class="verdict-poster-card${popCls}" id="verdict-poster-card">
         ${verdictCornerStickersHtml()}
         <div class="verdict-glare" aria-hidden="true"></div>
@@ -2593,6 +2633,7 @@ function renderVerdict() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   `;
 }
@@ -2754,13 +2795,50 @@ function bindDashboardEvents() {
     if (el) { el.focus(); el.setSelectionRange(pos, pos); }
   };
 
+  // One frame per pointer update, with no tile transforms or layout changes.
+  const cubeWall = appEl.querySelector('.cube-wall');
+  if (cubeWall && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches &&
+      !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    let raf = 0, latest = null, active = null;
+    cubeWall.addEventListener('pointermove', e => {
+      const tile = e.target.closest('.heat-cube');
+      if (!tile) return;
+      latest = { tile, x: e.clientX, y: e.clientY };
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!latest?.tile.isConnected) return;
+        if (active && active !== latest.tile) active.classList.remove('glass-active');
+        active = latest.tile;
+        const r = active.getBoundingClientRect();
+        active.style.setProperty('--gx', `${(latest.x - r.left) / r.width * 100}%`);
+        active.style.setProperty('--gy', `${(latest.y - r.top) / r.height * 100}%`);
+        active.classList.add('glass-active');
+      });
+    }, { passive: true });
+    cubeWall.addEventListener('pointerout', e => {
+      if (active && !active.contains(e.relatedTarget)) {
+        active.classList.remove('glass-active');
+        active = null;
+        latest = null;
+      }
+    });
+    cubeWall.addEventListener('pointerleave', () => {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0; latest = null;
+      active?.classList.remove('glass-active'); active = null;
+    });
+  }
+
   // Cube wall live hover preview bar
   const cubePreviewBar = document.getElementById('cube-preview-bar');
   if (cubePreviewBar) {
     const baseHtml = cubePreviewBar.innerHTML;
     appEl.querySelectorAll('.heat-cube[data-preview]').forEach((c) => {
       c.onmouseenter = () => { cubePreviewBar.textContent = c.dataset.preview; };
-      c.onmouseleave = () => { cubePreviewBar.innerHTML = baseHtml; };
+      c.onmouseleave = () => { if (document.activeElement !== c) cubePreviewBar.innerHTML = baseHtml; };
+      c.onfocus = () => { cubePreviewBar.textContent = c.dataset.preview; };
+      c.onblur = () => { cubePreviewBar.innerHTML = baseHtml; };
     });
   }
 
@@ -3063,28 +3141,36 @@ function bindDashboardEvents() {
     verdictSpinTimer = setTimeout(tick, delays[0]);
   });
 
-  // Subtle Apple-Card 3D tilt + moving glare on desktop fine pointers only
-  const posterCard = document.getElementById('verdict-poster-card');
-  if (posterCard && window.matchMedia?.('(hover: hover) and (pointer: fine)').matches) {
-    let tiltRaf = 0;
-    posterCard.addEventListener('pointermove', (e) => {
-      if (tiltRaf) return;
-      tiltRaf = requestAnimationFrame(() => {
-        tiltRaf = 0;
-        const r = posterCard.getBoundingClientRect();
-        const px = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-        const py = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-        const rx = ((0.5 - py) * 7).toFixed(2);
-        const ry = ((px - 0.5) * 7).toFixed(2);
-        posterCard.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-        posterCard.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
-        posterCard.style.transform = `perspective(1000px) rotateX(${rx}deg) rotateY(${ry}deg)`;
-      });
-    });
-    posterCard.addEventListener('pointerleave', () => {
-      if (tiltRaf) { cancelAnimationFrame(tiltRaf); tiltRaf = 0; }
-      posterCard.style.transform = '';
-    });
+  // Tilt the inner frame against a stable hit area to avoid pointer feedback.
+  const frame = appEl.querySelector('.verdict-tilt-frame');
+  const stage = frame?.closest('.verdict-stage');
+  const finePointer = window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (frame && stage && finePointer && !reducedMotion) {
+    let raf = 0, x = 0, y = 0, targetX = 0, targetY = 0, lightX = 50, lightY = 24;
+    const draw = () => {
+      raf = 0;
+      if (!frame.isConnected) return;
+      x += (targetX - x) * .19;
+      y += (targetY - y) * .19;
+      frame.style.transform = `perspective(1200px) rotateX(${x.toFixed(2)}deg) rotateY(${y.toFixed(2)}deg)`;
+      frame.style.setProperty('--mx', `${lightX}%`);
+      frame.style.setProperty('--my', `${lightY}%`);
+      if (Math.abs(targetX - x) + Math.abs(targetY - y) > .015) raf = requestAnimationFrame(draw);
+    };
+    const schedule = () => { if (!raf) raf = requestAnimationFrame(draw); };
+    stage.addEventListener('pointermove', e => {
+      if (e.pointerType === 'touch') return;
+      const r = stage.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      lightX = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+      lightY = Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100));
+      targetX = (50 - lightY) * .085;
+      targetY = (lightX - 50) * .085;
+      schedule();
+    }, { passive: true });
+    stage.addEventListener('pointerleave', () => { targetX = 0; targetY = 0; schedule(); });
+    stage.addEventListener('focusin', () => { targetX = 0; targetY = 0; schedule(); });
   }
 
   document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));

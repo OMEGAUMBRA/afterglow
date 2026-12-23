@@ -3877,3 +3877,88 @@ button.stat-card:focus-visible,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Verdict foil and glass calendar */
+.verdict-tilt-frame { transform-style: preserve-3d; }
+.verdict-tilt-frame .verdict-poster-card { transform: none; }
+.verdict-tilt-frame .verdict-glare {
+  background: radial-gradient(circle at var(--mx, 50%) var(--my, 24%), rgba(255,255,255,.34), transparent 52%);
+}
+.verdict-tilt-frame .verdict-foil { opacity: .9; }
+.tier-legend { gap: 8px; }
+.tl-dot {
+  position: relative;
+  padding: 6px 11px;
+  background: color-mix(in srgb, var(--c) 13%, var(--surface-solid));
+  border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  color: var(--c);
+}
+.tl-dot i { box-shadow: 0 0 8px color-mix(in srgb, var(--c) 65%, transparent); }
+.heat-cube { isolation: isolate; --gx: 50%; --gy: 35%; }
+.heat-cube::before, .heat-cube::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.heat-cube::before {
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(circle at var(--gx) var(--gy),
+    color-mix(in srgb, var(--cube-c) 30%, white) 0%,
+    color-mix(in srgb, var(--cube-c) 23%, transparent) 28%, transparent 70%);
+}
+.heat-cube::after {
+  inset: 1px;
+  border-radius: inherit;
+  border: 1px solid rgba(255,255,255,.48);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,.65), inset 0 -1px 1px color-mix(in srgb, var(--cube-c) 38%, transparent);
+}
+.heat-cube:hover, .heat-cube:focus-visible {
+  transform: none;
+  border-color: var(--cube-c);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--cube-c) 24%, transparent),
+    0 8px 22px -10px color-mix(in srgb, var(--cube-c) 75%, transparent);
+}
+.heat-cube:hover::before, .heat-cube:focus-visible::before,
+.heat-cube:hover::after, .heat-cube:focus-visible::after { opacity: 1; }
+.heat-cube:active { transform: scale(.985); }
+.cube-wall-card:has(.heat-cube[data-tier="high"]:is(:hover,:focus-visible)) .tl-dot:nth-child(1),
+.cube-wall-card:has(.heat-cube[data-tier="mid"]:is(:hover,:focus-visible)) .tl-dot:nth-child(2),
+.cube-wall-card:has(.heat-cube[data-tier="low"]:is(:hover,:focus-visible)) .tl-dot:nth-child(3),
+.cube-wall-card:has(.heat-cube[data-tier="dip"]:is(:hover,:focus-visible)) .tl-dot:nth-child(4) {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 32%, transparent);
+}
+
+/* Story illustrations */
+.era-art { display: inline-grid; place-items: center; width: 49px; height: 49px; flex-shrink: 0; }
+.era-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.era-moon svg { filter: drop-shadow(0 3px 6px rgba(218,153,72,.32)); animation: eraMoonFloat 4.8s ease-in-out infinite; }
+.era-star { animation: eraStarShine 3.2s ease-in-out infinite alternate; }
+.era-cup { color: var(--tier-low); }
+.era-steam { animation: eraSteam 3.6s ease-in-out infinite; transform-origin: center; }
+.era-late, .rhythm-late {
+  background: radial-gradient(ellipse at 92% 12%, color-mix(in srgb, #e7b96f 24%, transparent), transparent 55%), var(--surface-solid);
+}
+.era-quiet, .rhythm-quiet {
+  background: radial-gradient(ellipse at 92% 12%, color-mix(in srgb, var(--tier-low) 15%, transparent), transparent 58%), var(--surface-solid);
+}
+.story-rhythm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 12px; }
+.story-rhythm-card {
+  display: flex; align-items: center; gap: 12px; text-align: left;
+  border: 1px solid var(--border-strong); border-radius: 18px; padding: 14px 16px; color: var(--text);
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.story-rhythm-card > span:nth-child(2) { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.story-rhythm-card strong { font: 700 17px var(--font-display); }
+.story-rhythm-card small { color: var(--muted); font-size: 12px; }
+.story-rhythm-card:hover { border-color: var(--accent); box-shadow: var(--shadow-sm); }
+@keyframes eraMoonFloat { 0%,100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg); } }
+@keyframes eraStarShine { from { opacity: .55; } to { opacity: 1; } }
+@keyframes eraSteam { 0%,100% { opacity: .6; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) {
+  .era-art svg, .era-star, .era-steam { animation: none !important; }
+  .verdict-tilt-frame { transform: none !important; }
+  .heat-cube::before, .heat-cube::after { transition: none; }
+}
