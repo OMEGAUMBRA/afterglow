@@ -330,20 +330,31 @@ export function createLazyMediaIndex(zipEntries = {}, allowedPrefix = '') {
   };
 }
 
+const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
+const MAX_ZIP_ENTRIES = 5000;
+const MAX_ZIP_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
+
 export async function parseFromUrl(url, JSZipLib) {
   const clean = String(url || '').trim();
-  if (!/^https?:\/\//i.test(clean)) throw new Error('Enter a valid http(s) link to a .txt, .json, or .zip export.');
+  let parsed;
+  try { parsed = new URL(clean); } catch { throw new Error('Enter a valid https:// link to a .txt, .json, or .zip export.'); }
+  const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    throw new Error('Only https:// links are allowed (http:// is allowed only on localhost).');
+  }
   // Convert GitHub blob URLs to raw.githubusercontent.com automatically
-  const rawUrl = clean.replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3');
-  const res = await fetch(rawUrl);
+  const rawUrl = parsed.toString().replace(/^https:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/(.+)$/, 'https://raw.githubusercontent.com/$1/$2/$3');
+  const signal = typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined;
+  const res = await fetch(rawUrl, signal ? { signal } : undefined);
   if (!res.ok) throw new Error(`Could not fetch link (HTTP ${res.status}).`);
+  const contentLen = Number(res.headers?.get?.('content-length') || 0);
+  if (contentLen > MAX_UPLOAD_BYTES) throw new Error('Remote file exceeds the 120 MB limit.');
   const name = rawUrl.split('?')[0].split('/').pop() || 'chat.txt';
   const blob = await res.blob();
+  if (blob.size > MAX_UPLOAD_BYTES) throw new Error('Remote file exceeds the 120 MB limit.');
   const file = new File([blob], name, { type: blob.type || 'text/plain' });
   return parseUploadedFiles([file], JSZipLib);
 }
-
-const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
 
 async function validateUploadFile(file) {
   if (!file) return;
@@ -381,7 +392,19 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   if (zipFile) {
     if (!JSZipLib) throw new Error('JSZip is required to read .zip archives.');
     const zip = await JSZipLib.loadAsync(zipFile);
-    const jsonEntries = Object.keys(zip.files)
+    const zipNames = Object.keys(zip.files || {});
+    if (zipNames.length > MAX_ZIP_ENTRIES) {
+      throw new Error(`Archive contains too many files (${zipNames.length} > ${MAX_ZIP_ENTRIES}). Export without media.`);
+    }
+    let declaredBytes = 0;
+    for (const p of zipNames) {
+      const sz = Number(zip.files[p]?._data?.uncompressedSize || 0);
+      if (sz > 0) declaredBytes += sz;
+      if (declaredBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
+        throw new Error('Archive expands beyond the 150 MB safety limit. Export without media.');
+      }
+    }
+    const jsonEntries = zipNames
       .filter((p) => /message_\d+\.json$/i.test(p) && !zip.files[p].dir)
       .sort();
 

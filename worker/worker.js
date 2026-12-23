@@ -6,12 +6,24 @@
 const ipHits = new Map();
 const MAX_IP_HITS_ENTRIES = 5000;
 
-function corsHeaders(origin, allowed) {
-  const allow = !allowed || allowed === '*' ? '*' : allowed.split(',').map((s) => s.trim()).includes(origin) ? origin : 'null';
+const MAX_BODY_BYTES = 64 * 1024;
+const UPSTREAM_TIMEOUT_MS = 25000;
+
+function securityHeaders(origin, allowed) {
+  const allowList = !allowed || allowed === '*' ? null : allowed.split(',').map((s) => s.trim()).filter(Boolean);
+  const originAllowed = !allowList || !origin || allowList.includes(origin);
   return {
-    'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    originAllowed,
+    headers: {
+      'Access-Control-Allow-Origin': !allowList ? '*' : (origin && allowList.includes(origin) ? origin : allowList[0]),
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Vary': 'Origin',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': 'no-store',
+    },
   };
 }
 
@@ -44,6 +56,7 @@ async function callGemini(prompt, apiKey, model = 'gemini-2.5-flash-lite') {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -60,6 +73,7 @@ async function callGemini(prompt, apiKey, model = 'gemini-2.5-flash-lite') {
 async function callOpenAICompat(url, apiKey, model, prompt, provider) {
   const res = await fetch(url, {
     method: 'POST',
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
     body: JSON.stringify({
       model,
@@ -78,20 +92,41 @@ async function callOpenAICompat(url, apiKey, model, prompt, provider) {
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
-    const headers = corsHeaders(origin, env.ALLOWED_ORIGINS || '*');
+    const { originAllowed, headers } = securityHeaders(origin, env.ALLOWED_ORIGINS || 'https://omegaumbra.github.io');
 
+    if (!originAllowed) return Response.json({ error: 'Origin not allowed' }, { status: 403, headers });
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers });
     if (request.method !== 'POST') return Response.json({ error: 'POST required' }, { status: 405, headers });
 
     const ip = request.headers.get('CF-Connecting-IP') || 'anon';
     const limit = Number(env.DAILY_LIMIT || 40);
+    // shortcut: in-memory Map resets on isolate recycle; pair with a Cloudflare WAF Rate Limiting rule in prod.
     if (!checkRateLimit(ip, limit)) {
       return Response.json({ error: 'Daily free quota reached. Try Puter.js or Copy-Paste fallback.' }, { status: 429, headers });
     }
 
+    const contentType = request.headers.get('Content-Type') || '';
+    if (!contentType.toLowerCase().includes('application/json')) {
+      return Response.json({ error: 'Content-Type must be application/json' }, { status: 415, headers });
+    }
+    const contentLength = Number(request.headers.get('Content-Length') || 0);
+    if (contentLength > MAX_BODY_BYTES) {
+      return Response.json({ error: 'Request payload too large' }, { status: 413, headers });
+    }
+
+    let rawText;
+    try {
+      rawText = await request.text();
+    } catch {
+      return Response.json({ error: 'Unable to read request body' }, { status: 400, headers });
+    }
+    if (rawText.length > MAX_BODY_BYTES) {
+      return Response.json({ error: 'Request payload too large' }, { status: 413, headers });
+    }
+
     let body;
     try {
-      body = await request.json();
+      body = JSON.parse(rawText);
     } catch {
       return Response.json({ error: 'Invalid JSON' }, { status: 400, headers });
     }
@@ -101,12 +136,12 @@ export default {
       return Response.json({ error: 'Prompt must be 1–32000 chars' }, { status: 400, headers });
     }
 
-    const errors = [];
+    // Try configured providers in priority order; keep client error generic.
     if (env.GEMINI_API_KEY) {
       try {
         const out = await callGemini(prompt, env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-2.5-flash-lite');
         return Response.json(out, { headers });
-      } catch (e) { errors.push(e.message); }
+      } catch (e) { console.warn('Provider error:', e.message); }
     }
     if (env.GROQ_API_KEY) {
       try {
@@ -118,7 +153,7 @@ export default {
           'groq',
         );
         return Response.json(out, { headers });
-      } catch (e) { errors.push(e.message); }
+      } catch (e) { console.warn('Provider error:', e.message); }
     }
     if (env.OPENROUTER_API_KEY) {
       try {
@@ -130,9 +165,9 @@ export default {
           'openrouter',
         );
         return Response.json(out, { headers });
-      } catch (e) { errors.push(e.message); }
+      } catch (e) { console.warn('Provider error:', e.message); }
     }
 
-    return Response.json({ error: `All providers unavailable (${errors.join('; ') || 'no API keys configured'})` }, { status: 503, headers });
+    return Response.json({ error: 'All AI providers are currently unavailable.' }, { status: 503, headers });
   },
 };

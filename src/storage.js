@@ -161,11 +161,28 @@ export async function clearArchive() {
   } catch {}
 }
 
+function escHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
 export function exportPortableHtml(skeleton) {
-  const safeJson = JSON.stringify(skeleton).replace(/</g, '\\u003c');
+  const safeJson = JSON.stringify(skeleton)
+    .replace(/</g, '\\u003c')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const you = escHtml(skeleton.meta.youName);
+  const partner = escHtml(skeleton.meta.partnerName);
+  const startDate = escHtml(skeleton.meta.startDate);
+  const endDate = escHtml(skeleton.meta.endDate);
+  const dayCount = escHtml(skeleton.meta.dayCount);
+  const messageCount = escHtml(skeleton.meta.messageCount);
   const html = `<!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${skeleton.meta.youName} & ${skeleton.meta.partnerName} — Afterglow Portable</title>
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none';">
+<title>${you} &amp; ${partner} — Afterglow Portable</title>
 <style>
 body{margin:0;background:#080a0f;color:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,"Inter",sans-serif;padding:24px;max-width:780px;margin-inline:auto;line-height:1.55}
 h1{font-size:22px;font-weight:600;margin:0 0 4px}
@@ -177,10 +194,10 @@ h1{font-size:22px;font-weight:600;margin:0 0 4px}
 .tone{font-size:16px;font-weight:600;margin:6px 0 8px}
 .p{font-size:14px;color:#cbd5e1;margin:6px 0}
 </style></head><body>
-<h1>${skeleton.meta.youName} &amp; ${skeleton.meta.partnerName}</h1>
-<div class="meta">${skeleton.meta.startDate} – ${skeleton.meta.endDate} · ${skeleton.meta.dayCount} days · ${skeleton.meta.messageCount} messages</div>
-${skeleton.arc?.summary ? `<div class="card"><div class="date">OVERALL ARC</div><div class="p">${skeleton.arc.summary}</div></div>` : ''}
-${skeleton.days.map((d) => `<div class="card"><div class="row"><span class="date">${d.date}</span><span class="score">${d.score}/10</span></div><div class="tone">${d.tone_tag}</div><div class="p">${d.reading}</div></div>`).join('\n')}
+<h1>${you} &amp; ${partner}</h1>
+<div class="meta">${startDate} – ${endDate} · ${dayCount} days · ${messageCount} messages</div>
+${skeleton.arc?.summary ? `<div class="card"><div class="date">OVERALL ARC</div><div class="p">${escHtml(skeleton.arc.summary)}</div></div>` : ''}
+${skeleton.days.map((d) => `<div class="card"><div class="row"><span class="date">${escHtml(d.date)}</span><span class="score">${escHtml(d.score)}/10</span></div><div class="tone">${escHtml(d.tone_tag)}</div><div class="p">${escHtml(d.reading)}</div></div>`).join('\n')}
 <script id="afterglow-data" type="application/json">${safeJson}</script>
 </body></html>`;
   const blob = new Blob([html], { type: 'text/html;charset=utf-8' });

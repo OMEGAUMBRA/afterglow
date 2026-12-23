@@ -13,7 +13,7 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=141';
+} from './parser.js?v=144';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=140';
 import {
   generateAfterglowAI,
@@ -21,9 +21,10 @@ import {
   applyAiDayReadings,
   extractJson,
   describeProvider,
-} from './ai-engine.js?v=29';
+  validateWorkerUrl,
+} from './ai-engine.js?v=144';
 import { askOracle } from './oracle.js?v=140';
-import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
+import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=144';
 import { initOneko } from './oneko.js?v=119';
 
 /* ---------- DOM Handles ---------- */
@@ -1362,7 +1363,7 @@ function renderLanding() {
             <span class="seal-txt">${esc(sealText)}</span>
           </span>
           <div class="preview-visual-wrap">
-            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" decoding="async" fetchpriority="high" onerror="this.remove()" />
+            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" decoding="async" fetchpriority="high" data-hide-on-error="1" />
             <div class="preview-visual-scrim">
               <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
                 <defs>
@@ -3369,7 +3370,18 @@ function bindDashboardEvents() {
     render();
   });
   document.getElementById('inp-worker')?.addEventListener('change', (e) => {
-    state.workerUrl = e.target.value.trim();
+    const raw = e.target.value.trim();
+    if (raw) {
+      try {
+        state.workerUrl = validateWorkerUrl(raw);
+      } catch (err) {
+        showToast(err.message, 'error');
+        e.target.value = state.workerUrl;
+        return;
+      }
+    } else {
+      state.workerUrl = '';
+    }
     localStorage.setItem('ag_worker_url', state.workerUrl);
     render();
   });

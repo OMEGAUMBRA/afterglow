@@ -41,9 +41,24 @@ async function fetchWithRetry(url, options, signal, label) {
   return res;
 }
 
+export function validateWorkerUrl(rawUrl) {
+  const clean = String(rawUrl || '').trim();
+  if (!clean) throw new Error('No Cloudflare Worker URL configured.');
+  let parsed;
+  try { parsed = new URL(clean); } catch { throw new Error('Enter a valid https:// Worker URL.'); }
+  const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
+  if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
+    throw new Error('Worker URL must use https:// (http:// allowed only on localhost).');
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error('Worker URL must not contain embedded credentials.');
+  }
+  return parsed.toString();
+}
+
 async function callWorker(prompt, workerUrl, signal) {
-  if (!workerUrl) throw new Error('No Cloudflare Worker URL configured.');
-  const res = await fetchWithRetry(workerUrl, {
+  const safeUrl = validateWorkerUrl(workerUrl);
+  const res = await fetchWithRetry(safeUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ prompt }),
@@ -263,7 +278,7 @@ export async function generateAfterglowAI(skeleton, { engine = 'auto', workerUrl
     arcLines,
   ].join('\n');
 
-  const arcRaw = await runPrompt(arcPrompt, { engine, workerUrl, geminiKey });
+  const arcRaw = await runPrompt(arcPrompt, { engine, workerUrl, geminiKey, signal });
   const arc = extractJson(arcRaw);
   skeleton.arc = arc;
   onProgress?.('Complete', 100);
