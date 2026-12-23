@@ -1,7 +1,8 @@
+import { buildStoryPipeline } from './story-content.js';
 import { createLocalModel } from './local-model.js?v=140';
 import {
   buildReadingPacket, applyReadingSynthesis, buildScenePrompt, buildPerspectivePrompt, applySceneParaphrases,
-} from './reading-synthesis.js?v=140';
+} from './reading-synthesis.js?v=152';
 
 function checkAbort(signal) {
   if (signal?.aborted) throw new DOMException('Reading cancelled.', 'AbortError');
@@ -15,7 +16,7 @@ export async function runLocalReadings({
 }) {
   checkAbort(signal);
   const byDate = new Map();
-  for (const m of messages || []) {
+  for (const m of buildStoryPipeline(messages || []).messages) {
     if (m.isMediaOnly) continue;
     if (!byDate.has(m.date)) byDate.set(m.date, []);
     byDate.get(m.date).push(m);

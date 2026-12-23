@@ -1,3 +1,4 @@
+import { buildDailyPassages } from './daily-narrative.js';
 // Local narrative synthesis. Model output is accepted only with resolvable evidence IDs.
 // Evidence is drawn from the source messages and never authored by the model.
 import { buildDailyScenes } from './daily-scenes.js';
@@ -29,7 +30,7 @@ function locateRef(ref, rows) {
  * Accepts day-scoped or archive messages. IDs are local to this packet.
  * Source indexes point to the input array; day indexes refer to the text-only day.
  */
-export function buildReadingPacket(day = {}, messages = [], { youName = '', partnerName = '' } = {}) {
+export function buildReadingPacket(day = {}, messages = [], { youName = '', partnerName = '', narrative = false } = {}) {
   const date = String(day?.date || '');
   const hasDates = messages.some(m => Boolean(m?.date));
   const rows = messages.map((message, sourceIndex) => ({ message, sourceIndex }))
@@ -42,8 +43,9 @@ export function buildReadingPacket(day = {}, messages = [], { youName = '', part
     if (!indices.length) continue;
     events.push({ kind: shortTopic(scene.kind || 'moment'), topic: shortTopic(scene.topic), indices });
   }
+  const evidenceLimit = narrative ? 48 : MAX_EVIDENCE;
   const chosen = new Set();
-  const add = i => { if (i >= 0 && i < rows.length && chosen.size < MAX_EVIDENCE) chosen.add(i); };
+  const add = i => { if (i >= 0 && i < rows.length && chosen.size < evidenceLimit) chosen.add(i); };
   // Anchor the events first, then retain their immediate context.
   for (const event of events) for (const i of event.indices) add(i);
   for (const delta of [-1, 1, -2, 2]) for (const event of events) {
@@ -53,11 +55,11 @@ export function buildReadingPacket(day = {}, messages = [], { youName = '', part
     }
   }
   // Spread remaining evidence over the day, including sparse days in full.
-  if (rows.length <= MAX_EVIDENCE) for (let i = 0; i < rows.length; i++) add(i);
+  if (rows.length <= evidenceLimit) for (let i = 0; i < rows.length; i++) add(i);
   else {
-    const slots = MAX_EVIDENCE - chosen.size;
+    const slots = evidenceLimit - chosen.size;
     for (let n = 0; n < slots; n++) add(Math.round(n * (rows.length - 1) / Math.max(1, slots - 1)));
-    for (let i = 0; chosen.size < MAX_EVIDENCE && i < rows.length; i++) add(i);
+    for (let i = 0; chosen.size < evidenceLimit && i < rows.length; i++) add(i);
   }
   const sorted = [...chosen].sort((a, b) => a - b);
   const idByIndex = new Map(sorted.map((i, n) => [i, `E${n + 1}`]));
@@ -65,8 +67,9 @@ export function buildReadingPacket(day = {}, messages = [], { youName = '', part
     const { message: m, sourceIndex } = rows[i];
     const event = events.find(e => e.indices.includes(i));
     return {
-      id: idByIndex.get(i), sender: m.sender, time: String(m.time || ''), text: textPart(m.text),
-      sourceIndex, dayIndex: i, date: date || String(m.date || ''),
+      id: idByIndex.get(i), sender: m.sender, time: String(m.time || ''), text: textPart(m.originalText || m.text),
+      sourceIndex: Number.isInteger(m.storySourceIndex) ? m.storySourceIndex : sourceIndex, dayIndex: i, date: date || String(m.date || ''),
+      storyId: m.storyId, conversationId: m.conversationId,
       kind: event?.kind || 'context', topic: event?.topic || ''
     };
   });
@@ -76,11 +79,11 @@ export function buildReadingPacket(day = {}, messages = [], { youName = '', part
   })).filter(e => e.evidenceIds.length);
   const contexts = {};
   for (const i of sorted) {
-    const quote = textPart(rows[i].message.text);
+    const quote = textPart(rows[i].message.originalText || rows[i].message.text);
     if (contexts[quote]) continue;
     contexts[quote] = rows.slice(Math.max(0, i - 4), Math.min(rows.length, i + 5)).map((r, n) => ({
       sender: r.message.sender, time: String(r.message.time || ''),
-      text: textPart(r.message.text), hit: Math.max(0, i - 4) + n === i
+      text: textPart(r.message.originalText || r.message.text), hit: Math.max(0, i - 4) + n === i
     }));
   }
   return { version: SYNTHESIS_VERSION, date, participants, evidence, events: eventRefs, contexts };
@@ -266,20 +269,17 @@ function describeEvent(event, byId) {
 }
 
 export function buildFallbackReading(packet) {
-  const byId = new Map(packet.evidence.map(e => [e.id, e]));
-  const events = packet.events.filter(e => e.evidenceIds.length).slice(0, 5);
-  if (!events.length && packet.evidence.length) events.push({ kind: 'snapshot', topic: '', evidenceIds: [packet.evidence[0].id] });
-  const takeaways = events.map(e => ({ text: describeEvent(e, byId), evidenceIds: e.evidenceIds })).filter(t => t.text);
-  const summary = takeaways.slice(0, 3).map(t => t.text).join(' ') || 'There were no text messages available to read for this day.';
-  const summaryEvidenceIds = [...new Set(takeaways.slice(0, 3).flatMap(t => t.evidenceIds))];
+  const passages = buildDailyPassages(packet.evidence, packet.participants);
+  const summary = passages.map(p => p.text).join(' ') || 'The available messages are too brief to establish what happened.';
+  const summaryEvidenceIds = [...new Set(passages.flatMap(p => p.evidenceIds))];
   const perspectives = packet.participants.map(sender => {
-    const own = packet.evidence.filter(e => e.sender === sender).slice(0, 3);
-    if (!own.length) return null;
-    const text = own.map(e => `${sender} ${/[?？]\s*$/.test(e.text) ? 'asked' : 'wrote'} at ${e.time}, “${e.text.replace(/[“”]/g, '"')}”${/[.!?？]$/.test(e.text) ? '' : '.'}`).join(' ');
-    return { sender, text, evidenceIds: own.map(e => e.id) };
+    const own = packet.evidence.filter(e => e.sender === sender);
+    const parts = buildDailyPassages(own, []);
+    return parts.length ? { sender, text: parts.map(p => p.text).join(' ' ).slice(0, 290),
+      evidenceIds: [...new Set(parts.flatMap(p => p.evidenceIds))] } : null;
   }).filter(Boolean);
-  const moments = [...new Set(takeaways.flatMap(t => t.evidenceIds))].slice(0, 8).map(id => ({ id }));
-  return attached(packet, { summary, summaryEvidenceIds, perspectives, takeaways, moments }, 'local-rules');
+  const moments = summaryEvidenceIds.slice(0, 8).map(id => ({ id }));
+  return attached(packet, { summary, summaryEvidenceIds, perspectives, takeaways: passages, moments }, 'local-rules');
 }
 
 /** Returns a new day and retains the original evidence for clickable quotes. */
@@ -347,6 +347,12 @@ ${JSON.stringify(rows)}`;
 export function applySceneParaphrases(packet, drafts, perspectiveDrafts = {}) {
   const reading = buildFallbackReading(packet);
   const byId = new Map(packet.evidence.map(e => [e.id, e]));
+  // Model drafts correspond to packet events, independently of the offline
+  // narrative's grouping of related exchanges.
+  reading.takeaways = packet.events.slice(0, 3).map(e => ({
+    text: describeEvent(e, byId), evidenceIds: e.evidenceIds
+  }));
+  if (!reading.takeaways.length) return null;
   let count = 0;
   for (let i = 0; i < reading.takeaways.length; i++) {
     const item = reading.takeaways[i];

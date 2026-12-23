@@ -4611,3 +4611,15 @@ html[data-boot="wait"] .top-dock-wrap {
 @media (prefers-reduced-motion: reduce) {
   [data-theme="bubblegum"] .bg-particles span { animation: none !important; opacity: 0 !important; }
 }
+
+/* Daily readings keep the narrative in the foreground. */
+.daily-narrative { max-width: 76ch; }
+.narrative-paragraph { margin: 14px 0 20px; }
+.narrative-paragraph p { margin: 0; line-height: 1.75; color: var(--text); }
+.narrative-sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
+.narrative-source { font-size: 11px; padding: 3px 9px; font-weight: 600; border-radius: 20px; }
+.day-data h3 { font-size: 13px; color: var(--muted); font-weight: 650; margin: 0 0 10px; }
+@media (max-width: 600px) {
+  .narrative-paragraph { margin: 12px 0 17px; }
+  .narrative-paragraph p { line-height: 1.65; }
+}

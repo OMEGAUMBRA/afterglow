@@ -233,7 +233,7 @@ export function discoverNewPatterns(days, messages, topTopics = [], phraseOverri
   const discoveries = [];
   if (days.length < 7 || messages.length < 150) return discoveries;
 
-  const lowDays = days.filter((d) => d.score < 5.5);
+  const lowDays = days.filter((d) => Number.isFinite(d.score) && d.score < 5.5);
   const highDays = days.filter((d) => d.score >= 8.0);
 
   if (lowDays.length >= 2 && topTopics.length) {
@@ -314,6 +314,11 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
     };
   }
 
+  if (!messages.length) {
+    return { mode, stats, insufficientData: true,
+      insufficientReason: 'There is too little conversational text to identify patterns.',
+      cards: [], discovered: [], verdict: buildVerdict(days, messages, stats, youName, partnerName, mode) };
+  }
   if (days.length < 7 || messages.length < 150) {
     const totalAllShort = Math.max(1, days.reduce((s, d) => s + d.total, 0));
     const totalLateShort = days.reduce((s, d) => s + (d.rhythm?.late_count ?? Math.round(((d.rhythm?.late_pct || 0) / 100) * d.total)), 0);
@@ -419,7 +424,7 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
 
   // 4. Apology / friction word counts (ONLY emitted if there are actual occurrences!)
   const repairDays = days.filter((d) => d.moments?.some((m) => REPAIR_RE.test(m)) || d.topics?.includes('repair'));
-  const lowDays = days.filter((d) => d.score < 5.5 || d.topics?.includes('hurt'));
+  const lowDays = days.filter((d) => Number.isFinite(d.score) && d.score < 5.5 || d.topics?.includes('hurt'));
   if (repairDays.length >= 2 || lowDays.length >= 2) {
     const evidence = [...repairDays.slice(0, 2), ...lowDays.slice(0, 2)].map((d) => d.date).filter((v, i, a) => a.indexOf(v) === i).slice(0, 3);
     cards.push({
@@ -438,7 +443,7 @@ export function buildArchivePsychology(days, messages, youName, partnerName, mod
   let swings = 0;
   const swingDates = [];
   for (let i = 1; i < days.length; i++) {
-    if (Math.abs(days[i].score - days[i - 1].score) >= 2.2) {
+    if (Number.isFinite(days[i].score) && Number.isFinite(days[i - 1].score) && Math.abs(days[i].score - days[i - 1].score) >= 2.2) {
       swings++;
       if (swingDates.length < 2) swingDates.push(days[i].date);
     }
@@ -603,6 +608,12 @@ function sharedReadingVerdict(days, youName, partnerName) {
 }
 
 export function buildVerdict(days = [], messages = [], stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', totalLate = 0, lateAvg = 0) {
+  if (!messages.length && days.some(d => d.hasStoryContent === false) && !days.some(d => d.hasStoryContent === true)) {
+    return { version: VERDICT_VERSION, id: 'insufficient-conversation', title: 'Not enough conversation',
+      category: mode, themeId: 'cafe', themeLabel: 'Cozy Café',
+      tagline: 'There is too little conversational text to give a reliable reading.',
+      traits: [], evidence: [], caveat: 'Shared items and app notices do not establish a conversation pattern.' };
+  }
   const totalMsgs = messages.length || days.reduce((s, d) => s + (d.total || 0), 0);
   const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
   const linksCount = messages.filter((m) => /https?:\/\//i.test(m.text || '')).length;

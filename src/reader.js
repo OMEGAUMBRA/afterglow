@@ -1,5 +1,5 @@
-import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=149';
-import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=140';
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=152';
+import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=152';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
@@ -11,7 +11,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=149';
+} from './psych-engine.js?v=152';
 
 const STOP = STOP_WORDS;
 
@@ -360,7 +360,7 @@ export function buildDailySceneReading(messages, youName, partnerName, contexts 
     if (!contexts[ref.text]) contexts[ref.text] = buildContextSlice(messages, ref.idx, youName, partnerName);
   }
   const base = { date: messages[0]?.date || '', scenes, sceneSummary: summarizeDailyScenes(scenes) };
-  const packet = buildReadingPacket(base, messages, { youName, partnerName });
+  const packet = buildReadingPacket(base, messages, { youName, partnerName, narrative: true });
   if (!packet.evidence.length) return base;
   const reading = buildFallbackReading(packet);
   Object.assign(contexts, reading.contexts);
@@ -1142,6 +1142,7 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
   if (!days.length) return null;
   const dayNum = (d) => Math.floor(new Date(`${d}T00:00:00Z`).getTime() / 86400000);
 
+  const ratedDays = days.filter(d => Number.isFinite(d.score));
   let maxStreak = 1;
   let curStreak = 1;
   let maxDrop = 0;
@@ -1153,14 +1154,14 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
     } else {
       curStreak = 1;
     }
-    const diff = days[i].score - days[i - 1].score;
+    const diff = Number.isFinite(days[i].score) && Number.isFinite(days[i - 1].score) ? days[i].score - days[i - 1].score : 0;
     if (diff < maxDrop) {
       maxDrop = diff;
       whiplashDay = days[i];
     }
   }
 
-  const best = days.slice().sort((a, b) => b.score - a.score || b.total - a.total)[0];
+  const best = ratedDays.slice().sort((a, b) => b.score - a.score || b.total - a.total)[0] || null;
   const busiest = days.slice().sort((a, b) => b.total - a.total)[0];
   const totalAll = Math.max(1, days.reduce((s, d) => s + d.total, 0));
   const totalLate = days.reduce((s, d) => s + (d.rhythm?.late_count ?? Math.round(((d.rhythm?.late_pct || 0) / 100) * d.total)), 0);
@@ -1188,7 +1189,7 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
     : [
         `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), ${meta.youName} (${youPct}%) and ${meta.partnerName} (${100 - youPct}%) exchanged ${meta.messageCount.toLocaleString()} messages${topWords.length ? `, with common topics including ${topWords.join(', ')}` : ''}.`,
         `Across all days combined, ${peakHourLabel} was the busiest hour (${peakHourCount} msgs total), while individual days peaked at their own times.`,
-        `Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} msgs; ${best.date === busiest.date ? `day rating ${best.score}/10` : `highest day rating on ${best.date} at ${best.score}/10`}).`,
+        `Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} msgs; ${!best ? 'no conversation rating' : best.date === busiest.date ? `day rating ${best.score}/10` : `highest day rating on ${best.date} at ${best.score}/10`}).`,
         bookAnchor,
         topPhrase?.total ? `Tracked phrase "${topPhrase.label}" appeared ${topPhrase.total} times (${meta.youName} ${topPhrase.you}, ${meta.partnerName} ${topPhrase.partner}).` : '',
       ].filter(Boolean).join(' ');
@@ -1204,7 +1205,7 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
       metrics: {
         longestStreak: maxStreak,
         biggestFlood: { date: busiest.date, total: busiest.total },
-        peakWarmth: { date: best.date, score: best.score },
+        peakWarmth: best ? { date: best.date, score: best.score } : null,
         nightOwlAvg: avgLate,
         approxWords,
         approxBookPages,
@@ -1212,7 +1213,7 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
       },
       turning_points: [
         `${busiest.date}: Busiest day (${busiest.total} msgs)`,
-        best.date !== busiest.date ? `${best.date}: Highest day rating (${best.score}/10)` : null,
+        best && best.date !== busiest.date ? `${best.date}: Highest day rating (${best.score}/10)` : null,
         whiplashDay && Math.abs(maxDrop) >= 2.0 ? `${whiplashDay.date}: Largest single-day dip (${maxDrop.toFixed(1)} pts)` : null,
       ].filter(Boolean),
     },

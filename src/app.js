@@ -1,8 +1,9 @@
+import { STORY_PIPELINE_VERSION, buildStoryPipeline } from './story-content.js';
 import { getLocalModelCapabilities } from './local-model.js?v=140';
-import { runLocalReadings } from './local-reading-runner.js?v=140';
+import { runLocalReadings } from './local-reading-runner.js?v=152';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=149';
-import { buildDailySceneReading } from './reader.js?v=149';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=152';
+import { buildDailySceneReading } from './reader.js?v=152';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -13,8 +14,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=149';
-import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
+} from './parser.js?v=152';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=152';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -352,6 +353,7 @@ function renderNarrativeWithQuotes(text, dateStr, contexts) {
 }
 
 function scoreColor(s) {
+  if (!Number.isFinite(s)) return 'var(--dim)';
   if (s >= 8) return 'var(--tier-high)';
   if (s >= 6) return 'var(--tier-mid)';
   if (s >= 4) return 'var(--tier-low)';
@@ -359,6 +361,7 @@ function scoreColor(s) {
 }
 
 function scoreTier(s) {
+  if (!Number.isFinite(s)) return 'unrated';
   if (s >= 8) return 'high';
   if (s >= 6) return 'mid';
   if (s >= 4) return 'low';
@@ -366,6 +369,7 @@ function scoreTier(s) {
 }
 
 function scoreRingHtml(score) {
+  if (!Number.isFinite(score)) return '<span class="score-pill">Not rated</span>';
   const s = Number(score) || 0;
   const pct = Math.max(0, Math.min(100, s * 10));
   const r = 16;
@@ -435,6 +439,18 @@ function moodMeta(s) {
   return { emoji: '🤝', title: 'Crisp everyday check-ins', desc: 'Direct back-and-forth with low fluff.', fx: ['🤝', '☕', '✨', '⭐'] };
 }
 
+async function upgradeStoryArchive(skel, rawMessages = []) {
+  if (!skel?.meta || !rawMessages.length || skel.storyPipelineVersion === STORY_PIPELINE_VERSION) return skel;
+  const m = skel.meta;
+  const rebuilt = await runWorkerBuild({ messages: rawMessages, youName: m.youName,
+    partnerName: m.partnerName, modeOverride: m.modeOverride || 'auto',
+    partnerFilter: m.partnerFilter || 'all', phraseOverrides: m.phraseOverrides || {} });
+  // Keep previously generated personal readings available in the saved data.
+  const prior = new Map(skel.days.filter(d => d.synthesis?.source === 'local-model').map(d => [d.date, d.synthesis]));
+  for (const d of rebuilt.days) if (prior.has(d.date)) d.previousSynthesis = prior.get(d.date);
+  return rebuilt;
+}
+
 function hydrateArchive(skel, rawMessages = []) {
   if (!skel?.days?.length) return skel;
   if (rawMessages.length && skel.sceneVersion !== SCENE_VERSION) {
@@ -463,10 +479,10 @@ function hydrateArchive(skel, rawMessages = []) {
   if (skel.insufficientData === undefined || !skel.psychStats || !skel.verdict || staleClinical || staleVerdict) {
     let mode = skel.meta?.mode || 'friends';
     if (isAuto) {
-      if (rawMessages?.length) mode = detectChatMode(rawMessages, skel.meta.youName, skel.meta.partnerName);
+      if (rawMessages?.length) mode = detectChatMode(buildStoryPipeline(rawMessages).messages, skel.meta.youName, skel.meta.partnerName);
       else if (isFamilyName) mode = 'family';
     }
-    const res = buildArchivePsychology(skel.days, rawMessages || [], skel.meta.youName, skel.meta.partnerName, mode, [], skel.meta?.phraseOverrides || {});
+    const res = buildArchivePsychology(skel.days, buildStoryPipeline(rawMessages || []).messages, skel.meta.youName, skel.meta.partnerName, mode, [], skel.meta?.phraseOverrides || {});
     skel.psychStats = res.stats;
     skel.insufficientData = res.insufficientData;
     skel.insufficientReason = res.insufficientReason;
@@ -476,7 +492,7 @@ function hydrateArchive(skel, rawMessages = []) {
     skel.meta.mode = res.mode;
   }
   if (rawMessages.length && skel.chaptersVersion !== CHAPTERS_VERSION) {
-    skel.conversationChapters = buildConversationChapters(rawMessages);
+    skel.conversationChapters = buildConversationChapters(buildStoryPipeline(rawMessages).messages);
     skel.chaptersVersion = CHAPTERS_VERSION;
   }
   return skel;
@@ -884,7 +900,8 @@ function buildDayLineGraph(container, allDays) {
     seg = [];
   };
   for (let i = 0; i < days.length; i++) {
-    if (i > 0 && gapIdx.includes(i)) {
+    if (!Number.isFinite(days[i].score)) { flush(); continue; }
+    if (i > 0 && Number.isFinite(days[i - 1].score) && gapIdx.includes(i)) {
       flush();
       el('line', {
         x1: xAt(i - 1).toFixed(1), y1: yAt(days[i - 1].score).toFixed(1),
@@ -903,7 +920,7 @@ function buildDayLineGraph(container, allDays) {
   const labelEvery = days.length > 24 ? 3 : 1;
   days.forEach((d, i) => {
     const cx = xAt(i);
-    const cy = yAt(d.score);
+    const cy = yAt(Number.isFinite(d.score) ? d.score : 0);
     const isSel = d.date === state.selectedDate;
     const showTick = isSel || (i % labelEvery === 0 && (labelEvery === 1 || selIdx < 0 || Math.abs(i - selIdx) >= 2));
     if (showTick) {
@@ -911,6 +928,7 @@ function buildDayLineGraph(container, allDays) {
       const t = el('text', { x: cx, y: H - 10, 'text-anchor': 'middle', fill: isSel ? accent : 'var(--dim)', 'font-size': '11', 'font-weight': isSel ? '700' : '500', 'font-family': 'DM Sans, system-ui, sans-serif' });
       t.textContent = lbl;
     }
+    if (!Number.isFinite(d.score)) return;
     if ((d.photos || []).length > 0) {
       el('circle', { cx, cy, r: isSel ? 9.5 : 7.8, fill: 'none', stroke: photoRing, 'stroke-width': '1.9', opacity: '0.9' });
     }
@@ -926,7 +944,7 @@ function buildDayLineGraph(container, allDays) {
       crosshair.setAttribute('x2', cx);
       crosshair.setAttribute('visibility', 'visible');
       if (tipEl) {
-        tipEl.textContent = `${d.date} · ${d.score}/10 · ${d.total} msgs`;
+        tipEl.textContent = `${d.date} · ${Number.isFinite(d.score) ? `${d.score}/10` : 'Not rated'} · ${d.total} msgs`;
         tipEl.classList.remove('hidden');
       }
     };
@@ -949,7 +967,7 @@ async function handleFiles(fileList) {
     state.parsed?.mediaIndex?.revokeAll?.();
     state.parsed = await parseUploadedFiles(fileList, globalThis.JSZip);
     if (state.parsed.importedSkeleton) {
-      state.skeleton = hydrateArchive(state.parsed.importedSkeleton);
+      state.skeleton = hydrateArchive(await upgradeStoryArchive(state.parsed.importedSkeleton, state.parsed.messages || []), state.parsed.messages || []);
       state.oracleLog = [];
       saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex);
       render();
@@ -1558,7 +1576,7 @@ function renderLanding() {
       state.parsed?.mediaIndex?.revokeAll?.();
       state.parsed = await parseFromUrl(url, globalThis.JSZip);
       if (state.parsed.importedSkeleton) {
-        state.skeleton = hydrateArchive(state.parsed.importedSkeleton);
+        state.skeleton = hydrateArchive(await upgradeStoryArchive(state.parsed.importedSkeleton, state.parsed.messages || []), state.parsed.messages || []);
         state.oracleLog = [];
         saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex);
       } else if (state.parsed.source === 'instagram-multi') {
@@ -1601,14 +1619,17 @@ function renderLanding() {
     }
     const beforeCat = state.savedArchive.skeleton?.verdict?.category;
     const beforeVer = state.savedArchive.skeleton?.verdict?.version;
-    state.skeleton = hydrateArchive(state.savedArchive.skeleton, rawMsgs);
+    const upgraded = await upgradeStoryArchive(state.savedArchive.skeleton, rawMsgs);
+    const storyUpgraded = upgraded !== state.savedArchive.skeleton;
+    state.savedArchive.skeleton = upgraded;
+    state.skeleton = hydrateArchive(upgraded, rawMsgs);
     state.modeOverride = state.skeleton.meta?.modeOverride || 'auto';
     state.partnerFilter = state.skeleton.meta?.partnerFilter || 'all';
     state.parsed = {
       messages: rawMsgs,
       mediaIndex: state.savedArchive.mediaIndex || createLazyMediaIndex(),
     };
-    if (namesRecovered || beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
+    if (namesRecovered || storyUpgraded || beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
       saveArchive(state.skeleton, rawMsgs, state.savedArchive.mediaIndex).catch(() => {});
     }
     render();
@@ -2498,38 +2519,17 @@ async function checkLocalCapabilities() {
 
 function renderGroundedReading(day) {
   const r = day.synthesis;
-  const evidence = r.evidence || [];
-  function inline(text) {
-    // Only source text can become a clickable quote.
-    const tokens = evidence.map(e => ({ e, quote: `“${e.text.replace(/[“”]/g, '"')}”` }))
-      .sort((a, b) => b.quote.length - a.quote.length);
-    const parts = [];
-    let rest = String(text || '');
-    while (rest) {
-      let match = null, at = Infinity;
-      for (const item of tokens) {
-        const i = rest.indexOf(item.quote);
-        if (i >= 0 && i < at) { match = item; at = i; }
-      }
-      if (!match) { parts.push(esc(rest)); break; }
-      parts.push(esc(rest.slice(0, at)));
-      parts.push(`<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(match.e.text)}">${esc(match.quote)}</button>`);
-      rest = rest.slice(at + match.quote.length);
-    }
-    return parts.join('');
-  }
-  function references(ids) {
-    return `<span class="grounded-refs">${(ids || []).map(id => {
-      const e = evidence.find(x => x.id === id);
-      return e ? `<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">${esc(e.sender)} · ${esc(e.time)}</button>` : '';
-    }).join(' ')}</span>`;
-  }
-  return `<section class="scene-reading" aria-label="Source-linked conversation reading">
-    <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Source-linked · tap a quote</span></div>
-    <div class="grounded-passages">${(r.takeaways || []).map(t => `<p>${inline(t.text)} ${references(t.evidenceIds)}</p>`).join('')}</div>
-    <details class="scene-perspectives"><summary>Read by person</summary>
-      ${(r.perspectives || []).map(p => `<div class="scene-person"><strong>${esc(p.sender)}</strong><p>${inline(p.text)}</p></div>`).join('')}
-    </details>
+  const byId = new Map((r.evidence || []).map(e => [e.id, e]));
+  const sourceLink = id => {
+    const e = byId.get(id);
+    return e ? `<button type="button" class="q-chip narrative-source" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">${esc(e.sender)} · ${esc(e.time)}</button>` : '';
+  };
+  return `<section class="scene-reading" aria-label="Daily conversation reading">
+    <div class="scene-heading"><span class="scene-kicker">Daily reading</span></div>
+    <div class="daily-narrative">${(r.takeaways || []).map(p => `
+      <div class="narrative-paragraph"><p>${esc(p.text)}</p>
+        <div class="narrative-sources">${[...new Set([p.evidenceIds?.[0], p.evidenceIds?.at(-1)].filter(Boolean))].map(sourceLink).join('')}</div>
+      </div>`).join('') || `<p>${esc(r.summary || 'There is too little conversational text to describe this day.')}</p>`}</div>
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
   </section>`;
 }
@@ -2554,7 +2554,7 @@ function renderSynthesizedReading(day) {
     ${(r.source !== 'local-model' || r.takeaways?.length > 3) ? `
       <div class="scene-heading"><span class="scene-kicker">What stood out</span></div>
       <ul class="synthesis-takeaways">${(r.source === 'local-model' ? r.takeaways.slice(3) : r.takeaways || []).map(t => `<li><p>${esc(t.text)}</p>${refs(t.evidenceIds, 2)}</li>`).join('')}</ul>` : ''}
-    <details class="scene-perspectives"><summary>Key moments in their words</summary>${refs((r.moments || []).map(m => m.id), 8)}</details>
+
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
   </section>`;
 }
@@ -2616,7 +2616,7 @@ async function startLocalReading(selection) {
         const m = target.meta;
         const totalLate = target.days.reduce((sum, d) => sum + (d.rhythm?.late_count || 0), 0);
         const lateAvg = Math.round(100 * totalLate / Math.max(1, messages.length));
-        target.verdict = buildVerdict(target.days, messages, target.psychStats, m.youName, m.partnerName, m.mode, totalLate, lateAvg);
+        target.verdict = buildVerdict(target.days, buildStoryPipeline(messages).messages, target.psychStats, m.youName, m.partnerName, m.mode, totalLate, lateAvg);
         if (state.parsed?.source !== 'story-example') {
           const saved = await saveArchive(target, messages, state.parsed?.mediaIndex);
           if (!saved?.saved) outcome += ' Browser storage could not save the archive.';
@@ -2634,6 +2634,7 @@ async function startLocalReading(selection) {
 }
 
 function renderDailyReading(day) {
+  if (day.hasStoryContent === false) return '<section class="scene-reading"><div class="scene-heading"><span class="scene-kicker">Daily reading</span></div><p>This day contains shared items, notices or short reactions. There is too little conversational text for a reliable reading.</p></section>';
   if (day.synthesis?.source === 'local-rules') return renderGroundedReading(day);
   if (day.synthesis) return renderSynthesizedReading(day);
   if (!day.scenes?.length) return null;
@@ -2786,7 +2787,7 @@ function renderTimeline() {
                 <div class="day-date">${esc(d.date)}</div>
                 <div class="day-tone">${esc(d.scenes?.[0]?.title || d.tone_tag)}</div>
               </div>
-              <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span></div>
+              <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${Number.isFinite(d.score) ? `${d.score} / 10` : 'Not rated'}</span></div>
             </div>
             ${renderDailyReading(d) || `
               <div class="perspective">
@@ -2796,7 +2797,7 @@ function renderTimeline() {
               <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
               <div class="ctx-drawer hidden" id="qctx-${d.date}"></div>
             `}
-            <details class="day-data"><summary>Day details &amp; statistics</summary>
+            <section class="day-data"><h3>Day details</h3>
             <p class="card-sub">${d.total} messages · peak ${esc(d.rhythm.peak_hour)}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media items not read as text` : ''}</p>
             <div class="split-bar">
               <div class="split-you" style="width:${youPct}%"></div>
@@ -2822,9 +2823,9 @@ function renderTimeline() {
                 <div class="psych-body">${esc(d.psych.pattern)}</div>
               </div>
             ` : ''}
-            </details>
-            ${d.moments.length ? `
-              <details class="day-data"><summary>Original key moments</summary>
+            </section>
+            ${d.moments.length && !d.synthesis ? `
+              <section class="day-data"><h3>Original key moments</h3>
               <div class="moments-list">
                 ${d.moments.map((m, idx) => `
                   <div>
@@ -2832,7 +2833,7 @@ function renderTimeline() {
                     <div class="ctx-drawer hidden" id="ctx-${d.date}-${idx}"></div>
                   </div>
                 `).join('')}
-              </div></details>
+              </div></section>
             ` : ''}
             ${d.photos.length && state.parsed?.mediaIndex?.count ? `
               <div class="media-row">
@@ -2864,7 +2865,8 @@ function renderAllDays() {
   }
   const months = [];
   for (const [ym, arr] of byMonth.entries()) {
-    const avg = (arr.reduce((sum, x) => sum + x.score, 0) / arr.length).toFixed(1);
+    const rated = arr.filter(x => Number.isFinite(x.score));
+    const avg = rated.length ? (rated.reduce((sum, x) => sum + x.score, 0) / rated.length).toFixed(1) : '—';
     const label = new Date(`${ym}-01T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', year: '2-digit', timeZone: 'UTC' });
     months.push({ ym, label, count: arr.length, avg });
   }
@@ -2903,10 +2905,10 @@ function renderAllDays() {
           const tier = scoreTier(d.score);
           const stamped = stamps[d.date] || '';
           return `
-          <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}${d.matrices ? ` · Warmth ${d.matrices.warmth}${d.matrices.balance !== null ? ` · Bal ${d.matrices.balance}` : ''}` : ''}`)}">
+          <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${Number.isFinite(d.score) ? `${d.score}/10` : 'Not rated'} · ${d.total} msgs · ${d.tone_tag}${d.matrices ? ` · Warmth ${d.matrices.warmth}${d.matrices.balance !== null ? ` · Bal ${d.matrices.balance}` : ''}` : ''}`)}">
             ${stamped ? `<span class="cube-stamp" aria-hidden="true">${stamped}</span>` : ''}
             <span class="cube-top"><span class="cube-dot"></span><span class="cube-date">${d.date.slice(5)}</span></span>
-            <span class="cube-score">${d.score}<small>/10</small></span>
+            <span class="cube-score">${Number.isFinite(d.score) ? `${d.score}<small>/10</small>` : '—'}</span>
             <span class="cube-meter"><i style="width:${pct}%"></i></span>
           </button>`;
         }).join('')}
@@ -3051,7 +3053,7 @@ function renderVerdict() {
 function renderQuiz() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
-  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
+  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, buildStoryPipeline(rawMsgs).messages);
   const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
   const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
   const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
