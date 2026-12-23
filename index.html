@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#fff8f0" />
+  <meta name="theme-color" content="#f5f5f9" />
   <script>(()=>{try{const t=localStorage.getItem('ag_theme_v90');if(t==='anime'||t==='bubblegum'||t==='cafe'){document.documentElement.dataset.theme=t;if(t==='cafe'){const l=document.createElement('link');l.rel='preload';l.as='image';l.href='assets/bg-cafe.webp?v=118';document.head.appendChild(l);}}}catch{}})();</script>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <title>Afterglow — Your chat story, privately</title>
@@ -31,78 +31,274 @@
     html { scrollbar-gutter: stable; }
     html:has(.ag-veil:not(.ag-exit)) { overflow: hidden; overscroll-behavior: none; }
     .ag-veil {
-      --ag-bg-a: #fffaf4; --ag-bg-b: #ffe8d2; --ag-ink: #1d1624; --ag-sub: #655373;
-      --ag-mark-bg: #1d1624; --ag-mark-fg: #fff8f0;
+      --ag-room-a: #181512; --ag-room-b: #0d0c0b; --ag-room-c: #080707;
+      --ag-cream: #fff6ea; --ag-lamp: #ffb347; --ag-lamp-edge: #ff7a3d;
+      --ag-dot: #ff6b2b; --ag-halo: rgba(255, 138, 66, 0.24);
+      --ag-mark-bg: var(--ag-cream); --ag-mark-fg: #12100e;
       --ag-acc: #ff6b2b; --ag-acc2: #3b82f6; --ag-acc3: #ff5ca8;
-      --ag-ring-a: #372842; --ag-ring-b: #191220; --ag-ring-c: #2b1e36;
+      --ag-ring-a: #4f3a60; --ag-ring-b: #24192e; --ag-ring-c: #382847;
+      --ag-word-font: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
+      --ag-word-weight: 800;
+      --ag-word-track: -0.035em;
+      --ag-ceil: clamp(120px, 28dvh, 270px);
+      --ag-shade-w: clamp(96px, min(26vw, 16dvh), 152px);
+      --ag-pend-len: calc(var(--ag-ceil) + 30dvh - 0.4643 * var(--ag-shade-w));
       position: fixed; inset: 0; height: 100%; height: 100dvh; z-index: 2147483647;
       box-sizing: border-box; contain: layout style paint; isolation: isolate;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       display: grid; place-items: center; touch-action: none; overflow: hidden;
-      background: radial-gradient(ellipse closest-side, var(--ag-bg-a), var(--ag-bg-b));
+      background:
+        radial-gradient(ellipse 74% 66% at 50% 48%, var(--ag-room-a) 0%, var(--ag-room-b) 56%, var(--ag-room-c) 100%);
       font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
       -webkit-font-smoothing: antialiased; cursor: pointer;
     }
     html[data-theme="anime"] .ag-veil {
-      --ag-bg-a: #fff8fc; --ag-bg-b: #f7e4f0; --ag-ink: #2d1b2e; --ag-sub: #7a587c;
-      --ag-mark-bg: #2d1b2e; --ag-mark-fg: #ffffff;
+      --ag-room-a: #1a1418; --ag-room-b: #0d0a0c; --ag-room-c: #070506;
+      --ag-cream: #fff7fc; --ag-lamp: #f7c56b; --ag-lamp-edge: #ec4899;
+      --ag-dot: #ec4899; --ag-halo: rgba(236, 72, 153, 0.24);
       --ag-acc: #ec4899; --ag-acc2: #3b82f6; --ag-acc3: #f59e0b;
-      --ag-ring-a: #3f2842; --ag-ring-b: #1e1120; --ag-ring-c: #2e1d30;
+      --ag-ring-a: #5a385e; --ag-ring-b: #29182c; --ag-ring-c: #3e2541;
     }
     html[data-theme="bubblegum"] .ag-veil {
-      --ag-bg-a: #fffaf4; --ag-bg-b: #ffe8d2; --ag-ink: #1d1624; --ag-sub: #655373;
-      --ag-mark-bg: #1d1624; --ag-mark-fg: #fff8f0;
-      --ag-acc: #ff6b2b; --ag-acc2: #3b82f6; --ag-acc3: #ff5ca8;
-      --ag-ring-a: #372842; --ag-ring-b: #191220; --ag-ring-c: #2b1e36;
+      --ag-room-a: #16151c; --ag-room-b: #0c0c10; --ag-room-c: #070709;
+      --ag-cream: #f5f5f9; --ag-lamp: #f6d88b; --ag-lamp-edge: #c2ddf6;
+      --ag-dot: #c2ddf6; --ag-halo: rgba(194, 221, 246, 0.24);
+      --ag-acc: #89b4e5; --ag-acc2: #b9a4dc; --ag-acc3: #f2b7c7;
+      --ag-ring-a: #373742; --ag-ring-b: #16161c; --ag-ring-c: #25252e;
     }
     html[data-theme="cafe"] .ag-veil {
-      --ag-bg-a: #251b17; --ag-bg-b: #130e0c; --ag-ink: #f7efe6; --ag-sub: #c6b09a;
-      --ag-mark-bg: #f7efe6; --ag-mark-fg: #1b1411;
+      --ag-room-a: #181512; --ag-room-b: #0d0c0b; --ag-room-c: #080707;
+      --ag-cream: #f7f1e0; --ag-lamp: #f4b441; --ag-lamp-edge: #ff9f2e;
+      --ag-dot: #f4b441; --ag-halo: rgba(244, 180, 65, 0.24);
       --ag-acc: #e07a5f; --ag-acc2: #81b29a; --ag-acc3: #f2cc8f;
-      --ag-ring-a: #594439; --ag-ring-b: #1a120f; --ag-ring-c: #362821;
+      --ag-ring-a: #6b5244; --ag-ring-b: #241914; --ag-ring-c: #433229;
+      --ag-word-font: 'Fraunces', Georgia, serif;
+      --ag-word-weight: 700;
+      --ag-word-track: -0.025em;
     }
     .ag-exit { pointer-events: none; touch-action: auto; cursor: default; }
-    .ag-veil, .ag-stage div { will-change: transform, opacity; }
+    .ag-veil, .ag-loop-wrap, .ag-lamp-track, .ag-pendulum, .ag-pendulum-head,
+    .ag-tagline-wrap, .ag-stage {
+      will-change: transform, opacity;
+    }
+    .ag-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .ag-macro-shot svg { display: block; width: 100%; height: 100%; }
+
+    /* Soft cinema room vignette + atmospheric bounce */
+    .ag-room-glow {
+      position: absolute; inset: -10%; pointer-events: none; opacity: 0;
+      background: radial-gradient(ellipse 46% 42% at 50% 48%, var(--ag-halo) 0%, transparent 72%);
+    }
+
+    /* Act I — Macro kinetic Afterglow pulse whip-cuts + pull-back into badge */
+    .ag-macro-shot {
+      position: absolute; inset: 0; display: grid; place-items: center; opacity: 0;
+    }
+    .ag-loop-wrap {
+      position: absolute; inset: 0; display: grid; place-items: center; opacity: 0;
+      transform-origin: 50% 50%;
+    }
+    .ag-loop-box {
+      position: relative; width: clamp(118px, min(22vw, 23dvh), 178px); aspect-ratio: 1;
+      display: grid; place-items: center;
+    }
+    .ag-loop-box::before {
+      content: ''; position: absolute; inset: 0; border-radius: 27.5%; pointer-events: none;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.56);
+    }
+    .ag-loop-box > svg {
+      position: relative; display: block; width: 100%; height: 100%; overflow: visible;
+    }
+    .ag-loop-spark {
+      position: absolute; left: 55.5%; top: 28%; width: 112%; aspect-ratio: 1;
+      border-radius: 50%; pointer-events: none; opacity: 0;
+      background: radial-gradient(circle, color-mix(in srgb, #fff4cc 78%, transparent) 0%, color-mix(in srgb, var(--ag-lamp) 52%, transparent) 22%, color-mix(in srgb, var(--ag-lamp-edge) 22%, transparent) 46%, transparent 72%);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Act II — Tagline pass (pure compositor dual counter-translate, zero SVG mask/filter) */
+    .ag-tagline-wrap {
+      position: absolute; inset: 0; display: grid; place-items: center; opacity: 0;
+      pointer-events: none;
+    }
+    .ag-tag-pool {
+      position: absolute; width: min(74vw, 560px); height: clamp(150px, 26dvh, 250px);
+      border-radius: 50%; pointer-events: none;
+      background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--ag-lamp) 24%, transparent) 0%, color-mix(in srgb, var(--ag-lamp-edge) 10%, transparent) 48%, transparent 100%);
+    }
+    .ag-tagline-stack {
+      position: relative; display: grid; place-items: center;
+      max-width: 92vw;
+    }
+    .ag-tag-line {
+      grid-area: 1 / 1;
+      font: 700 clamp(11.5px, 2.2vw, 21px) 'Plus Jakarta Sans', 'Space Grotesk', system-ui, sans-serif;
+      letter-spacing: 0.25em;
+      white-space: nowrap;
+      text-transform: uppercase;
+      padding-inline: 0.125em;
+    }
+    .ag-tag-dim {
+      color: rgba(244, 235, 218, 0.16);
+    }
+    .ag-tag-win {
+      grid-area: 1 / 1;
+      position: relative;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 24%, #000 76%, transparent 100%);
+    }
+    .ag-tag-lit {
+      color: #fff6dc;
+      text-shadow: 0 0 18px color-mix(in srgb, var(--ag-lamp) 62%, transparent), 0 0 36px color-mix(in srgb, var(--ag-lamp-edge) 28%, transparent);
+    }
+
+    /* Act II & III — Shared stage (zero-jump handoff from lamp spotlight to orbital portal split) */
+    .ag-hero-bloom {
+      position: absolute; width: min(86vw, 760px); height: min(52dvh, 420px);
+      border-radius: 50%; pointer-events: none; opacity: 0;
+      background: radial-gradient(ellipse closest-side at 42% 48%, color-mix(in srgb, var(--ag-lamp) 30%, transparent) 0%, color-mix(in srgb, var(--ag-lamp-edge) 15%, transparent) 38%, color-mix(in srgb, var(--ag-lamp-edge) 5%, transparent) 66%, transparent 100%);
+    }
     .ag-stage {
       position: relative; width: clamp(260px, min(78vw, 56dvh), 440px);
-      aspect-ratio: 1; max-width: 100%;
+      aspect-ratio: 1; max-width: 100%; pointer-events: none;
     }
     .ag-stage div { position: absolute; inset: 0; }
     .ag-stage svg { display: block; width: 100%; height: 100%; }
-    .ag-stage .ag-mask { inset: 40% 4% 40% 31.8%; overflow: hidden; }
-    .ag-word text { font: 800 56px 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: -0.035em; fill: var(--ag-ink); }
-    html[data-theme="cafe"] .ag-word text { font-family: 'Fraunces', Georgia, serif; font-weight: 700; }
+    .ag-stage .ag-mask { inset: 40% 3% 40% 31.8%; overflow: hidden; }
+    .ag-word text {
+      font-family: var(--ag-word-font); font-weight: var(--ag-word-weight);
+      font-size: 56px; letter-spacing: var(--ag-word-track); fill: var(--ag-cream);
+    }
     .ag-stage .ag-hub { transform: translate3d(-28.6%, 0, 0); }
     .ag-stage .ag-mark, .ag-stage .ag-piece { inset: 43%; }
-    .ag-stage .ag-portal { inset: 37.5%; }
+    .ag-mark-spot {
+      position: absolute; inset: 0; border-radius: 27.5%; pointer-events: none; opacity: 0;
+      background: linear-gradient(128deg, color-mix(in srgb, var(--ag-lamp) 52%, transparent) 0%, color-mix(in srgb, #fff4d1 24%, transparent) 32%, transparent 62%);
+      box-shadow: -3px -3px 18px color-mix(in srgb, var(--ag-lamp) 44%, transparent), 0 0 28px var(--ag-halo);
+    }
+    .ag-stage .ag-portal { inset: 37.5%; border-radius: 50%; }
+    .ag-stage .ag-portal::before {
+      content: ''; position: absolute; inset: 3%; border-radius: 50%; pointer-events: none;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.58), 0 0 18px var(--ag-halo);
+    }
+    .ag-portal svg {
+      position: relative; overflow: visible;
+    }
     .ag-arm, .ag-portal { opacity: 0; }
     .ag-portal .ag-radar { transform-origin: 0 0; }
+    .ag-portal .ag-pulse-ring,
+    .ag-portal .ag-heart,
+    .ag-portal .ag-spark { transform-box: fill-box; transform-origin: center; }
+
+    /* Act II — Single-anchor architectural pendant lamp + seamless volumetric cone */
+    .ag-lamp-stage {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden;
+    }
+    .ag-lamp-track {
+      position: absolute; left: 50%; top: calc(-1 * var(--ag-ceil));
+      width: 0; height: 0; transform-origin: 0 0; opacity: 0;
+    }
+    .ag-pendulum {
+      position: absolute; left: 0; top: 0; width: 0; height: var(--ag-pend-len);
+      transform-origin: 0 0;
+    }
+    .ag-cord {
+      position: absolute; left: -1px; top: 0;
+      width: 2px; height: calc(var(--ag-pend-len) - 0.145 * var(--ag-shade-w));
+      background: linear-gradient(90deg, #0d0c0b 0%, #3a342f 38%, #1d1a17 70%, #090807 100%);
+      box-shadow: 0 0 4px rgba(0, 0, 0, 0.38);
+    }
+    /* Heavy spun-metal shade pivots subtly around the collar-apex junction at (0, pend-len) */
+    .ag-pendulum-head {
+      position: absolute; left: 0; top: var(--ag-pend-len);
+      width: 0; height: 0; transform-origin: 0 0;
+    }
+    .ag-beam-group {
+      position: absolute; left: 0; top: calc(-0.119 * var(--ag-shade-w));
+      width: min(1900px, max(130vw, 1200px));
+      height: min(1300px, max(120dvh, 920px));
+      transform: translate3d(-50%, 0, 0);
+      pointer-events: none;
+    }
+    .ag-beam-outer {
+      position: absolute; inset: 0;
+      background: conic-gradient(
+        from 147deg at 50% 0%,
+        transparent 0deg,
+        color-mix(in srgb, var(--ag-lamp-edge) 1.4%, transparent) 7deg,
+        color-mix(in srgb, var(--ag-lamp) 4.6%, transparent) 14deg,
+        color-mix(in srgb, var(--ag-lamp) 8.2%, transparent) 22deg,
+        color-mix(in srgb, #ffe3a3 10.4%, transparent) 28deg,
+        color-mix(in srgb, #ffe9b8 11.2%, transparent) 33deg,
+        color-mix(in srgb, #ffe3a3 10.4%, transparent) 38deg,
+        color-mix(in srgb, var(--ag-lamp) 8.2%, transparent) 44deg,
+        color-mix(in srgb, var(--ag-lamp) 4.6%, transparent) 52deg,
+        color-mix(in srgb, var(--ag-lamp-edge) 1.4%, transparent) 59deg,
+        transparent 66deg
+      );
+      -webkit-mask-image: radial-gradient(ellipse 46% 86% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.62) 42%, rgba(0, 0, 0, 0.22) 66%, transparent 90%);
+      mask-image: radial-gradient(ellipse 46% 86% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.62) 42%, rgba(0, 0, 0, 0.22) 66%, transparent 90%);
+    }
+    .ag-beam-core {
+      position: absolute; inset: 0;
+      background: conic-gradient(
+        from 153deg at 50% 0%,
+        transparent 0deg,
+        color-mix(in srgb, var(--ag-lamp) 1.8%, transparent) 8deg,
+        color-mix(in srgb, #ffe4a8 3.8%, transparent) 16deg,
+        color-mix(in srgb, #ffecc2 4.8%, transparent) 22deg,
+        color-mix(in srgb, #fff0cc 5.2%, transparent) 27deg,
+        color-mix(in srgb, #ffecc2 4.8%, transparent) 32deg,
+        color-mix(in srgb, #ffe4a8 3.8%, transparent) 38deg,
+        color-mix(in srgb, var(--ag-lamp) 1.8%, transparent) 46deg,
+        transparent 54deg
+      );
+      -webkit-mask-image: radial-gradient(ellipse 44% 78% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.44) 48%, transparent 86%);
+      mask-image: radial-gradient(ellipse 44% 78% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.44) 48%, transparent 86%);
+    }
+    .ag-mouth-glow {
+      position: absolute; left: 0; top: calc(0.4643 * var(--ag-shade-w));
+      width: calc(var(--ag-shade-w) * 1.26);
+      height: calc(var(--ag-shade-w) * 0.4);
+      transform: translate3d(-50%, -18%, 0);
+      border-radius: 50%;
+      pointer-events: none;
+      background: radial-gradient(ellipse closest-side, color-mix(in srgb, #ffe3a3 17%, transparent) 0%, color-mix(in srgb, var(--ag-lamp) 11%, transparent) 36%, color-mix(in srgb, var(--ag-lamp-edge) 4%, transparent) 64%, transparent 90%);
+    }
+    .ag-lamp-svg {
+      position: absolute; left: 0; top: calc(-0.1905 * var(--ag-shade-w));
+      width: var(--ag-shade-w); height: auto; max-width: none; overflow: visible;
+      transform: translate3d(-50%, 0, 0);
+    }
+
+    /* Processing overlay caption on dark velvet room */
     .ag-caption {
       position: absolute; left: 50%; bottom: clamp(28px, 7dvh, 64px); transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 6px;
-      text-align: center; pointer-events: none; width: min(90vw, 420px);
+      text-align: center; pointer-events: none; width: min(90vw, 490px);
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
     }
-    .ag-cap-title { font-size: 13.5px; font-weight: 700; color: var(--ag-ink); letter-spacing: -0.01em; }
-    .ag-cap-sub { font-size: 11.5px; font-weight: 500; color: var(--ag-sub); }
+    .ag-cap-title { font-size: 13.5px; font-weight: 700; color: var(--ag-cream); letter-spacing: -0.01em; }
+    .ag-cap-sub { font-size: 11.5px; font-weight: 500; color: rgba(247, 241, 224, 0.62); }
     .ag-cap-pill {
       display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
-      font-size: 10.5px; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase;
-      color: var(--ag-acc); background: color-mix(in srgb, var(--ag-acc) 12%, transparent);
-      border: 1px solid color-mix(in srgb, var(--ag-acc) 26%, transparent);
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--ag-lamp);
+      background: color-mix(in srgb, var(--ag-lamp) 12%, transparent);
+      border: 1px solid color-mix(in srgb, var(--ag-lamp) 30%, transparent);
     }
-    .ag-cap-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ag-acc); }
+    .ag-cap-dot {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--ag-dot);
+      box-shadow: 0 0 8px var(--ag-dot);
+    }
     @media (scripting: none) {
       .ag-veil { display: none; }
       html:has(.ag-veil) { overflow: auto; }
     }
-    @media (prefers-reduced-motion: no-preference) {
-      .ag-veil .ag-stage { transform: scale(.92) translateZ(0); opacity: .45; }
-    }
   </style>
-  <link rel="stylesheet" href="styles.css?v=141" />
+  <link rel="stylesheet" href="styles.css?v=145" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" defer></script>
-  <script type="module" src="src/app.js?v=143"></script>
+  <script type="module" src="src/app.js?v=145"></script>
 </head>
 <body>
   <!-- Sleek hardware-accelerated entrance & processing veil (Web Animations API + SVG) -->
@@ -111,11 +307,15 @@
     const host = document.getElementById('afterglow-intro');
     if (!host) return;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const TOTAL_MS = 5000;
     let activeTracks = [];
     let loopTimer = 0;
+    let exitTimer = 0;
     let activeMode = null;
     let exiting = false;
+    let playbackRate = 1;
 
+    // Exact original Afterglow rounded-square ECG pulse badge SVG
     const markSvg = (idSuffix='') => `
       <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
         <defs><linearGradient id="ag-m${idSuffix}" x1="0" y1="0" x2="1" y2="1">
@@ -126,6 +326,7 @@
         <circle cx="22.2" cy="11.2" r="2.6" fill="var(--ag-acc)"/>
       </svg>`;
 
+    // Exact original 4-arm orbital circle portal SVGs
     const portalDefs = (i) => `
       <defs>
         <linearGradient id="ag-ring-${i}" x1="0" y1="0" x2=".25" y2="1">
@@ -135,9 +336,9 @@
           <stop stop-color="var(--ag-acc)" stop-opacity=".58"/><stop offset="1" stop-color="var(--ag-acc)" stop-opacity="0"/>
         </linearGradient>
       </defs>
-      <circle r="47" fill="url(#ag-ring-${i})" stroke="#fff" stroke-opacity=".18"/>
-      <circle r="42.5" fill="var(--ag-ring-b)" stroke="#fff" stroke-opacity=".08"/>
-      <path d="M-31-34A47 47 0 0 1 22-41" stroke="#fff" opacity=".48" fill="none" stroke-width="1.4"/>`;
+      <circle r="47" fill="url(#ag-ring-${i})" stroke="#fff" stroke-opacity=".26" stroke-width="1.1"/>
+      <circle r="42.5" fill="var(--ag-ring-b)" stroke="#fff" stroke-opacity=".1"/>
+      <path d="M-31-34A47 47 0 0 1 22-41" stroke="#fff" opacity=".52" fill="none" stroke-width="1.4"/>`;
 
     const portalArt = [
       // 0: Live ECG chat pulse (Timeline)
@@ -161,7 +362,7 @@
        </g>`,
       // 2: Sweeping peak-hour clock radar (Calendar & Patterns)
       `<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-         <g stroke="#fff" stroke-opacity=".22" stroke-width="1.1">
+         <g stroke="#fff" stroke-opacity=".24" stroke-width="1.1">
            <path d="M-30 0H30M0-30V30"/><circle r="26"/><circle r="13"/>
          </g>
          <path class="ag-radar" d="M0 0V-27A27 27 0 0 1 25-9Z" fill="url(#ag-beam-2)"/>
@@ -184,146 +385,759 @@
       'polygon(0 100%,0 0,50% 50%)'
     ];
 
-    function buildMarkup(title, sub, pillText) {
-      const arms = [0, 1, 2, 3].map((i) => `
-        <div class="ag-arm">
-          <div class="ag-radius">
-            <div class="ag-upright">
-              <div class="ag-piece" style="clip-path:${clips[i]}">${markSvg(i)}</div>
-              <div class="ag-portal"><svg viewBox="-50 -50 100 100">${portalDefs(i)}${portalArt[i]}</svg></div>
+    const buildArms = () => [0, 1, 2, 3].map((i) => `
+      <div class="ag-arm">
+        <div class="ag-radius">
+          <div class="ag-upright">
+            <div class="ag-piece" style="clip-path:${clips[i]}">${markSvg(i)}</div>
+            <div class="ag-portal"><svg viewBox="-50 -50 100 100">${portalDefs(i)}${portalArt[i]}</svg></div>
+          </div>
+        </div>
+      </div>`).join('');
+
+    const buildIntroMarkup = () => `
+      <div class="ag-veil" role="status" aria-live="polite" aria-label="Afterglow loading">
+        <div class="ag-room-glow"></div>
+
+        <!-- ACT I: Macro kinetic Afterglow ECG pulse shots + pull-back into real badge -->
+        <div class="ag-layer">
+          <!-- Shot 1 (0–240ms): Macro diagonal stroke of Afterglow's rising ECG line -->
+          <div class="ag-macro-shot ag-shot-1">
+            <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 80 565 L 480 565 L 880 -40" fill="none" stroke="var(--ag-cream)" stroke-width="176" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Shot 2 (240–460ms): Macro sharp ECG peak apex rising from bottom-center -->
+          <div class="ag-macro-shot ag-shot-2">
+            <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+              <path d="M 240 820 L 640 160 L 1040 820" fill="none" stroke="var(--ag-cream)" stroke-width="168" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+
+          <!-- Shot 3 (460–720ms): Descending pulse tail left + bold cream peak dot right -->
+          <div class="ag-macro-shot ag-shot-3">
+            <svg viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+              <path class="ag-s3-tail" d="M -40 190 L 210 510 L 385 375 L 540 375" fill="none" stroke="var(--ag-cream)" stroke-width="132" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle class="ag-s3-dot" cx="850" cy="360" r="136" fill="var(--ag-cream)"/>
+            </svg>
+          </div>
+
+          <!-- Shot 4 (720–1180ms): Pull-back into Afterglow's real rounded-square pulse badge -->
+          <div class="ag-loop-wrap">
+            <div class="ag-loop-box">
+              <div class="ag-loop-spark"></div>
+              <svg viewBox="0 0 40 40" xmlns="http://www.w3.org/2000/svg">
+                <defs><linearGradient id="ag-mpull" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="var(--ag-acc)"/><stop offset="100%" stop-color="var(--ag-acc2)"/>
+                </linearGradient></defs>
+                <rect width="40" height="40" rx="11" fill="var(--ag-mark-bg)"/>
+                <path d="M5.5 21.5H10.8L14.2 14L17.8 27.5L22.2 11.2L26.2 25L29 21.5H34.5" stroke="var(--ag-mark-fg)" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+                <circle cx="22.2" cy="11.2" r="2.6" fill="var(--ag-cream)"/>
+                <circle class="ag-loop-dot-lit" cx="22.2" cy="11.2" r="2.6" fill="var(--ag-acc)" opacity="0"/>
+              </svg>
             </div>
           </div>
-        </div>`).join('');
-      return `
-        <div class="ag-veil" role="status" aria-live="polite">
-          <div class="ag-stage">
-            <div class="ag-mask"><div class="ag-word">
-              <svg viewBox="0 0 280 92" preserveAspectRatio="xMinYMid meet"><text x="0" y="66">Afterglow</text></svg>
-            </div></div>
-            <div class="ag-hub">
-              <div class="ag-mark">${markSvg('h')}</div>
-              ${arms}
+        </div>
+
+        <!-- ACT II: Tagline lit by sweeping volumetric lamp beam -->
+        <div class="ag-tagline-wrap">
+          <div class="ag-tag-pool"></div>
+          <div class="ag-tagline-stack">
+            <div class="ag-tag-line ag-tag-dim">PRIVATE&nbsp;&nbsp;&#183;&nbsp;&nbsp;LOCAL&nbsp;&nbsp;&#183;&nbsp;&nbsp;YOUR STORY</div>
+            <div class="ag-tag-win">
+              <div class="ag-tag-line ag-tag-lit">PRIVATE&nbsp;&nbsp;&#183;&nbsp;&nbsp;LOCAL&nbsp;&nbsp;&#183;&nbsp;&nbsp;YOUR STORY</div>
             </div>
           </div>
-          <div class="ag-caption">
-            <span class="ag-cap-pill"><span class="ag-cap-dot"></span>${pillText}</span>
-            <div class="ag-cap-title">${title}</div>
-            <div class="ag-cap-sub">${sub}</div>
+        </div>
+
+        <!-- ACT II & III: ONE shared stage for hero spotlight + exact 4-arm orbital circle portal split -->
+        <div class="ag-hero-bloom"></div>
+        <div class="ag-stage">
+          <div class="ag-mask"><div class="ag-word">
+            <svg viewBox="0 0 296 92" preserveAspectRatio="xMinYMid meet" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <linearGradient id="ag-hw-spot" x1="0" y1="0.18" x2="0.82" y2="0.62">
+                  <stop offset="0%" stop-color="var(--ag-lamp)"/>
+                  <stop offset="28%" stop-color="#fff2c8"/>
+                  <stop offset="68%" stop-color="var(--ag-cream)" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <text x="2" y="66">Afterglow</text>
+              <text class="ag-word-lit" x="2" y="66" style="fill:url(#ag-hw-spot)" opacity="0">Afterglow</text>
+            </svg>
+          </div></div>
+          <div class="ag-hub">
+            <div class="ag-mark">${markSvg('h')}<div class="ag-mark-spot"></div></div>
+            ${buildArms()}
           </div>
-        </div>`;
-    }
+        </div>
+
+        <!-- ACT II: Single-anchor architectural pendant lamp + seamless volumetric amber cone -->
+        <div class="ag-lamp-stage">
+          <div class="ag-lamp-track">
+            <div class="ag-pendulum">
+              <div class="ag-cord"></div>
+              <div class="ag-pendulum-head">
+                <div class="ag-beam-group">
+                  <div class="ag-beam-outer"></div>
+                  <div class="ag-beam-core"></div>
+                </div>
+                <div class="ag-mouth-glow"></div>
+                <svg class="ag-lamp-svg" viewBox="-84 -32 168 136" xmlns="http://www.w3.org/2000/svg">
+                  <defs>
+                    <linearGradient id="ag-collar-grad" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#0b0a09"/>
+                      <stop offset="28%" stop-color="#2c2825"/>
+                      <stop offset="52%" stop-color="#191715"/>
+                      <stop offset="82%" stop-color="#0c0b0a"/>
+                      <stop offset="100%" stop-color="#070606"/>
+                    </linearGradient>
+                    <linearGradient id="ag-shade-body" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#080808"/>
+                      <stop offset="20%" stop-color="#1f1d1b"/>
+                      <stop offset="36%" stop-color="#252220"/>
+                      <stop offset="56%" stop-color="#121110"/>
+                      <stop offset="82%" stop-color="#090808"/>
+                      <stop offset="100%" stop-color="#060606"/>
+                    </linearGradient>
+                    <linearGradient id="ag-shade-sheen" x1="0.14" y1="0" x2="0.62" y2="0.88">
+                      <stop offset="0%" stop-color="#fff9f0" stop-opacity="0.065"/>
+                      <stop offset="38%" stop-color="#e5d9c9" stop-opacity="0.025"/>
+                      <stop offset="72%" stop-color="#000000" stop-opacity="0"/>
+                    </linearGradient>
+                    <linearGradient id="ag-shade-bounce" x1="0.5" y1="1" x2="0.5" y2="0.45">
+                      <stop offset="0%" stop-color="#35281c" stop-opacity="0.48"/>
+                      <stop offset="48%" stop-color="#221912" stop-opacity="0.16"/>
+                      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+                    </linearGradient>
+                    <radialGradient id="ag-inner-recess" cx="50%" cy="16%" r="86%">
+                      <stop offset="0%" stop-color="#ffefcc" stop-opacity="0.62"/>
+                      <stop offset="28%" stop-color="var(--ag-lamp)" stop-opacity="0.46"/>
+                      <stop offset="56%" stop-color="#5d3618" stop-opacity="0.86"/>
+                      <stop offset="84%" stop-color="#22140b" stop-opacity="0.98"/>
+                      <stop offset="100%" stop-color="#0d0906"/>
+                    </radialGradient>
+                    <radialGradient id="ag-filament-haze" cx="50%" cy="44%" r="50%">
+                      <stop offset="0%" stop-color="#ffecc4" stop-opacity="0.28"/>
+                      <stop offset="32%" stop-color="var(--ag-lamp)" stop-opacity="0.16"/>
+                      <stop offset="68%" stop-color="var(--ag-lamp-edge)" stop-opacity="0.06"/>
+                      <stop offset="100%" stop-color="var(--ag-lamp-edge)" stop-opacity="0"/>
+                    </radialGradient>
+                    <linearGradient id="ag-inner-lip" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#4e3826" stop-opacity="0.32"/>
+                      <stop offset="22%" stop-color="#b98650" stop-opacity="0.56"/>
+                      <stop offset="50%" stop-color="#f7dca4" stop-opacity="0.72"/>
+                      <stop offset="78%" stop-color="#b98650" stop-opacity="0.56"/>
+                      <stop offset="100%" stop-color="#4e3826" stop-opacity="0.32"/>
+                    </linearGradient>
+                    <linearGradient id="ag-outer-rim" x1="0" y1="0" x2="1" y2="0">
+                      <stop offset="0%" stop-color="#7c7369" stop-opacity="0.16"/>
+                      <stop offset="30%" stop-color="#b5aba0" stop-opacity="0.34"/>
+                      <stop offset="55%" stop-color="#8c8379" stop-opacity="0.22"/>
+                      <stop offset="100%" stop-color="#4c4742" stop-opacity="0.14"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Slim colinear dark-metal cylindrical stem & strain-relief collar -->
+                  <path d="M -2.2 -28 L 2.2 -28 L 3.8 -21 L -3.8 -21 Z" fill="#141210"/>
+                  <rect x="-5.2" y="-21" width="10.4" height="17.5" rx="1.1" fill="url(#ag-collar-grad)"/>
+                  <line x1="-5.2" y1="-16.5" x2="5.2" y2="-16.5" stroke="rgba(210,196,178,0.16)" stroke-width="0.6"/>
+                  <line x1="-5.2" y1="-15.4" x2="5.2" y2="-15.4" stroke="rgba(0,0,0,0.55)" stroke-width="0.7"/>
+                  <path d="M -8.6 1.5 L -5.8 -3.8 L 5.8 -3.8 L 8.6 1.5 Z" fill="url(#ag-collar-grad)"/>
+                  <line x1="-5.8" y1="-3.5" x2="5.8" y2="-3.5" stroke="rgba(214,200,184,0.22)" stroke-width="0.65"/>
+
+                  <!-- Sleek spun-aluminum parabolic tapered cone shade -->
+                  <path d="M -8.2 0 C -22 3, -34 15, -43 34 C -51 50, -59 65, -66 78 A 66 11 0 0 0 66 78 C 59 65, 51 50, 43 34 C 34 15, 22 3, 8.2 0 Z" fill="url(#ag-shade-body)"/>
+                  <!-- Whisper-soft brushed-metal directional sheen & lower warm ambient bounce -->
+                  <path d="M -8.2 0 C -22 3, -34 15, -43 34 C -51 50, -59 65, -66 78 A 66 11 0 0 0 66 78 C 59 65, 51 50, 43 34 C 34 15, 22 3, 8.2 0 Z" fill="url(#ag-shade-sheen)"/>
+                  <path d="M -8.2 0 C -22 3, -34 15, -43 34 C -51 50, -59 65, -66 78 A 66 11 0 0 0 66 78 C 59 65, 51 50, 43 34 C 34 15, 22 3, 8.2 0 Z" fill="url(#ag-shade-bounce)"/>
+
+                  <!-- Deep recessed dark-bronze interior cone (zero protruding egg bulb) -->
+                  <ellipse cx="0" cy="78" rx="64.8" ry="10.2" fill="url(#ag-inner-recess)"/>
+                  <!-- Velvety tucked filament glow diffusing softly inside the cone -->
+                  <ellipse cx="0" cy="76.5" rx="54" ry="8.8" fill="url(#ag-filament-haze)"/>
+                  <!-- Razor-thin recessed inner warm edge & subtle outer spun-metal rim -->
+                  <path d="M -64.8 78 A 64.8 10.2 0 0 0 64.8 78" fill="none" stroke="url(#ag-inner-lip)" stroke-width="0.95" stroke-linecap="round"/>
+                  <path d="M -66 78 A 66 11 0 0 0 66 78" fill="none" stroke="url(#ag-outer-rim)" stroke-width="0.7" stroke-linecap="round"/>
+                  <path d="M -64.8 78 A 64.8 10.2 0 0 1 64.8 78" fill="none" stroke="rgba(255,216,158,0.14)" stroke-width="0.65"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+
+    const buildProcessingMarkup = (title, sub, pillText) => `
+      <div class="ag-veil" role="status" aria-live="polite">
+        <div class="ag-stage">
+          <div class="ag-mask"><div class="ag-word" style="opacity:0">
+            <svg viewBox="0 0 296 92" preserveAspectRatio="xMinYMid meet"><text x="2" y="66">Afterglow</text></svg>
+          </div></div>
+          <div class="ag-hub" style="transform:translate3d(0,0,0)">
+            <div class="ag-mark" style="opacity:0">${markSvg('h')}</div>
+            ${buildArms()}
+          </div>
+        </div>
+        <div class="ag-caption">
+          <span class="ag-cap-pill"><span class="ag-cap-dot"></span>${pillText}</span>
+          <div class="ag-cap-title">${title}</div>
+          <div class="ag-cap-sub">${sub}</div>
+        </div>
+      </div>`;
 
     function clearTracks() {
       clearTimeout(loopTimer);
-      for (const a of activeTracks) { try { a.cancel(); } catch {} }
+      loopTimer = 0;
+      clearTimeout(exitTimer);
+      exitTimer = 0;
+      for (const a of activeTracks) {
+        try { a.onfinish = null; a.cancel(); } catch {}
+      }
       activeTracks = [];
     }
 
-    function track(target, frames, from, to, easing = 'cubic-bezier(.65,0,.35,1)', fill = 'forwards', iterations = 1) {
+    // Build a deterministic full-timeline WAAPI track from [{ t: ms, ...props }]
+    function timeline(target, stops) {
+      if (!target || !stops.length) return null;
+      const frames = stops.map(({ t, ...rest }) => ({
+        offset: Math.max(0, Math.min(1, t / TOTAL_MS)),
+        ...rest
+      }));
+      const eff = new KeyframeEffect(target, frames, {
+        duration: TOTAL_MS,
+        fill: 'both',
+        easing: 'linear'
+      });
+      const anim = new Animation(eff, document.timeline);
+      anim.playbackRate = playbackRate;
+      anim.play();
+      activeTracks.push(anim);
+      return anim;
+    }
+
+    function loopTrack(target, frames, duration, easing = 'linear', delay = 0) {
       if (!target) return null;
-      const eff = new KeyframeEffect(target, frames, { delay: from, duration: Math.max(1, to - from), easing, fill, iterations });
+      const eff = new KeyframeEffect(target, frames, {
+        delay, duration, easing, iterations: Infinity, fill: 'none'
+      });
       const anim = new Animation(eff, document.timeline);
       anim.play();
       activeTracks.push(anim);
       return anim;
     }
 
-    function cleanup() {
+    let bootTriggered = false;
+    let bootTimer = 0;
+
+    function triggerPageBoot() {
+      if (bootTriggered) return;
+      bootTriggered = true;
+      clearTimeout(bootTimer);
+      bootTimer = 0;
+      document.documentElement.dataset.boot = 'ready';
+      window.dispatchEvent(new CustomEvent('afterglow:boot-ready'));
+      setTimeout(() => {
+        if (document.documentElement.dataset.boot === 'ready') {
+          document.documentElement.dataset.boot = 'done';
+        }
+      }, 2200);
+    }
+
+    function cleanup(silent = false) {
       clearTracks();
+      clearTimeout(bootTimer);
+      bootTimer = 0;
       removeEventListener('keydown', onKey);
       host.replaceChildren();
       activeMode = null;
       exiting = false;
+      playbackRate = 1;
+      if (!silent) triggerPageBoot();
     }
 
     function dismissSmooth() {
       if (exiting || !host.firstElementChild) return;
       exiting = true;
+      clearTimeout(loopTimer);
+      loopTimer = 0;
+      clearTimeout(exitTimer);
+      exitTimer = 0;
+      if (activeMode === 'intro') triggerPageBoot();
       const veil = host.querySelector('.ag-veil');
       if (!veil) return cleanup();
       veil.classList.add('ag-exit');
       const a = veil.animate([
         { opacity: 1, transform: 'scale(1)' },
-        { opacity: 0, transform: 'scale(1.035)' }
-      ], { duration: 340, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+        { opacity: 0, transform: 'scale(1.022)' }
+      ], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      activeTracks.push(a);
       a.onfinish = cleanup;
-      setTimeout(cleanup, 420);
+      exitTimer = setTimeout(cleanup, 400);
     }
 
     function onKey(e) {
       if (activeMode === 'intro' && (e.key === 'Escape' || e.key === 'Tab')) dismissSmooth();
     }
 
-    function runEntrance() {
-      if (reduced.matches) return cleanup();
-      cleanup();
+    function scheduleEnd(fromMs = 0) {
+      clearTimeout(loopTimer);
+      const remaining = Math.max(0, (TOTAL_MS - fromMs) / Math.max(0.05, playbackRate));
+      loopTimer = setTimeout(cleanup, remaining + 40);
+    }
+
+    function runEntrance(opts = {}) {
+      if (reduced.matches && !opts.force) {
+        triggerPageBoot();
+        return cleanup();
+      }
+      const rate = typeof opts.rate === 'number' && opts.rate > 0 ? opts.rate : 1;
+      cleanup(true);
+      bootTriggered = false;
+      document.documentElement.dataset.boot = 'wait';
+      playbackRate = rate;
       activeMode = 'intro';
-      host.innerHTML = buildMarkup('Your chat story, privately', 'Processed 100% inside your browser', 'Local · Private');
+      host.innerHTML = buildIntroMarkup();
       const veil = host.querySelector('.ag-veil');
       const one = (s) => veil.querySelector(s);
+
       veil.addEventListener('click', dismissSmooth, { once: true });
       addEventListener('keydown', onKey);
 
-      const roundTrip = (target, frames) => {
-        track(target, frames, 420, 980);
-        const rev = [...frames].reverse().map((f) => f.offset === undefined ? f : { ...f, offset: 1 - f.offset });
-        track(target, rev, 1620, 1980);
-      };
+      // Kick off Peeky-style masked text boot-up right as the intro veil begins dissolving
+      if (!opts.paused) {
+        const dissolveAt = Math.max(0, 4560 / Math.max(0.05, playbackRate));
+        bootTimer = setTimeout(triggerPageBoot, dissolveAt);
+      }
 
-      track(one('.ag-stage'), [
-        { transform: 'scale(.92)', opacity: .45 },
-        { transform: 'scale(1.022)', opacity: 1, offset: .62 },
-        { transform: 'scale(1)', opacity: 1 }
-      ], 0, 420, 'ease-out');
+      // Overall veil dissolve into live site (4620–5000ms)
+      timeline(veil, [
+        { t: 0, opacity: 1, transform: 'scale(1)' },
+        { t: 4620, opacity: 1, transform: 'scale(1)', easing: 'cubic-bezier(.22,1,.36,1)' },
+        { t: TOTAL_MS, opacity: 0, transform: 'scale(1.022)' }
+      ]);
 
-      const word = [{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(-100%)', opacity: 0 }];
-      track(one('.ag-word'), word, 420, 740);
-      track(one('.ag-word'), [...word].reverse(), 1780, 2060);
-      track(one('.ag-caption'), [{ opacity: 0, transform: 'translateX(-50%) translateY(10px)' }, { opacity: 1, transform: 'translateX(-50%) translateY(0)' }], 180, 520, 'ease-out');
+      // Subtle warm atmospheric room glow lifting for Act II & Act III
+      timeline(one('.ag-room-glow'), [
+        { t: 0, opacity: 0 },
+        { t: 1100, opacity: 0, easing: 'ease-out' },
+        { t: 1460, opacity: 0.38 },
+        { t: 1880, opacity: 0.28 },
+        { t: 2240, opacity: 0.56, easing: 'ease-in-out' },
+        { t: 2920, opacity: 0.44, easing: 'ease-out' },
+        { t: 3680, opacity: 0.52, easing: 'ease-in-out' },
+        { t: 4380, opacity: 0.3, easing: 'ease-out' },
+        { t: 4660, opacity: 0.14 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
 
-      roundTrip(one('.ag-hub'), [{ transform: 'translateX(-28.6%)' }, { transform: 'translateX(0)' }]);
-      roundTrip(one('.ag-mark'), [{ opacity: 1 }, { opacity: 0, offset: .1 }, { opacity: 0 }]);
+      // ─── ACT I: MACRO KINETIC AFTERGLOW PULSE + BADGE PULL-BACK (0 → 1180ms) ───
+
+      // Shot 1 (0–240ms): Macro rising ECG diagonal
+      timeline(one('.ag-shot-1'), [
+        { t: 0, opacity: 1, transform: 'translate3d(-3%, 4%, 0) scale(1.08)', easing: 'cubic-bezier(.22,1,.36,1)' },
+        { t: 236, opacity: 1, transform: 'translate3d(2%, -2%, 0) scale(1)' },
+        { t: 240, opacity: 0, transform: 'translate3d(3%, -3%, 0) scale(.98)' },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // Shot 2 (240–460ms): Macro sharp ECG peak apex
+      timeline(one('.ag-shot-2'), [
+        { t: 0, opacity: 0 },
+        { t: 239, opacity: 0 },
+        { t: 240, opacity: 1, transform: 'translate3d(0, 6%, 0) scale(1.06)', easing: 'cubic-bezier(.16,1,.3,1)' },
+        { t: 456, opacity: 1, transform: 'translate3d(0, -1.5%, 0) scale(1)' },
+        { t: 460, opacity: 0, transform: 'translate3d(0, -4%, 0) scale(.98)' },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // Shot 3 (460–720ms): Descending pulse tail left + bold cream peak dot right
+      timeline(one('.ag-shot-3'), [
+        { t: 0, opacity: 0 },
+        { t: 459, opacity: 0 },
+        { t: 460, opacity: 1, transform: 'scale(1.03)', easing: 'cubic-bezier(.22,1,.36,1)' },
+        { t: 716, opacity: 1, transform: 'scale(1)' },
+        { t: 720, opacity: 0, transform: 'scale(.97)' },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+      timeline(one('.ag-s3-tail'), [
+        { t: 0, transform: 'translateX(-48px)' },
+        { t: 460, transform: 'translateX(-48px)', easing: 'cubic-bezier(.16,1,.3,1)' },
+        { t: 720, transform: 'translateX(12px)' },
+        { t: TOTAL_MS, transform: 'translateX(12px)' }
+      ]);
+      timeline(one('.ag-s3-dot'), [
+        { t: 0, transform: 'translateX(56px)' },
+        { t: 460, transform: 'translateX(56px)', easing: 'cubic-bezier(.16,1,.3,1)' },
+        { t: 720, transform: 'translateX(-12px)' },
+        { t: TOTAL_MS, transform: 'translateX(-12px)' }
+      ]);
+
+      // Shot 4 (720–1180ms): Pull-back into Afterglow's real rounded-square pulse badge
+      timeline(one('.ag-loop-wrap'), [
+        { t: 0, opacity: 0 },
+        { t: 719, opacity: 0 },
+        { t: 720, opacity: 1, transform: 'translate3d(-2%, 3%, 0) scale(3.4)', easing: 'cubic-bezier(.16,1,.3,1)' },
+        { t: 1020, opacity: 1, transform: 'translate3d(0, 0, 0) scale(1)', easing: 'ease-in-out' },
+        { t: 1120, opacity: 0.94, transform: 'translate3d(0, 0, 0) scale(0.985)', easing: 'cubic-bezier(.4,0,.2,1)' },
+        { t: 1270, opacity: 0, transform: 'translate3d(0, 0, 0) scale(0.88)' },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+      // Peak dot ignites with subtle spark bloom (~960–1180ms)
+      timeline(one('.ag-loop-dot-lit'), [
+        { t: 0, opacity: 0 },
+        { t: 940, opacity: 0, easing: 'ease-out' },
+        { t: 1050, opacity: 1 },
+        { t: 1270, opacity: 1 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+      timeline(one('.ag-loop-spark'), [
+        { t: 0, opacity: 0, transform: 'translate(-50%, -50%) scale(0.35)' },
+        { t: 950, opacity: 0, transform: 'translate(-50%, -50%) scale(0.35)', easing: 'ease-out' },
+        { t: 1080, opacity: 0.92, transform: 'translate(-50%, -50%) scale(1.18)', easing: 'ease-in' },
+        { t: 1270, opacity: 0, transform: 'translate(-50%, -50%) scale(1.5)' },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // ─── ACT II: TRUE SINGLE-ANCHOR DAMPED PENDULUM SWING (1120 → 3040ms) ───
+      const vw = Math.max(320, window.innerWidth || 1280);
+      const vh = Math.max(480, window.innerHeight || 720);
+      const isNarrow = vw < 560;
+      const ceilPx = Math.max(120, Math.min(270, vh * (isNarrow ? 0.16 : 0.28)));
+      const mouthTargetY = vh * (isNarrow ? 0.29 : 0.30);
+      const shadeW = Math.max(96, Math.min(152, Math.min(vw * 0.26, vh * 0.16)));
+      const shadeMouthOffset = shadeW * (78 / 168);
+      const pendLenPx = ceilPx + mouthTargetY - shadeMouthOffset;
+      const textDistY = ceilPx + vh * 0.5;
+      veil.style.setProperty('--ag-ceil', `${ceilPx.toFixed(1)}px`);
+      veil.style.setProperty('--ag-shade-w', `${shadeW.toFixed(1)}px`);
+      veil.style.setProperty('--ag-pend-len', `${pendLenPx.toFixed(1)}px`);
+
+      // Mathematically genuine damped harmonic pendulum: θ(u) = -A * e^(-ζu) * cos(ωu)
+      // Positive CSS rotate() swings bottom LEFT; negative swings RIGHT.
+      // 1.25 cycles: right apex (-A) → center (0°) → left apex (+0.58A) → center (0°) → gentle rebound (-0.34A) → rest (0°)
+      const maxSafeSin = Math.min(0.42, (vw * 0.36) / Math.max(1, pendLenPx + shadeMouthOffset));
+      const ampDeg = Math.min(22.5, Math.max(16, Math.asin(maxSafeSin) * (180 / Math.PI)));
+      const SWING_START = 1120;
+      const SWING_END = 3040;
+      const SWING_DUR = SWING_END - SWING_START;
+      const ZETA = 1.35;
+      const OMEGA = 2.5 * Math.PI;
+      const SAMPLES = 36;
+      const maxVelRef = ampDeg * OMEGA; // peak velocity scale for subtle shade rotational inertia
+
+      const sampleTheta = (u) => -ampDeg * Math.exp(-ZETA * u) * Math.cos(OMEGA * u);
+      const sampleThetaVel = (u) => ampDeg * Math.exp(-ZETA * u) * (ZETA * Math.cos(OMEGA * u) + OMEGA * Math.sin(OMEGA * u));
+
+      const pendStops = [{ t: 0, transform: `rotate(${(-ampDeg).toFixed(3)}deg)` }];
+      const headStops = [{ t: 0, transform: 'rotate(0deg)' }];
+      const poolStops = [{ t: 0, opacity: 0, transform: `translate3d(${(textDistY * Math.tan(ampDeg * Math.PI / 180)).toFixed(1)}px, 0, 0)` }];
+      const winStops = [];
+      const litStops = [];
+      const tagStackEl = one('.ag-tagline-stack');
+      const tagHalfW = Math.max(140, (tagStackEl && tagStackEl.offsetWidth ? tagStackEl.offsetWidth : Math.min(vw * 0.84, 520)) * 0.5);
+
+      for (let i = 0; i <= SAMPLES; i++) {
+        const u = i / SAMPLES;
+        const t = Math.round(SWING_START + u * SWING_DUR);
+        const deg = sampleTheta(u);
+        const vel = sampleThetaVel(u);
+        // Subtle heavy-shade lag opposing angular velocity (max ~2.6°, zero mechanical joint!)
+        const lagDeg = Math.max(-2.6, Math.min(2.6, -2.6 * (vel / Math.max(1, maxVelRef))));
+        const rad = deg * (Math.PI / 180);
+        // Exact ray intersection on text centerline (y = 50dvh) from fixed ceiling anchor
+        const xBeam = -textDistY * Math.tan(rad);
+        const xTag = Math.max(-tagHalfW * 1.18, Math.min(tagHalfW * 1.18, xBeam));
+
+        pendStops.push({ t, transform: `rotate(${deg.toFixed(3)}deg)` });
+        headStops.push({ t, transform: `rotate(${lagDeg.toFixed(3)}deg)` });
+
+        // Track tagline pool & golden light window strictly through pass 1 + reversal
+        if (t <= 2020) {
+          const poolAlpha = t < 1140 ? 0 : t < 1300 ? (t - 1140) / 160 * 0.88 : t > 1840 ? Math.max(0, 1 - (t - 1840) / 160) * 0.88 : 0.88;
+          poolStops.push({ t, opacity: Number(poolAlpha.toFixed(3)), transform: `translate3d(${xTag.toFixed(1)}px, 0, 0)` });
+          winStops.push({ t, transform: `translate3d(${xTag.toFixed(1)}px, 0, 0)` });
+          litStops.push({ t, transform: `translate3d(${(-xTag).toFixed(1)}px, 0, 0)` });
+        }
+      }
+      pendStops.push({ t: TOTAL_MS, transform: 'rotate(0deg)' });
+      headStops.push({ t: TOTAL_MS, transform: 'rotate(0deg)' });
+      poolStops.push({ t: TOTAL_MS, opacity: 0, transform: `translate3d(${(-tagHalfW).toFixed(1)}px, 0, 0)` });
+      const lastWin = winStops[winStops.length - 1] || { t: 2020, transform: `translate3d(${(-tagHalfW).toFixed(1)}px, 0, 0)` };
+      const firstWin = winStops[0] || { t: SWING_START, transform: `translate3d(${tagHalfW.toFixed(1)}px, 0, 0)` };
+      winStops.unshift({ t: 0, transform: firstWin.transform });
+      winStops.push({ t: TOTAL_MS, transform: lastWin.transform });
+      const lastLit = litStops[litStops.length - 1] || { t: 2020, transform: `translate3d(${tagHalfW.toFixed(1)}px, 0, 0)` };
+      const firstLit = litStops[0] || { t: SWING_START, transform: `translate3d(${(-tagHalfW).toFixed(1)}px, 0, 0)` };
+      litStops.unshift({ t: 0, transform: firstLit.transform });
+      litStops.push({ t: TOTAL_MS, transform: lastLit.transform });
+
+      // Tagline visibility & pure-compositor dual counter-translate light window synced to θ(t)
+      timeline(one('.ag-tagline-wrap'), [
+        { t: 0, opacity: 0 },
+        { t: 1120, opacity: 0, easing: 'ease-out' },
+        { t: 1280, opacity: 1 },
+        { t: 1800, opacity: 1, easing: 'ease-in' },
+        { t: 1960, opacity: 0 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+      timeline(one('.ag-tag-pool'), poolStops);
+      timeline(one('.ag-tag-win'), winStops);
+      timeline(one('.ag-tag-lit'), litStops);
+
+      // Fixed ceiling anchor fades in cleanly at right apex & gently dims into dark velvet (ZERO horizontal slide!)
+      timeline(one('.ag-lamp-track'), [
+        { t: 0, opacity: 0 },
+        { t: 1120, opacity: 0, easing: 'ease-out' },
+        { t: 1280, opacity: 1 },
+        { t: 2660, opacity: 1, easing: 'ease-in-out' },
+        { t: 3040, opacity: 0 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // Pure single-anchor damped harmonic pendulum swing + subtle heavy-shade lag
+      timeline(one('.ag-pendulum'), pendStops);
+      timeline(one('.ag-pendulum-head'), headStops);
+
+      // Soft warm tungsten ignition & studio dimmer fade-out (smooth continuous breath)
+      timeline(one('.ag-beam-group'), [
+        { t: 0, opacity: 0 },
+        { t: 1140, opacity: 0, easing: 'ease-out' },
+        { t: 1320, opacity: 0.94 },
+        { t: 2640, opacity: 0.96, easing: 'ease-in-out' },
+        { t: 3040, opacity: 0 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // Shared .ag-stage appears at the left gravity-reversal apex as lamp swings back across center onto hero
+      timeline(one('.ag-stage'), [
+        { t: 0, opacity: 0, transform: 'scale(0.965)' },
+        { t: 1900, opacity: 0, transform: 'scale(0.965)', easing: 'cubic-bezier(.22,1,.36,1)' },
+        { t: 2140, opacity: 1, transform: 'scale(1)' },
+        { t: TOTAL_MS, opacity: 1, transform: 'scale(1)' }
+      ]);
+      timeline(one('.ag-hero-bloom'), [
+        { t: 0, opacity: 0, transform: 'scale(0.86)' },
+        { t: 1920, opacity: 0, transform: 'scale(0.86)', easing: 'ease-out' },
+        { t: 2240, opacity: 0.56, transform: 'scale(1)', easing: 'ease-in-out' },
+        { t: 2680, opacity: 0.46, transform: 'scale(1.02)', easing: 'ease-in-out' },
+        { t: 3060, opacity: 0.14, transform: 'scale(0.92)' },
+        { t: 3200, opacity: 0, transform: 'scale(0.88)' },
+        { t: TOTAL_MS, opacity: 0, transform: 'scale(0.88)' }
+      ]);
+      timeline(one('.ag-mark-spot'), [
+        { t: 0, opacity: 0 },
+        { t: 1940, opacity: 0, easing: 'ease-out' },
+        { t: 2180, opacity: 0.88, easing: 'ease-in-out' },
+        { t: 2740, opacity: 0.72, easing: 'ease-out' },
+        { t: 3040, opacity: 0 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+      timeline(one('.ag-word-lit'), [
+        { t: 0, opacity: 0 },
+        { t: 1980, opacity: 0, easing: 'ease-out' },
+        { t: 2280, opacity: 0.92, easing: 'ease-in-out' },
+        { t: 2780, opacity: 0.78, easing: 'ease-out' },
+        { t: 3040, opacity: 0 },
+        { t: TOTAL_MS, opacity: 0 }
+      ]);
+
+      // ─── ACT III: ORIGINAL 4-ARM ORBITAL CIRCLE PORTAL REVEAL (2980 → 4640ms) ───
+
+      // Wordmark tucks back behind mask (2980–3140), slides back out (4360–4530)
+      timeline(one('.ag-word'), [
+        { t: 0, transform: 'translateX(0)', opacity: 1 },
+        { t: 2980, transform: 'translateX(0)', opacity: 1, easing: 'cubic-bezier(.55,0,.35,1)' },
+        { t: 3140, transform: 'translateX(-100%)', opacity: 0 },
+        { t: 4360, transform: 'translateX(-100%)', opacity: 0, easing: 'cubic-bezier(.65,0,.35,1)' },
+        { t: 4530, transform: 'translateX(0)', opacity: 1 },
+        { t: TOTAL_MS, transform: 'translateX(0)', opacity: 1 }
+      ]);
+
+      // Hub glides from lockup left to dead center (3020–3260), back left (4310–4490)
+      timeline(one('.ag-hub'), [
+        { t: 0, transform: 'translate3d(-28.6%, 0, 0)' },
+        { t: 3020, transform: 'translate3d(-28.6%, 0, 0)', easing: 'cubic-bezier(.65,0,.35,1)' },
+        { t: 3260, transform: 'translate3d(0, 0, 0)' },
+        { t: 4310, transform: 'translate3d(0, 0, 0)', easing: 'cubic-bezier(.65,0,.35,1)' },
+        { t: 4490, transform: 'translate3d(-28.6%, 0, 0)' },
+        { t: TOTAL_MS, transform: 'translate3d(-28.6%, 0, 0)' }
+      ]);
+
+      // Solid badge swaps seamlessly with the 4 clipped triangular pieces (3260 ↔ 4370)
+      timeline(one('.ag-mark'), [
+        { t: 0, opacity: 1 },
+        { t: 3259, opacity: 1 },
+        { t: 3285, opacity: 0 },
+        { t: 4350, opacity: 0 },
+        { t: 4375, opacity: 1 },
+        { t: TOTAL_MS, opacity: 1 }
+      ]);
 
       veil.querySelectorAll('.ag-arm').forEach((arm, i) => {
         const angle = i * 90;
-        const rot = (a) => ({ transform: `rotate(${a}deg)` });
         const upright = arm.querySelector('.ag-upright');
-        arm.style.transform = rot(angle).transform;
-        upright.style.transform = rot(-angle).transform;
-        track(arm, [rot(angle), rot(angle + 180)], 980, 1620);
-        track(upright, [rot(-angle), rot(-angle - 180)], 980, 1620);
-        roundTrip(arm, [{ opacity: 0 }, { opacity: 1, offset: .04 }, { opacity: 1 }]);
-        roundTrip(arm.querySelector('.ag-radius'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-25%)' }]);
-        roundTrip(arm.querySelector('.ag-piece'), [{ opacity: 1, transform: 'scale(1)' }, { opacity: 1, offset: .12 }, { opacity: 0, transform: 'scale(.36)', offset: .58 }, { opacity: 0 }]);
-        roundTrip(arm.querySelector('.ag-portal'), [{ opacity: 0, transform: 'scale(.14)' }, { opacity: 1, transform: 'scale(.6)', offset: .42 }, { opacity: 1, transform: 'scale(1)' }]);
+
+        // 4-arm opacity envelope (zero double-stacking with solid badge)
+        timeline(arm, [
+          { t: 0, opacity: 0, transform: `rotate(${angle}deg)` },
+          { t: 3259, opacity: 0, transform: `rotate(${angle}deg)` },
+          { t: 3275, opacity: 1, transform: `rotate(${angle}deg)` },
+          { t: 3650, opacity: 1, transform: `rotate(${angle}deg)`, easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 4160, opacity: 1, transform: `rotate(${angle + 180}deg)` },
+          { t: 4355, opacity: 1, transform: `rotate(${angle + 180}deg)` },
+          { t: 4375, opacity: 0, transform: `rotate(${angle + 180}deg)` },
+          { t: TOTAL_MS, opacity: 0, transform: `rotate(${angle + 180}deg)` }
+        ]);
+        // Counter-rotate so every portal icon stays upright during 180° orbit
+        timeline(upright, [
+          { t: 0, transform: `rotate(${-angle}deg)` },
+          { t: 3650, transform: `rotate(${-angle}deg)`, easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 4160, transform: `rotate(${-angle - 180}deg)` },
+          { t: TOTAL_MS, transform: `rotate(${-angle - 180}deg)` }
+        ]);
+        // Push outward onto radial orbit (3260–3690), tuck back (4160–4370)
+        timeline(arm.querySelector('.ag-radius'), [
+          { t: 0, transform: 'translateY(0)' },
+          { t: 3260, transform: 'translateY(0)', easing: 'cubic-bezier(.22,1,.36,1)' },
+          { t: 3690, transform: 'translateY(-25%)' },
+          { t: 4160, transform: 'translateY(-25%)', easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 4370, transform: 'translateY(0)' },
+          { t: TOTAL_MS, transform: 'translateY(0)' }
+        ]);
+        // Triangular badge pieces shrink & fade out as portals bloom in, then reverse
+        timeline(arm.querySelector('.ag-piece'), [
+          { t: 0, opacity: 1, transform: 'scale(1)' },
+          { t: 3260, opacity: 1, transform: 'scale(1)', easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 3320, opacity: 1, transform: 'scale(1)' },
+          { t: 3520, opacity: 0, transform: 'scale(.36)' },
+          { t: 4230, opacity: 0, transform: 'scale(.36)', easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 4335, opacity: 1, transform: 'scale(1)' },
+          { t: 4375, opacity: 1, transform: 'scale(1)' },
+          { t: TOTAL_MS, opacity: 1, transform: 'scale(1)' }
+        ]);
+        // Exact 4 original circular portals bloom in & tuck back
+        timeline(arm.querySelector('.ag-portal'), [
+          { t: 0, opacity: 0, transform: 'scale(.14)' },
+          { t: 3260, opacity: 0, transform: 'scale(.14)', easing: 'cubic-bezier(.22,1,.36,1)' },
+          { t: 3450, opacity: 1, transform: 'scale(.6)' },
+          { t: 3690, opacity: 1, transform: 'scale(1)' },
+          { t: 4160, opacity: 1, transform: 'scale(1)', easing: 'cubic-bezier(.65,0,.35,1)' },
+          { t: 4285, opacity: 1, transform: 'scale(.58)' },
+          { t: 4370, opacity: 0, transform: 'scale(.14)' },
+          { t: TOTAL_MS, opacity: 0, transform: 'scale(.14)' }
+        ]);
       });
 
-      track(one('.ag-pulse-ring'), [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.8)', opacity: 0 }], 780, 1680, 'ease-out', 'none', 2);
-      track(one('.ag-bub-1'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-3.5px)' }, { transform: 'translateY(0)' }], 780, 1620, 'ease-in-out');
-      track(one('.ag-bub-2'), [{ transform: 'translateY(0)' }, { transform: 'translateY(3.5px)' }, { transform: 'translateY(0)' }], 900, 1740, 'ease-in-out');
-      veil.querySelectorAll('.ag-radar').forEach((el) => track(el, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 720, 1780, 'linear'));
-      track(one('.ag-heart'), [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], 780, 1780, 'ease-in-out');
-      track(one('.ag-spark'), [{ opacity: .35, transform: 'scale(.75)' }, { opacity: 1, transform: 'scale(1.18)' }, { opacity: .4, transform: 'scale(.8)' }], 780, 1780, 'ease-in-out');
+      // Deterministic portal micro-animations (scrub cleanly forward & backward!)
+      timeline(one('.ag-pulse-ring'), [
+        { t: 0, transform: 'scale(1)', opacity: 0.9 },
+        { t: 3400, transform: 'scale(1)', opacity: 0.9, easing: 'ease-out' },
+        { t: 3850, transform: 'scale(2.8)', opacity: 0 },
+        { t: 3851, transform: 'scale(1)', opacity: 0.9, easing: 'ease-out' },
+        { t: 4300, transform: 'scale(2.8)', opacity: 0 },
+        { t: TOTAL_MS, transform: 'scale(2.8)', opacity: 0 }
+      ]);
+      timeline(one('.ag-bub-1'), [
+        { t: 0, transform: 'translateY(0)' },
+        { t: 3400, transform: 'translateY(0)', easing: 'ease-in-out' },
+        { t: 3840, transform: 'translateY(-3.5px)', easing: 'ease-in-out' },
+        { t: 4280, transform: 'translateY(0)' },
+        { t: TOTAL_MS, transform: 'translateY(0)' }
+      ]);
+      timeline(one('.ag-bub-2'), [
+        { t: 0, transform: 'translateY(0)' },
+        { t: 3480, transform: 'translateY(0)', easing: 'ease-in-out' },
+        { t: 3900, transform: 'translateY(3.5px)', easing: 'ease-in-out' },
+        { t: 4320, transform: 'translateY(0)' },
+        { t: TOTAL_MS, transform: 'translateY(0)' }
+      ]);
+      veil.querySelectorAll('.ag-radar').forEach((el) => {
+        timeline(el, [
+          { t: 0, transform: 'rotate(0deg)' },
+          { t: 3340, transform: 'rotate(0deg)' },
+          { t: 4340, transform: 'rotate(360deg)' },
+          { t: TOTAL_MS, transform: 'rotate(360deg)' }
+        ]);
+      });
+      timeline(one('.ag-heart'), [
+        { t: 0, transform: 'scale(1)' },
+        { t: 3420, transform: 'scale(1)', easing: 'ease-in-out' },
+        { t: 3640, transform: 'scale(1.13)', easing: 'ease-in-out' },
+        { t: 3860, transform: 'scale(1)', easing: 'ease-in-out' },
+        { t: 4080, transform: 'scale(1.09)', easing: 'ease-in-out' },
+        { t: 4300, transform: 'scale(1)' },
+        { t: TOTAL_MS, transform: 'scale(1)' }
+      ]);
+      timeline(one('.ag-spark'), [
+        { t: 0, opacity: 0.35, transform: 'scale(.75)' },
+        { t: 3420, opacity: 0.35, transform: 'scale(.75)', easing: 'ease-in-out' },
+        { t: 3860, opacity: 1, transform: 'scale(1.2)', easing: 'ease-in-out' },
+        { t: 4300, opacity: 0.4, transform: 'scale(.8)' },
+        { t: TOTAL_MS, opacity: 0.4, transform: 'scale(.8)' }
+      ]);
 
-      loopTimer = setTimeout(dismissSmooth, 2180);
+      const startAt = Math.max(0, Math.min(TOTAL_MS, Number(opts.startAt) || 0));
+      if (opts.paused) {
+        for (const a of activeTracks) { a.pause(); a.currentTime = startAt; }
+      } else {
+        if (startAt > 0) for (const a of activeTracks) a.currentTime = startAt;
+        scheduleEnd(startAt);
+      }
+    }
+
+    function seek(ms) {
+      if (reduced.matches && !host.firstElementChild) {
+        runEntrance({ paused: true, force: true });
+      }
+      if (activeMode !== 'intro' || !host.firstElementChild) {
+        runEntrance({ paused: true, force: true });
+      }
+      clearTimeout(loopTimer);
+      loopTimer = 0;
+      const t = Math.max(0, Math.min(TOTAL_MS, Number(ms) || 0));
+      for (const a of activeTracks) {
+        a.pause();
+        a.currentTime = t;
+      }
+      return t;
+    }
+
+    function setRate(rate) {
+      playbackRate = typeof rate === 'number' && rate > 0 ? rate : 1;
+      if (activeMode === 'intro') {
+        let cur = 0;
+        for (const a of activeTracks) {
+          a.playbackRate = playbackRate;
+          if (typeof a.currentTime === 'number') cur = a.currentTime;
+        }
+        if (activeTracks.length && activeTracks[0].playState === 'running') {
+          scheduleEnd(cur);
+        }
+      }
     }
 
     function showProcessing(count) {
       if (reduced.matches) return;
       clearTracks();
+      removeEventListener('keydown', onKey);
       exiting = false;
       activeMode = 'processing';
-      const num = count ? Number(count).toLocaleString() : 'your';
-      host.innerHTML = buildMarkup(`Building your scrapbook…`, `Reading ${num} messages inside a background worker. Nothing leaves your device.`, 'Processing locally');
+      const parsedCount = count !== null && count !== undefined && count !== '' ? Number(count) : NaN;
+      const num = Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount.toLocaleString() : 'your';
+      host.innerHTML = buildProcessingMarkup(
+        'Building your scrapbook…',
+        `Reading ${num} messages inside a background worker. Nothing leaves your device.`,
+        'Processing locally'
+      );
       const veil = host.querySelector('.ag-veil');
       const one = (s) => veil.querySelector(s);
 
-      // Jump straight into expanded orbital spinner for crisp feedback
-      one('.ag-hub').style.transform = 'translateX(0)';
-      one('.ag-mark').style.opacity = '0';
-      one('.ag-word').style.opacity = '0';
-      track(one('.ag-stage'), [{ transform: 'scale(.9)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], 0, 320, 'cubic-bezier(.22,1,.36,1)');
-      track(one('.ag-caption'), [{ opacity: 0, transform: 'translateX(-50%) translateY(8px)' }, { opacity: 1, transform: 'translateX(-50%) translateY(0)' }], 100, 420, 'ease-out');
+      activeTracks.push(veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: 'ease-out', fill: 'forwards' }));
+      const stageIn = one('.ag-stage').animate([{ transform: 'scale(.92)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' });
+      activeTracks.push(stageIn);
+      const capIn = one('.ag-caption').animate([{ opacity: 0, transform: 'translateX(-50%) translateY(8px)' }, { opacity: 1, transform: 'translateX(-50%) translateY(0)' }], { delay: 100, duration: 320, easing: 'ease-out', fill: 'both' });
+      activeTracks.push(capIn);
 
       veil.querySelectorAll('.ag-arm').forEach((arm, i) => {
         const angle = i * 90;
@@ -332,16 +1146,16 @@
         arm.querySelector('.ag-piece').style.opacity = '0';
         arm.querySelector('.ag-portal').style.opacity = '1';
         arm.querySelector('.ag-radius').style.transform = 'translateY(-25%)';
-        track(arm, [{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${angle + 360}deg)` }], 0, 3800, 'linear', 'none', Infinity);
-        track(upright, [{ transform: `rotate(${-angle}deg)` }, { transform: `rotate(${-angle - 360}deg)` }], 0, 3800, 'linear', 'none', Infinity);
+        loopTrack(arm, [{ transform: `rotate(${angle}deg)` }, { transform: `rotate(${angle + 360}deg)` }], 3800, 'linear');
+        loopTrack(upright, [{ transform: `rotate(${-angle}deg)` }, { transform: `rotate(${-angle - 360}deg)` }], 3800, 'linear');
       });
 
-      track(one('.ag-pulse-ring'), [{ transform: 'scale(1)', opacity: .9 }, { transform: 'scale(2.8)', opacity: 0 }], 0, 1100, 'ease-out', 'none', Infinity);
-      track(one('.ag-bub-1'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-3.5px)' }, { transform: 'translateY(0)' }], 0, 1300, 'ease-in-out', 'none', Infinity);
-      track(one('.ag-bub-2'), [{ transform: 'translateY(0)' }, { transform: 'translateY(3.5px)' }, { transform: 'translateY(0)' }], 250, 1550, 'ease-in-out', 'none', Infinity);
-      veil.querySelectorAll('.ag-radar').forEach((el) => track(el, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 0, 1600, 'linear', 'none', Infinity));
-      track(one('.ag-heart'), [{ transform: 'scale(1)' }, { transform: 'scale(1.13)' }, { transform: 'scale(1)' }], 0, 1200, 'ease-in-out', 'none', Infinity);
-      track(one('.ag-spark'), [{ opacity: .35, transform: 'scale(.75)' }, { opacity: 1, transform: 'scale(1.2)' }, { opacity: .35, transform: 'scale(.75)' }], 0, 1100, 'ease-in-out', 'none', Infinity);
+      loopTrack(one('.ag-pulse-ring'), [{ transform: 'scale(1)', opacity: 0.9 }, { transform: 'scale(2.8)', opacity: 0 }], 1100, 'ease-out');
+      loopTrack(one('.ag-bub-1'), [{ transform: 'translateY(0)' }, { transform: 'translateY(-3.5px)' }, { transform: 'translateY(0)' }], 1300, 'ease-in-out');
+      loopTrack(one('.ag-bub-2'), [{ transform: 'translateY(0)' }, { transform: 'translateY(3.5px)' }, { transform: 'translateY(0)' }], 1300, 'ease-in-out', 250);
+      veil.querySelectorAll('.ag-radar').forEach((el) => loopTrack(el, [{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], 1600, 'linear'));
+      loopTrack(one('.ag-heart'), [{ transform: 'scale(1)' }, { transform: 'scale(1.13)' }, { transform: 'scale(1)' }], 1200, 'ease-in-out');
+      loopTrack(one('.ag-spark'), [{ opacity: 0.35, transform: 'scale(.75)' }, { opacity: 1, transform: 'scale(1.2)' }, { opacity: 0.35, transform: 'scale(.75)' }], 1100, 'ease-in-out');
     }
 
     function hideProcessing() {
@@ -349,7 +1163,14 @@
       dismissSmooth();
     }
 
-    window.__afterglowIntro = { play: runEntrance, showProcessing, hideProcessing };
+    window.__afterglowIntro = {
+      play: runEntrance,
+      showProcessing,
+      hideProcessing,
+      seek,
+      setRate,
+      duration: TOTAL_MS
+    };
     runEntrance();
   })();</script>
   <!-- Ambient theme backdrops, low-opacity side art & cute floating stickers -->

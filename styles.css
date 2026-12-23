@@ -111,48 +111,49 @@
   --btn-pop-shadow: 0 3px 0 rgba(236, 72, 153, 0.24);
 }
 
-/* ---------- THEME 2: Bubblegum Pop (Cream, Tangerine, Pink, Blue, Mint) ---------- */
+/* ---------- THEME 2: Soft Studio Paper (Peeky-inspired low-glare Bubblegum) ---------- */
 [data-theme="bubblegum"] {
   --font-display: 'Bricolage Grotesque', system-ui, sans-serif;
-  --bg: #fff8f0;
-  --bg-2: #ffefe0;
-  --surface: rgba(255, 255, 255, 0.92);
+  --bg: #f6f6fa;
+  --bg-2: #efeff6;
+  --surface: rgba(255, 255, 255, 0.86);
   --surface-solid: #ffffff;
-  --surface-2: #fef1e6;
-  --surface-hover: #ffe6d1;
-  --glass: rgba(255, 250, 244, 0.88);
-  --border: rgba(29, 22, 36, 0.13);
-  --border-strong: rgba(255, 107, 43, 0.55);
+  --surface-2: #f3f3f8;
+  --surface-hover: #eaeaf3;
+  --glass: rgba(251, 251, 253, 0.78);
+  --border: rgba(29, 29, 31, 0.08);
+  --border-strong: rgba(29, 29, 31, 0.16);
+  --ink-line: rgba(29, 29, 31, 0.08);
 
-  --text: #1d1624;
-  --muted: #52435e;
-  --dim: #73647f;
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --dim: #86868b;
 
-  --accent: #ff6b2b;
-  --accent-2: #3b82f6;
-  --accent-3: #ff5ca8;
-  --accent-soft: rgba(255, 107, 43, 0.14);
+  --accent: #1d1d1f;
+  --accent-2: #5b8fd9;
+  --accent-3: #c96f98;
+  --accent-soft: rgba(194, 221, 246, 0.34);
   --accent-ink: #ffffff;
 
-  --you: #ff5ca8;
-  --partner: #3b82f6;
-  --photo-ring: #ff6b2b;
-  --green: #16a34a;
-  --amber: #ea580c;
-  --rose: #e11d48;
-  --peach: #b9f6c3;
-  --crosshair: rgba(29, 22, 36, 0.28);
+  --you: #c96f98;
+  --partner: #4f86cc;
+  --photo-ring: #9d86d4;
+  --green: #1f8a5b;
+  --amber: #c27824;
+  --rose: #cc4f70;
+  --peach: #fbe08d;
+  --crosshair: rgba(29, 29, 31, 0.22);
 
-  --aura-1: rgba(255, 92, 168, 0.2);
-  --aura-2: rgba(59, 130, 246, 0.16);
-  --aura-3: rgba(185, 246, 195, 0.4);
+  --aura-1: rgba(194, 221, 246, 0.56);
+  --aura-2: rgba(220, 201, 242, 0.50);
+  --aura-3: rgba(251, 224, 141, 0.26);
 
-  --hero-grad: linear-gradient(135deg, #ffe0f0 0%, #fff0d8 48%, #d7f9dc 100%);
-  --shadow-lg: 0 18px 40px -16px rgba(29, 22, 36, 0.16), 4px 4px 0 rgba(29, 22, 36, 0.08);
-  --shadow-md: 0 8px 22px -10px rgba(29, 22, 36, 0.13), 3px 3px 0 rgba(29, 22, 36, 0.06);
-  --shadow-sm: 0 3px 10px -4px rgba(29, 22, 36, 0.09);
-  --card-border-style: 2px solid rgba(29, 22, 36, 0.11);
-  --btn-pop-shadow: 0 3px 0 rgba(29, 22, 36, 0.22);
+  --hero-grad: linear-gradient(135deg, rgba(194, 221, 246, 0.36) 0%, rgba(251, 251, 253, 0.92) 50%, rgba(220, 201, 242, 0.34) 100%);
+  --shadow-lg: 0 20px 50px -24px rgba(29, 29, 31, 0.16), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 10px 26px -14px rgba(29, 29, 31, 0.12), 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-sm: 0 2px 8px -3px rgba(29, 29, 31, 0.08);
+  --card-border-style: 1px solid rgba(29, 29, 31, 0.08);
+  --btn-pop-shadow: 0 10px 24px -12px rgba(29, 29, 31, 0.45);
 }
 
 /* ---------- THEME 3: Cozy Café (Espresso, Latte Cream, Terracotta, Sage) ---------- */
@@ -301,9 +302,17 @@ a { color: var(--accent); }
   opacity: 0.56;
   mix-blend-mode: multiply;
 }
+[data-theme="bubblegum"] .aura {
+  background:
+    radial-gradient(ellipse 92% 86% at 50% 40%, transparent 52%, rgba(184, 188, 206, 0.30) 100%),
+    radial-gradient(46% 38% at 22% 18%, rgba(194, 221, 246, 0.56) 0%, transparent 70%),
+    radial-gradient(42% 36% at 78% 26%, rgba(220, 201, 242, 0.50) 0%, transparent 70%),
+    radial-gradient(52% 34% at 50% 88%, rgba(251, 224, 141, 0.25) 0%, transparent 72%),
+    radial-gradient(120% 80% at 50% -12%, #f1effa 0%, #fbfbfd 58%);
+}
 [data-theme="bubblegum"] .theme-side-art {
   background-image: url('assets/bg-bubblegum.webp');
-  opacity: 0.62;
+  opacity: 0.09;
   mix-blend-mode: multiply;
 }
 [data-theme="cafe"] .theme-side-art {
@@ -321,12 +330,13 @@ a { color: var(--accent); }
     repeating-linear-gradient(0deg, transparent 0 31px, rgba(59, 130, 246, 0.085) 31px 32px);
 }
 [data-theme="bubblegum"] .bg-pattern {
-  opacity: 0.52;
+  opacity: 0.055;
   background-image:
-    radial-gradient(rgba(255, 92, 168, 0.18) 2px, transparent 2px),
-    radial-gradient(rgba(59, 130, 246, 0.14) 1.5px, transparent 1.5px);
-  background-size: 36px 36px;
-  background-position: 0 0, 18px 18px;
+    linear-gradient(to right, #1d1d1f 1px, transparent 1px),
+    linear-gradient(to bottom, #1d1d1f 1px, transparent 1px);
+  background-size: 72px 72px;
+  -webkit-mask-image: radial-gradient(76% 60% at 50% 24%, #000 0%, transparent 80%);
+  mask-image: radial-gradient(76% 60% at 50% 24%, #000 0%, transparent 80%);
 }
 [data-theme="cafe"] .bg-pattern {
   opacity: 0.28;
@@ -355,27 +365,28 @@ a { color: var(--accent); }
   animation: petalFall linear infinite;
 }
 
-/* Playful floating candy dots & rings in Bubblegum mode */
+/* Soft pastel floating orbs in eye-friendly Bubblegum mode */
 [data-theme="bubblegum"] .bg-particles span {
-  width: 12px;
-  height: 12px;
+  width: 14px;
+  height: 14px;
   border-radius: 50%;
-  background: #ff5ca8;
-  opacity: 0.22;
+  background: #c2ddf6;
+  opacity: 0.34;
   animation: floatDust ease-in-out infinite;
 }
 [data-theme="bubblegum"] .bg-particles span:nth-child(3n) {
-  background: transparent;
-  border: 2.5px solid #3b82f6;
-  width: 16px;
-  height: 16px;
-  opacity: 0.25;
+  background: #dcc9f2;
+  border: none;
+  width: 18px;
+  height: 18px;
+  opacity: 0.30;
 }
 [data-theme="bubblegum"] .bg-particles span:nth-child(3n+1) {
-  background: #ff6b2b;
-  border-radius: 4px;
-  width: 10px;
-  height: 10px;
+  background: #fbe08d;
+  border-radius: 6px;
+  width: 12px;
+  height: 12px;
+  opacity: 0.32;
 }
 
 /* Warm floating golden motes in Cozy Café mode (radial-gradient avoids per-frame box-shadow blur!) */
@@ -542,13 +553,13 @@ a { color: var(--accent); }
 }
 [data-theme="anime"] .mini-splash .stk-dot { background: #ec4899; box-shadow: none; }
 [data-theme="bubblegum"] .mini-splash {
-  background: linear-gradient(135deg, #ff5ca8, #ff6b2b);
-  color: #ffffff;
-  border: 2px solid #1d1624;
-  box-shadow: 2px 2px 0 #1d1624;
-  transform: rotate(-1.5deg);
+  background: rgba(255, 255, 255, 0.85);
+  color: #1d1d1f;
+  border: 1px solid rgba(29, 29, 31, 0.10);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+  transform: none;
 }
-[data-theme="bubblegum"] .mini-splash .stk-dot { background: #ffe066; box-shadow: none; }
+[data-theme="bubblegum"] .mini-splash .stk-dot { background: #c2ddf6; box-shadow: none; }
 [data-theme="cafe"] .mini-splash {
   background: #291f1a;
   color: #f2cc8f;
@@ -884,17 +895,19 @@ a { color: var(--accent); }
 [data-theme="anime"] .stk-code { color: #be185d; opacity: 0.9; }
 
 [data-theme="bubblegum"] .splash-tag {
-  background: linear-gradient(125deg, #ff5ca8 0%, #ff6b2b 58%, #ffd166 100%);
-  color: #ffffff;
-  border: 3px solid #ffffff;
+  background: rgba(255, 255, 255, 0.78);
+  color: #1d1d1f;
+  border: 1px solid rgba(29, 29, 31, 0.09);
   border-radius: 999px;
-  box-shadow: 0 0 0 2px #1d1624, 5px 5px 0 #1d1624;
-  transform: rotate(-2.2deg);
-  padding: 7px 16px 7px 9px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform: none;
+  padding: 6px 14px 6px 8px;
 }
-[data-theme="bubblegum"] .stk-icon { background: #1d1624; color: #ffe066; border-radius: 50%; }
-[data-theme="bubblegum"] .stk-code { color: #fff8f0; opacity: 0.92; }
-[data-theme="bubblegum"] .stk-text { font-family: var(--font-display); font-size: 13.5px; text-shadow: 0 1px 0 rgba(29, 22, 36, 0.25); }
+[data-theme="bubblegum"] .stk-icon { background: #fbe08d; color: #2a3442; border-radius: 50%; }
+[data-theme="bubblegum"] .stk-code { color: #6e6e73; opacity: 1; }
+[data-theme="bubblegum"] .stk-text { font-family: var(--font-body); font-weight: 600; font-size: 12.5px; text-shadow: none; color: #1d1d1f; }
 
 [data-theme="cafe"] .splash-tag {
   background: linear-gradient(135deg, #32241e, #241914);
@@ -1054,10 +1067,10 @@ a { color: var(--accent); }
   box-shadow: 0 0 0 1.5px #f472b6, 3px 3px 0 rgba(59, 130, 246, 0.35);
 }
 [data-theme="bubblegum"] .preview-seal-sticker {
-  background: #ffe066;
-  color: #1d1624;
-  border: 2.5px solid #1d1624;
-  box-shadow: 3px 3px 0 #1d1624;
+  background: #fbe08d;
+  color: #2a3442;
+  border: 1px solid rgba(42, 52, 66, 0.14);
+  box-shadow: 0 4px 12px -4px rgba(29, 29, 31, 0.18);
 }
 [data-theme="cafe"] .preview-seal-sticker {
   background: #e07a5f;
@@ -3984,8 +3997,8 @@ button.stat-card:focus-visible,
 }
 [data-theme="bubblegum"] {
   --finish-light: 255, 255, 255;
-  --finish-edge: rgba(210, 93, 39, .28);
-  --finish-glow: rgba(255, 107, 43, .20);
+  --finish-edge: rgba(157, 134, 212, .26);
+  --finish-glow: rgba(194, 221, 246, .34);
 }
 [data-theme="cafe"] {
   --finish-light: 255, 238, 207;
@@ -4012,23 +4025,22 @@ button.stat-card:focus-visible,
   letter-spacing: -.045em;
 }
 
-/* Bubblegum uses offset ink edges and warm printed color. */
+/* Soft Studio Bubblegum uses crisp hairline borders & calm pastel ambient corners. */
 [data-theme="bubblegum"] .wrapped-poster,
 [data-theme="bubblegum"] .poster-band:not(.open-band),
 [data-theme="bubblegum"] .verdict-poster-card,
 [data-theme="bubblegum"] .quiz-deck-card {
-  border: 1px solid rgba(117, 66, 42, .19);
-  background-color: #fffaf3;
-  box-shadow: 0 16px 32px -23px rgba(94, 48, 35, .34),
-    3px 3px 0 rgba(255, 107, 43, .12), inset 0 1px 0 #fff;
+  border: 1px solid rgba(29, 29, 31, .08);
+  background-color: #ffffff;
+  box-shadow: 0 18px 42px -26px rgba(29, 29, 31, .16), 0 1px 2px rgba(0, 0, 0, .04);
 }
 [data-theme="bubblegum"] .wrapped-poster {
-  background-image: radial-gradient(ellipse at 100% 0%, rgba(255, 107, 43, .19), transparent 46%),
-    radial-gradient(ellipse at 0% 100%, rgba(185,246,195,.25), transparent 45%);
+  background-image: radial-gradient(ellipse at 100% 0%, rgba(194, 221, 246, .34), transparent 50%),
+    radial-gradient(ellipse at 0% 100%, rgba(220, 201, 242, .30), transparent 48%);
 }
 [data-theme="bubblegum"] .band-kicker,
 [data-theme="bubblegum"] .chapter-meta {
-  color: #a43c13;
+  color: #55546a;
 }
 
 /* Moving glass light stays inside the tile and never intercepts input. */
@@ -4076,39 +4088,39 @@ button.stat-card:focus-visible,
   .verdict-tilt-frame { transform: none !important; }
 }
 
-/* Bubblegum controls use a warm tint, with a stronger selected state. */
+/* Calm studio controls for eye-friendly Bubblegum */
 [data-theme="bubblegum"] {
-  --tab-tint: #ffeadb;
-  --tab-line: rgba(183, 85, 42, .20);
-  --tab-hover: #ffdcc2;
-  --tab-selected: #b94219;
-  --tab-selected-ink: #fff9f3;
+  --tab-tint: rgba(255, 255, 255, 0.72);
+  --tab-line: rgba(29, 29, 31, .09);
+  --tab-hover: #ececf4;
+  --tab-selected: #1d1d1f;
+  --tab-selected-ink: #ffffff;
 }
 [data-theme="bubblegum"] :is(.dock-nav, .seg-group, .mobile-dock) {
-  background: #ffe5d2;
+  background: rgba(245, 245, 249, 0.84);
   border-color: var(--tab-line);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 6px 18px -12px rgba(135,67,35,.28);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.85), 0 6px 18px -12px rgba(29,29,31,.14);
 }
 [data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill):not(.active) {
   background: var(--tab-tint);
-  color: #64402f;
+  color: #52525b;
 }
 [data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill):not(.active):is(:hover, :focus-visible) {
   background: var(--tab-hover);
-  color: #492718;
+  color: #1d1d1f;
 }
 [data-theme="bubblegum"] :is(.dock-tab, .m-tab, .seg-btn, .mode-pill, .filter-pill).active {
   background: var(--tab-selected);
   color: var(--tab-selected-ink);
   border-color: var(--tab-selected);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 4px 10px -5px rgba(115,40,12,.55);
+  box-shadow: 0 4px 12px -5px rgba(29,29,31,.42);
 }
 [data-theme="bubblegum"] :is(.dock-btn, .dock-chip, .dock-select) {
   background: var(--tab-tint);
   border-color: var(--tab-line);
-  color: #563524;
+  color: #3a3a40;
 }
-[data-theme="bubblegum"] .dock-select option { background: #fff0e3; color: #492718; }
+[data-theme="bubblegum"] .dock-select option { background: #fbfbfd; color: #1d1d1f; }
 
 /* Layered printed edges and enamel centers for the award stickers. */
 .award-sticker {
@@ -4424,3 +4436,94 @@ button.stat-card:focus-visible,
 }
 .ag-toast.ag-toast-error { border-color: #ef4444; background: #2d1216; color: #ffe4e6; }
 .ag-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Peeky-Notes-inspired masked word boot-up & post-intro rise choreography */
+:root { --ease-apple: cubic-bezier(.16, 1, .3, 1); }
+
+@keyframes pn-rise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, var(--pn-y, 24px), 0) scale(var(--pn-s, 1));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes pn-nav-in {
+  0% { opacity: 0; transform: translate3d(0, -100%, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+.pn-word-mask {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.04em 0.10em 0.22em 0.02em;
+  margin: -0.04em -0.10em -0.22em -0.02em;
+  vertical-align: bottom;
+}
+.pn-word { display: inline-block; }
+
+.pn-boot .pn-word {
+  animation: pn-rise 0.9s var(--ease-apple) var(--pn-d, 0.1s) both;
+}
+.pn-boot [data-pn-rise="load"] {
+  animation: pn-rise var(--pn-dur, 0.85s) var(--ease-apple) var(--pn-d, 0s) both;
+}
+html[data-boot="ready"] .top-dock-wrap {
+  animation: pn-nav-in 0.85s var(--ease-apple) 0.08s both;
+}
+html[data-boot="wait"] .pn-boot .pn-word,
+html[data-boot="wait"] .pn-boot [data-pn-rise="load"],
+html[data-boot="wait"] .top-dock-wrap {
+  animation-play-state: paused;
+}
+
+/* Softer secondary highlight & surface tuning for eye-friendly Bubblegum */
+[data-theme="bubblegum"] .hero-h1 .hl { color: #5b5478; }
+[data-theme="bubblegum"] .dropzone {
+  background: rgba(255, 255, 255, 0.82);
+  border: 1.5px dashed rgba(29, 29, 31, 0.18);
+  box-shadow: 0 12px 32px -18px rgba(29, 29, 31, 0.14), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+[data-theme="bubblegum"] .dropzone:hover,
+[data-theme="bubblegum"] .dropzone.drag {
+  border-color: rgba(91, 143, 217, 0.65);
+  background: rgba(242, 246, 253, 0.92);
+}
+[data-theme="bubblegum"] .btn-primary {
+  background: #1d1d1f;
+  color: #ffffff;
+  box-shadow: 0 12px 30px -12px rgba(29, 29, 31, 0.52);
+}
+[data-theme="bubblegum"] .preview-card {
+  background: rgba(255, 255, 255, 0.90);
+  border: 1px solid rgba(29, 29, 31, 0.08);
+  box-shadow: 0 26px 64px -30px rgba(29, 29, 31, 0.22), 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+[data-theme="bubblegum"] .bubble.you {
+  background: #1d1d1f;
+  color: #fbfbfd;
+}
+[data-theme="bubblegum"] .wrapped-stat {
+  border-color: rgba(29, 29, 31, 0.08);
+  box-shadow: 0 2px 10px -4px rgba(29, 29, 31, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+[data-theme="bubblegum"] .wrapped-stat::before {
+  background: linear-gradient(90deg, transparent, #c2ddf6, #dcc9f2, transparent);
+  opacity: 0.9;
+}
+[data-theme="bubblegum"] .bubble.partner {
+  background: #f2f2f7;
+  color: #1d1d1f;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pn-boot .pn-word,
+  .pn-boot [data-pn-rise="load"],
+  html[data-boot="ready"] .top-dock-wrap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

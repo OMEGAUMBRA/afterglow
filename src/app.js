@@ -65,7 +65,7 @@ const lbClose = document.getElementById('lb-close');
 /* ---------- Theme Catalog (3 Approved Themes: Anime, Bubblegum, Café) ---------- */
 const BASE_THEME_CATALOG = [
   { id: 'anime',     name: 'Anime',     desc: 'Sakura notebook & petals',   dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
-  { id: 'bubblegum', name: 'Bubblegum', desc: 'Hearts, stars & pop cream',  dot: '#ff6b2b', swatches: ['#fff8f0', '#ff5ca8', '#ff6b2b'], meta: '#fff8f0' },
+  { id: 'bubblegum', name: 'Bubblegum', desc: 'Soft paper, pastels & calm grid', dot: '#5c6b9c', swatches: ['#fbfbfd', '#c2ddf6', '#dcc9f2'], meta: '#f5f5f9' },
   { id: 'cafe',      name: 'Cozy Café', desc: 'Espresso, latte & sage',     dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#f2cc8f'], meta: '#1b1411' },
 ];
 
@@ -1300,11 +1300,22 @@ function renderLanding() {
   const curSplash = splashMeta(state.splashIdx);
   const sealText = state.theme === 'bubblegum' ? '100% LOCAL' : state.theme === 'cafe' ? 'COZY · LOCAL' : 'SAKURA · LOCAL';
   const activeGuide = EXPORT_GUIDES[state.guidePlatform] || EXPORT_GUIDES.whatsapp;
+  const pnMaskWords = (text, startDelay = 0.1, step = 0.055) => {
+    const words = String(text).split(/\s+/).filter(Boolean);
+    return words.map((w, idx) => `<span class="pn-word-mask"><span class="pn-word" style="--pn-d:${(startDelay + idx * step).toFixed(3)}s">${esc(w)}</span></span>`).join(' ');
+  };
+  const shouldBootLanding = !window.__agLandingBooted;
+  if (document.documentElement.dataset.boot === 'ready' || document.documentElement.dataset.boot === 'done' || !document.documentElement.dataset.boot) {
+    window.__agLandingBooted = true;
+  }
+  const bootCls = shouldBootLanding ? ' pn-boot' : '';
+  const pnRise = (delay, y = '18px', dur = '0.9s', scale = '1') =>
+    shouldBootLanding ? ` data-pn-rise="load" style="--pn-d:${delay}s;--pn-y:${y};--pn-dur:${dur};--pn-s:${scale}"` : '';
   appEl.innerHTML = `
-    <div class="landing-grid">
+    <div class="landing-grid${bootCls}">
       <section class="hero">
         <div class="hero-title-wrap">
-          <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact">
+          <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact"${pnRise(0, '12px', '0.8s')}>
             <span class="stk-sheen" aria-hidden="true"></span>
             <span class="stk-icon" aria-hidden="true">${themeStickerIcon(state.theme)}</span>
             <span class="stk-body">
@@ -1312,11 +1323,11 @@ function renderLanding() {
               <span class="stk-text">${esc(curSplash.text)}</span>
             </span>
           </button>
-          <h1 class="hero-h1">Read your conversation, <span class="hl">clearly and privately</span></h1>
+          <h1 class="hero-h1">${pnMaskWords('Read your conversation,', 0.10, 0.055)} <span class="hl">${pnMaskWords('clearly and privately', 0.265, 0.055)}</span></h1>
         </div>
-        <p class="hero-copy">Drop a WhatsApp, Instagram, Snapchat, or Telegram export to see real patterns across every day, search specific moments, and revisit exact quotes — processed entirely inside your browser.</p>
+        <p class="hero-copy"${pnRise(0.46, '18px', '0.9s')}>Drop a WhatsApp, Instagram, Snapchat, or Telegram export to see real patterns across every day, search specific moments, and revisit exact quotes — processed entirely inside your browser.</p>
 
-        <div class="dropzone" id="dropzone" tabindex="0">
+        <div class="dropzone" id="dropzone" tabindex="0"${pnRise(0.58, '22px', '0.9s', '0.985')}>
           <div class="dropzone-top">
             <div class="drop-icon">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1335,7 +1346,7 @@ function renderLanding() {
           <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
         </div>
 
-        <div class="url-row">
+        <div class="url-row"${pnRise(0.68, '16px', '0.85s')}>
           <form class="url-form" id="url-form">
             <input type="text" class="input" id="inp-chat-url" placeholder="Paste a public raw link (.txt, .json, or .zip)" />
             <button type="submit" class="btn-secondary" style="white-space:nowrap" ${state.urlBusy ? 'disabled' : ''}>${state.urlBusy ? 'Loading...' : 'Load link'}</button>
@@ -1345,7 +1356,7 @@ function renderLanding() {
       </section>
 
       <div class="preview-col">
-        <aside class="preview-card" aria-label="Live preview showcase">
+        <aside class="preview-card" aria-label="Live preview showcase"${pnRise(0.54, '32px', '1.05s', '0.97')}>
           <span class="preview-seal-sticker" aria-hidden="true">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 7.4H22l-6 4.4 2.3 7.2L12 16.5 5.7 21l2.3-7.2-6-4.4h7.6L12 2z"/></svg>
             <span class="seal-txt">${esc(sealText)}</span>
@@ -1380,7 +1391,7 @@ function renderLanding() {
           </div>
         </aside>
 
-        <div class="quick-export-bar" aria-label="Chat export guides">
+        <div class="quick-export-bar" aria-label="Chat export guides"${pnRise(0.76, '18px', '0.85s')}>
           <div class="qeb-label">
             <strong>Need your chat file?</strong>
             <a href="#how-it-works" class="jump-link" style="font-size:11.5px">How it works ↓</a>
