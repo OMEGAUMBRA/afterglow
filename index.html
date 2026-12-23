@@ -62,11 +62,31 @@
       --ag-ring-a: #5a385e; --ag-ring-b: #29182c; --ag-ring-c: #3e2541;
     }
     html[data-theme="bubblegum"] .ag-veil {
-      --ag-room-a: #16151c; --ag-room-b: #0c0c10; --ag-room-c: #070709;
-      --ag-cream: #f5f5f9; --ag-lamp: #f6d88b; --ag-lamp-edge: #c2ddf6;
-      --ag-dot: #c2ddf6; --ag-halo: rgba(194, 221, 246, 0.24);
-      --ag-acc: #89b4e5; --ag-acc2: #b9a4dc; --ag-acc3: #f2b7c7;
-      --ag-ring-a: #373742; --ag-ring-b: #16161c; --ag-ring-c: #25252e;
+      --ag-room-a: #3a1a0b; --ag-room-b: #1e0e07; --ag-room-c: #100704;
+      --ag-cream: #fff5e6; --ag-lamp: #ff9f2e; --ag-lamp-edge: #ff5b1f;
+      --ag-dot: #ff6b2b; --ag-halo: rgba(255, 114, 46, 0.40);
+      --ag-mark-bg: var(--ag-cream); --ag-mark-fg: #241008;
+      --ag-acc: #ff6b2b; --ag-acc2: #3b82f6; --ag-acc3: #ff5ca8;
+      --ag-ring-a: #7a3418; --ag-ring-b: #34160b; --ag-ring-c: #542412;
+      background:
+        radial-gradient(circle 42vw at 18% 82%, rgba(255, 92, 168, 0.14) 0%, transparent 66%),
+        radial-gradient(circle 46vw at 84% 18%, rgba(255, 184, 58, 0.16) 0%, transparent 64%),
+        radial-gradient(ellipse 76% 68% at 50% 46%, var(--ag-room-a) 0%, var(--ag-room-b) 56%, var(--ag-room-c) 100%);
+    }
+    html[data-theme="bubblegum"] .ag-room-glow {
+      background:
+        radial-gradient(ellipse 50% 44% at 50% 46%, rgba(255, 116, 46, 0.42) 0%, rgba(255, 92, 168, 0.12) 48%, transparent 76%);
+    }
+    html[data-theme="bubblegum"] .ag-mark-spot {
+      background: linear-gradient(126deg, rgba(255, 224, 102, 0.52) 0%, rgba(255, 107, 43, 0.30) 34%, transparent 66%);
+      box-shadow: -3px -3px 20px rgba(255, 130, 46, 0.52), 0 0 32px rgba(255, 92, 168, 0.22);
+    }
+    html[data-theme="bubblegum"] .ag-hero-bloom {
+      background: radial-gradient(ellipse closest-side at 42% 48%, rgba(255, 136, 48, 0.44) 0%, rgba(255, 92, 168, 0.16) 44%, rgba(255, 107, 43, 0.06) 68%, transparent 100%);
+    }
+    html[data-theme="bubblegum"] .ag-tag-lit {
+      color: #fff3d6;
+      text-shadow: 0 0 18px rgba(255, 124, 42, 0.72), 0 0 38px rgba(255, 92, 168, 0.32);
     }
     html[data-theme="cafe"] .ag-veil {
       --ag-room-a: #181512; --ag-room-b: #0d0c0b; --ag-room-c: #080707;
