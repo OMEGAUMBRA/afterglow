@@ -1650,6 +1650,7 @@ function renderAiPanel() {
             </select>
           </div>
           <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)}</div>
+          <div class="card-sub" style="font-size:11.5px;opacity:.82">No analytics, heatmaps, or session replay. If you are under 18, please use external AI providers only with parent or guardian consent.</div>
           <div style="display:grid;gap:6px">
             <div class="row-gap">
               <label class="mono" style="min-width:110px">Gemini key</label>
