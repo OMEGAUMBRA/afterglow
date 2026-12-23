@@ -1,5 +1,6 @@
 // Observable conversation metrics & transparent pattern lenses.
 // All metrics are descriptive text heuristics (no clinical diagnoses, intent claims, or prescriptions).
+import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 
 const DRY_RE = /^(?:ok|k|kk|hmm+|hm|nice|cool|fine|sure|idk|whatever|alright|ya|yeah|oh|lol|haan|ha|acha|accha|thik|theek)\.?$/i;
 const PLAYFUL_RE = /\b(?:haha+|lmao+|lol+|bro|dummy|fr+|peak|pagal|kutta|kamina|ullu|gadha|abe|oye|bakwas|mazak|mazaak|drama)\b|[😂😭💀😋]/i;
@@ -465,7 +466,13 @@ function collectVerdictEvidence(days = [], limit = 3) {
   const usedDates = new Set();
   const usedNorms = new Set();
   const norm = (s) => stripMomentPrefix(s).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const isClean = (m) => m && !/Shared post\/reel|https?:\/\//i.test(m);
+  const isClean = (m) => {
+    if (!m || /Shared post\/reel/i.test(m)) return false;
+    URL_RE.lastIndex = 0;
+    const hasUrl = URL_RE.test(m);
+    URL_RE.lastIndex = 0;
+    return !hasUrl && stripUrls(m).length >= 6;
+  };
   const topDays = days.slice().sort((a, b) => (b.total || 0) - (a.total || 0));
 
   // Pass 1: one clean quote per distinct day
@@ -519,7 +526,7 @@ const VERDICT_MOTIFS = [
   { key: 'project', re: /\b(?:project|deadline|client|meeting|slides|presentation|handoff)\b/i, titles: {
     work: 'The Deadline Desk', friends: 'The Project Planning Crew'
   } },
-  { key: 'media', re: /\b(?:reel|meme|playlist|song|movie|episode|series)\b/i, titles: {
+  { key: 'media', re: /\b(?:playlist|song|movie|episode|series)\b/i, titles: {
     friends: 'The Media Exchange', romantic: 'The Media Duet', family: 'The Family Screen Club'
   } },
   { key: 'travel', re: /\b(?:trip|tickets|train|flight|hotel|vacation|travel|ghumne)\b/i, titles: {
@@ -545,8 +552,8 @@ function motifEvidence(motif, fallback, limit = 3) {
   if (!motif) return fallback;
   const found = [], dates = new Set(), speakers = new Set();
   const candidates = motif.hits.filter(m => {
-    const t = String(m.text || '').trim();
-    return m.date && t.length >= 12 && t.length <= 180 && !m.isMediaOnly && !/https?:\/\//i.test(t);
+    const t = stripUrls(m.text);
+    return m.date && t.length >= 12 && t.length <= 180 && !m.isMediaOnly && !isLinkOnlyText(m.text);
   });
   for (const m of candidates) {
     if (found.length >= limit) break;
@@ -877,7 +884,10 @@ export const STOP_WORDS = new Set([
   'okay', 'okey', 'okie', 'yeah', 'yep', 'yup', 'nah', 'nope', 'bro', 'dude', 'also', 'into', 'only', 'even', 'still',
   'much', 'good', 'well', 'know', 'think', 'want', 'going', 'went', 'make', 'made', 'said', 'sent', 'tell', 'told',
   'message', 'deleted', 'edited', 'photo', 'image', 'video', 'audio', 'voice', 'sticker', 'attachment', 'omitted', 'null',
-  'call', 'missed', 'https', 'http', 'www', 'com', 'instagram', 'reel', 'shared', 'react', 'liked', 'you', 'are', 'was',
+  'call', 'missed', 'https', 'http', 'www', 'com', 'org', 'net', 'app', 'web', 'site', 'page', 'link', 'links', 'url', 'urls',
+  'instagram', 'insta', 'reel', 'reels', 'youtube', 'youtu', 'watch', 'shorts', 'spotify', 'track', 'embed', 'tiktok', 'twitter',
+  'reddit', 'pinterest', 'snapchat', 'whatsapp', 'telegram', 'facebook', 'redirect', 'share', 'shared', 'shares', 'open',
+  'utm', 'source', 'feature', 'fbclid', 'igsh', 'igshid', 'bit', 'tinyurl', 'goo', 'react', 'liked', 'you', 'are', 'was',
   'for', 'the', 'and', 'but', 'not', 'all', 'get', 'got', 'can', 'did', 'does', 'out', 'too', 'now', 'one', 'two', 'see',
   'how', 'why', 'who', 'where', 'had', 'has', 'our', 'hers', 'his', 'its', 'she', 'him', 'her', 'being', 'done',
   'back', 'time', 'thing', 'things', 'stuff', 'feel', 'need', 'mean', 'look', 'looks', 'come', 'came', 'maybe', 'probably',
@@ -1139,7 +1149,7 @@ export function computeSignatureWords(messages = [], youName = 'You', partnerNam
   for (const m of messages || []) {
     if (!m || m.isMediaOnly || !m.text) continue;
     const isYou = m.sender === youName;
-    const cleaned = String(m.text).replace(/https?:\/\/\S+/g, ' ').replace(/<attached:[^>]+>/gi, ' ');
+    const cleaned = stripUrls(m.text).replace(/<attached:[^>]+>/gi, ' ');
     const tokens = cleaned.toLowerCase().match(/[a-z][a-z0-9_]{2,}/g) || [];
     for (const raw of tokens) {
       const canon = canonicalizeToken(raw);
@@ -1477,7 +1487,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     const wCounts = new Map();
     const wSurf = new Map();
     for (const m of textMsgs) {
-      const toks = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9_]{3,}/g) || [];
+      const toks = stripUrls(m.text).toLowerCase().match(/[a-z][a-z0-9_]{3,}/g) || [];
       for (const raw of toks) {
         const canon = canonicalizeToken(raw);
         if (!canon || STOP_WORDS.has(raw) || STOP_WORDS.has(canon)) continue;
@@ -1517,7 +1527,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     const biCounts = new Map();
     const biYou = new Map();
     for (const m of textMsgs) {
-      const toks = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z]{3,}/g) || [];
+      const toks = stripUrls(m.text).toLowerCase().match(/[a-z]{3,}/g) || [];
       const seenPairs = new Set();
       for (let i = 0; i < toks.length - 1; i++) {
         const a = toks[i], b = toks[i + 1];

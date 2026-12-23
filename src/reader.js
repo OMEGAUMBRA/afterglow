@@ -1,5 +1,6 @@
-import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=140';
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=149';
 import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=140';
+import { stripUrls, isLinkOnlyText } from './url-utils.js';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
   buildArchivePsychology,
@@ -10,7 +11,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=140';
+} from './psych-engine.js?v=149';
 
 const STOP = STOP_WORDS;
 
@@ -221,7 +222,7 @@ export function extractChatTopics(messages, limit = 6) {
   for (const m of messages || []) {
     if (!m || !m.text) continue;
     if (/https?:\/\//i.test(m.text)) links++;
-    const rawWords = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z][a-z0-9_]{1,}/g) || [];
+    const rawWords = stripUrls(m.text).toLowerCase().match(/[a-z][a-z0-9_]{1,}/g) || [];
     const kept = [];
     for (const raw of rawWords) {
       const canon = canonicalizeToken(raw);
@@ -291,7 +292,7 @@ function pickQuotesForPerson(dayMsgs, targetSender, themeRe, limit = 2, usedText
     if (m.sender !== targetSender) continue;
     const t = String(m.text || '').trim();
     const isShortPunchy = (t.includes('?') || /\d|₹/.test(t) || (themeRe && themeRe.test(t))) && t.length >= 5;
-    if ((!isShortPunchy && t.length < 10) || t.length > 160 || t.startsWith('<attached:') || t === '[Photo]') continue;
+    if ((!isShortPunchy && t.length < 10) || t.length > 160 || t.startsWith('<attached:') || t === '[Photo]' || isLinkOnlyText(t)) continue;
     if (BOILERPLATE_RE.test(t) && dayMsgs.length > 2) continue;
     const key = normText(t);
     if (!key || usedTexts.has(key)) continue;

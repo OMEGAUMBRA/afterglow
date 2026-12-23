@@ -1,8 +1,10 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=140';
+import { SCENE_VERSION } from './daily-scenes.js?v=149';
+import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
+export { URL_RE, stripUrls, isLinkOnlyText };
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=140';
+import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=149';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -553,11 +555,16 @@ export function detectParticipants(messages) {
 
 function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
   const scored = dayMsgs.map((m, idx) => {
-    let w = Math.min(m.text.length, 240);
-    if (m.text.includes('?')) w += 40;
+    const cleanText = stripUrls(m.text);
+    const hasLink = /https?:\/\/|www\.|youtu\.be\/|youtube\.com\/|instagram\.com\/|open\.spotify\.com\//i.test(m.text || '');
+    const linkOnly = m.isMediaOnly || (hasLink && isLinkOnlyText(m.text));
+    if (linkOnly) return { idx, w: -100, m, cleanText };
+    let w = Math.min(cleanText.length, 240);
+    if (hasLink) w -= 50;
+    if (cleanText.includes('?')) w += 40;
     if (m.hour >= 0 && m.hour <= 4) w += 55;
-    if (/love|miss|sorry|promise|always|never|feel|hurt|happy/i.test(m.text)) w += 65;
-    return { idx, w, m };
+    if (/love|miss|sorry|promise|always|never|feel|hurt|happy/i.test(cleanText)) w += 65;
+    return { idx, w, m, cleanText };
   });
   scored.sort((a, b) => b.w - a.w);
 
@@ -566,7 +573,8 @@ function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
   const minGap = Math.min(8, Math.max(1, Math.floor(dayMsgs.length / 4)));
   for (const item of scored) {
     if (chosen.length >= 5) break;
-    const norm = String(item.m.text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (item.w < 0 && chosen.length > 0) continue;
+    const norm = String(item.cleanText || item.m.text || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
     if (norm && seenTexts.has(norm)) continue;
     if (chosen.some((c) => Math.abs(c.idx - item.idx) < minGap)) continue;
     if (norm) seenTexts.add(norm);
@@ -576,15 +584,17 @@ function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
 
   const moments = [];
   const contexts = {};
-  for (const { idx, m } of chosen) {
+  for (const { idx, m, cleanText } of chosen) {
     const who = m.sender === youName ? 'YOU' : m.sender.toUpperCase();
-    const snippet = m.text.replace(/\s+/g, ' ').slice(0, 110);
+    const displayText = cleanText.length >= 4 ? cleanText : m.text.replace(/\s+/g, ' ');
+    const snippet = displayText.slice(0, 110);
     // Pair rapid call-and-response exchanges (<= 3 mins apart from opposite sender)
     const next = dayMsgs[idx + 1];
     let label = `[${m.time}] ${who}: ${snippet}`;
-    if (next && next.sender !== m.sender && next.text.trim()) {
+    const nextClean = next ? stripUrls(next.text) : '';
+    if (next && next.sender !== m.sender && nextClean.length >= 2 && !isLinkOnlyText(next.text)) {
       const nextWho = next.sender === youName ? 'YOU' : next.sender.toUpperCase();
-      label = `[${m.time}] ${who}: ${snippet} / ${nextWho}: ${next.text.replace(/\s+/g, ' ').slice(0, 80)}`;
+      label = `[${m.time}] ${who}: ${snippet} / ${nextWho}: ${nextClean.slice(0, 80)}`;
     }
     moments.push(label);
     const start = Math.max(0, idx - 8);
@@ -839,7 +849,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=141', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=149', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

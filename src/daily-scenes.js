@@ -1,11 +1,12 @@
 // Evidence-linked daily scenes. Every quotation points to an original message index.
+import { stripUrls } from './url-utils.js';
 export const SCENE_VERSION = 2;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const short = s => {
   const t = clean(s);
   return t.length <= 120 ? t : t.slice(0, 117).replace(/\s+\S*$/, '') + '…';
 };
-const usable = m => m && !m.isMediaOnly && clean(m.text).length >= 5 && m.sender;
+const usable = m => m && !m.isMediaOnly && stripUrls(m.text).length >= 5 && m.sender;
 const minutes = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const named = [
   ['Chainsaw Man', /\b(?:chainsaw\s+man|csm)\b/i],
@@ -14,7 +15,6 @@ const named = [
   ['Demon Slayer', /\bdemon\s+slayer\b/i],
   ['One Piece', /\bone\s+piece\b/i],
   ['Minecraft', /\bminecraft\b/i], ['Valorant', /\bvalorant\b/i],
-  ['Spotify', /\bspotify\b/i], ['Instagram', /\binstagram\b/i],
   ['UPI', /\bupi\b/i],
 ];
 const broad = [
@@ -27,10 +27,12 @@ const broad = [
 ];
 const common = new Set(('the this that what when where why how hey hello hi yes no okay ok i am my your you we our he she they it its just really like good great so and but oh ah well wait dude bro lol haha damn thanks thank today tomorrow yesterday remember').split(' '));
 function topicsFor(text) {
+  const scrubbed = stripUrls(text);
+  if (scrubbed.length < 4) return [];
   const out = [];
-  for (const [label, re] of [...named, ...broad]) if (re.test(text)) out.push({ label, specific: named.some(([n]) => n === label) });
+  for (const [label, re] of [...named, ...broad]) if (re.test(scrubbed)) out.push({ label, specific: named.some(([n]) => n === label) });
   // Capitalized multiword titles can be shared even when absent from the built-in list.
-  const titles = text.match(/\b\p{Lu}[\p{L}\p{M}\d'’:-]+(?:\s+(?:(?:of|on|the|and)\s+)?\p{Lu}[\p{L}\p{M}\d'’:-]+){1,3}\b/gu) || [];
+  const titles = scrubbed.match(/\b\p{Lu}[\p{L}\p{M}\d'’:-]+(?:\s+(?:(?:of|on|the|and)\s+)?\p{Lu}[\p{L}\p{M}\d'’:-]+){1,3}\b/gu) || [];
   for (let title of titles) {
     const parts = title.split(/\s+/);
     while (parts.length > 1 && common.has(parts[0].toLowerCase())) parts.shift();

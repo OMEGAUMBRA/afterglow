@@ -1,8 +1,8 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=140';
-import { buildDailySceneReading } from './reader.js?v=140';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=149';
+import { buildDailySceneReading } from './reader.js?v=149';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -13,8 +13,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=144';
-import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=140';
+} from './parser.js?v=149';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -3300,21 +3300,51 @@ function bindDashboardEvents() {
   document.getElementById('btn-load-more')?.addEventListener('click', () => { state.timelineLimit += 25; render(); });
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
+  const modeCache = state._modeCache || (state._modeCache = new Map());
+  const scheduleBgSave = () => {
+    clearTimeout(state._bgSaveTimer);
+    state._bgSaveTimer = setTimeout(() => {
+      saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex).catch(() => {});
+    }, 450);
+  };
   const reanalyzeNow = async (mode = state.modeOverride, partnerFilter = state.partnerFilter) => {
     state.localReadingAbort?.abort();
     state.modeOverride = mode;
     state.partnerFilter = partnerFilter;
+
+    // 1. Instant optimistic pill feedback (<1ms, zero waiting for worker or IndexedDB)
+    appEl.querySelectorAll('[data-mode]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.mode === mode);
+    });
+    appEl.querySelectorAll('[data-partner]').forEach((el) => {
+      el.classList.toggle('active', el.dataset.partner === partnerFilter);
+    });
+
+    const meta = state.skeleton?.meta || {};
+    const msgCount = state.parsed?.messages?.length || meta.messageCount || 0;
+    const cacheKey = `${meta.startDate || ''}|${meta.endDate || ''}|${msgCount}|${meta.youName || ''}|${meta.partnerName || ''}|${mode}|${partnerFilter}|${JSON.stringify(state.phraseOverrides || {})}`;
+    const seq = (state._reanalyzeSeq = (state._reanalyzeSeq || 0) + 1);
+
+    if (modeCache.has(cacheKey)) {
+      state.skeleton = modeCache.get(cacheKey);
+      render();
+      scheduleBgSave();
+      return;
+    }
+
     if (state.parsed?.messages?.length) {
-      state.skeleton = await runWorkerBuild({
+      const next = await runWorkerBuild({
         messages: state.parsed.messages,
-        youName: state.skeleton.meta.youName,
-        partnerName: state.skeleton.meta.partnerName,
+        youName: meta.youName,
+        partnerName: meta.partnerName,
         modeOverride: mode,
         partnerFilter,
         phraseOverrides: state.phraseOverrides,
       });
+      if (seq !== state._reanalyzeSeq) return;
+      state.skeleton = next;
     } else {
-      const res = buildArchivePsychology(state.skeleton.days, [], state.skeleton.meta.youName, state.skeleton.meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
+      const res = buildArchivePsychology(state.skeleton.days, [], meta.youName, meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
       state.skeleton.meta.mode = res.mode;
       state.skeleton.meta.modeOverride = mode;
       state.skeleton.psychology = res.cards;
@@ -3322,8 +3352,10 @@ function bindDashboardEvents() {
       state.skeleton.psychStats = res.stats;
       state.skeleton.verdict = res.verdict;
     }
-    await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex);
+    if (modeCache.size >= 10) modeCache.delete(modeCache.keys().next().value);
+    modeCache.set(cacheKey, state.skeleton);
     render();
+    scheduleBgSave();
   };
 
   appEl.querySelectorAll('[data-mode]').forEach((btn) => { btn.onclick = () => reanalyzeNow(btn.dataset.mode, state.partnerFilter); });

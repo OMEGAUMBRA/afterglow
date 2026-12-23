@@ -55,3 +55,20 @@ test('Instagram parser uses evidence across export pages', () => {
   ]);
   assert.ok(parsed.some(m => m.sender === 'Sana' && m.originalSender === 'Instagram User'));
 });
+
+test('recovers lowercase/Hinglish direct address and dominant partner over stray mention', () => {
+  const hinglish = [
+    msg('Ghost', 'oye riya sun'),
+    msg('Instagram User', 'haan बोलो'),
+    msg('Ghost', 'riya yaar kal chalte hain'),
+    msg('Instagram User', 'thik hai'),
+    msg('Ghost', 'good night riya'),
+    msg('Ghost', 'riya?'),
+    msg('Ghost', 'hey priya told me about the notes'),
+  ];
+  const { messages, suggestions } = recoverInstagramNames(hinglish);
+  assert.equal(suggestions.length, 1);
+  assert.equal(suggestions[0].name, 'Riya');
+  assert.equal(messages[1].sender, 'Riya');
+  assert.equal(messages[1].originalSender, 'Instagram User');
+});
