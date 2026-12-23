@@ -343,9 +343,39 @@ export async function parseFromUrl(url, JSZipLib) {
   return parseUploadedFiles([file], JSZipLib);
 }
 
+const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
+
+async function validateUploadFile(file) {
+  if (!file) return;
+  const name = String(file.name || 'file');
+  const lower = name.toLowerCase();
+  if (typeof file.size === 'number' && file.size > MAX_UPLOAD_BYTES) {
+    throw new Error(`"${name}" is over 120 MB. Export the chat without media or split it into smaller files.`);
+  }
+  if (typeof file.slice !== 'function') return;
+  const headBuf = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+  if (!headBuf.length) return;
+  if (lower.endsWith('.zip')) {
+    const isPk = headBuf.length >= 2 && headBuf[0] === 0x50 && headBuf[1] === 0x4b;
+    if (!isPk) {
+      throw new Error(`"${name}" is not a valid .zip archive (unexpected file header).`);
+    }
+    return;
+  }
+  if (lower.endsWith('.txt') || lower.endsWith('.json') || lower.endsWith('.html') || lower.endsWith('.htm')) {
+    const isUtf16Bom = headBuf.length >= 2 && ((headBuf[0] === 0xff && headBuf[1] === 0xfe) || (headBuf[0] === 0xfe && headBuf[1] === 0xff));
+    if (!isUtf16Bom && headBuf.includes(0x00)) {
+      throw new Error(`"${name}" looks like a binary file, not a plain-text chat export.`);
+    }
+  }
+}
+
 export async function parseUploadedFiles(fileList, JSZipLib) {
   const files = Array.from(fileList || []);
   if (!files.length) throw new Error('Select a WhatsApp or Instagram export file.');
+  for (const f of files) {
+    await validateUploadFile(f);
+  }
 
   const zipFile = files.find((f) => f.name.toLowerCase().endsWith('.zip'));
   if (zipFile) {
@@ -786,7 +816,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=140', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=141', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

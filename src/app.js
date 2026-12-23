@@ -13,7 +13,7 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=140';
+} from './parser.js?v=141';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=140';
 import {
   generateAfterglowAI,
@@ -224,13 +224,14 @@ const THEME_3D_STICKERS = {
 function verdict3dHtml(id, fallbackEmoji = '✨', cls = 'verdict-3d-emoji') {
   const entry = VERDICT_3D_ICONS[id];
   const emo = esc(fallbackEmoji || entry?.emoji || '✨');
-  if (!entry) return `<span class="${cls}-fallback">${emo}</span>`;
-  return `<img class="${cls}" src="${entry.url}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'${cls}-fallback',textContent:'${emo}'}))" />`;
+  const safeCls = esc(cls);
+  if (!entry) return `<span class="${safeCls}-fallback">${emo}</span>`;
+  return `<img class="${safeCls}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="${safeCls}-fallback" data-fallback-emoji="${emo}" />`;
 }
 
 function verdictCornerStickersHtml() {
   const list = THEME_3D_STICKERS[state.theme] || THEME_3D_STICKERS.bubblegum;
-  return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((src, i) => `<img class="vc-stk vc-stk-${i + 1}" src="${src}" alt="" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()" />`).join('')}</div>`;
+  return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((src, i) => `<img class="vc-stk vc-stk-${i + 1}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" />`).join('')}</div>`;
 }
 
 const ROULETTE_ITEMS = [
@@ -2801,7 +2802,7 @@ function renderTimeline() {
             ` : ''}
             ${d.photos.length && state.parsed?.mediaIndex?.count ? `
               <div class="media-row">
-                ${d.photos.slice(0, 6).map((p) => `<img class="media-thumb" data-media="${esc(p.file)}" alt="${esc(d.date)} · ${esc(p.time)} · ${esc(p.sender)}" />`).join('')}
+                ${d.photos.slice(0, 6).map((p) => `<img class="media-thumb" data-media="${esc(p.file)}" alt="${esc(d.date)} · ${esc(p.time)} · ${esc(p.sender)}" loading="lazy" decoding="async" />`).join('')}
               </div>
             ` : ''}
           </article>
@@ -3925,6 +3926,55 @@ if (neko && selPet) {
   selPet.value = neko.isEnabled() ? neko.getSkin() : 'off';
   selPet.onchange = () => neko.setSkin(selPet.value);
 }
+
+// Safe toast + image fallback + global runtime error boundary (CSP-clean)
+let toastTimer = 0;
+function showToast(msg, kind = 'info') {
+  let el = document.getElementById('ag-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'ag-toast';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    document.body.appendChild(el);
+  }
+  el.className = `ag-toast ag-toast-${kind}`;
+  el.textContent = String(msg || '');
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+document.addEventListener('error', (e) => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.hideOnError) {
+    img.remove();
+    return;
+  }
+  if (img.dataset.fallbackEmoji) {
+    const span = document.createElement('span');
+    span.className = img.dataset.fallbackCls || 'verdict-3d-emoji-fallback';
+    span.textContent = img.dataset.fallbackEmoji;
+    img.replaceWith(span);
+  }
+}, true);
+
+let lastGlobalErrAt = 0;
+function reportGlobalError(rawMsg) {
+  const now = Date.now();
+  if (now - lastGlobalErrAt < 2500) return;
+  lastGlobalErrAt = now;
+  const clean = String(rawMsg || 'Something went wrong. Please try again.').slice(0, 140);
+  try { showToast(clean, 'error'); } catch {}
+}
+window.addEventListener('error', (e) => {
+  if (e?.target && e.target !== window) return;
+  reportGlobalError(e?.error?.message || e?.message || 'Unexpected error.');
+});
+window.addEventListener('unhandledrejection', (e) => {
+  reportGlobalError(e?.reason?.message || String(e?.reason || 'Unexpected background error.'));
+});
 
 /* ---------- Boot ---------- */
 setTheme(state.theme);

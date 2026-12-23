@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://omegaumbra.github.io/afterglow/sitemap.xml

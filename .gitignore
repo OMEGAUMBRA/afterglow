@@ -1,2 +1,20 @@
 .DS_Store
 node_modules/
+.bla-hardened/
+.blarc
+
+# Secrets & local env
+.env
+.env.*
+.dev.vars
+*.pem
+*.key
+wrangler.local.toml
+
+# Prevent accidentally committing private chat exports
+*WhatsApp*.txt
+message_*.json
+chat_history.json
+result.json
+*.zip
+!assets/**/*.zip

@@ -1,4 +1,4 @@
-import { parseWhatsAppText, buildSkeleton } from './parser.js?v=140';
+import { parseWhatsAppText, buildSkeleton } from './parser.js?v=141';
 
 self.onmessage = (e) => {
   const { id, task, text, dateOrder, messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides } = e.data || {};

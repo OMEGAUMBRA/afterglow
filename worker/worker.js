@@ -2,7 +2,9 @@
 // Deploy: npx wrangler deploy
 // Secrets: npx wrangler secret put GEMINI_API_KEY (and optionally GROQ_API_KEY, OPENROUTER_API_KEY)
 
+// Optional env var: ALLOWED_ORIGINS="https://omegaumbra.github.io" (restrict in production instead of "*")
 const ipHits = new Map();
+const MAX_IP_HITS_ENTRIES = 5000;
 
 function corsHeaders(origin, allowed) {
   const allow = !allowed || allowed === '*' ? '*' : allowed.split(',').map((s) => s.trim()).includes(origin) ? origin : 'null';
@@ -13,9 +15,25 @@ function corsHeaders(origin, allowed) {
   };
 }
 
+function pruneIpHits(todaySuffix) {
+  for (const k of ipHits.keys()) {
+    if (!k.endsWith(todaySuffix)) ipHits.delete(k);
+  }
+  if (ipHits.size > MAX_IP_HITS_ENTRIES) {
+    const excess = ipHits.size - MAX_IP_HITS_ENTRIES;
+    let removed = 0;
+    for (const k of ipHits.keys()) {
+      ipHits.delete(k);
+      if (++removed >= excess) break;
+    }
+  }
+}
+
 function checkRateLimit(ip, limit) {
   const day = new Date().toISOString().slice(0, 10);
-  const key = `${ip}:${day}`;
+  const suffix = `:${day}`;
+  if (ipHits.size > MAX_IP_HITS_ENTRIES) pruneIpHits(suffix);
+  const key = `${ip}${suffix}`;
   const count = ipHits.get(key) || 0;
   if (count >= limit) return false;
   ipHits.set(key, count + 1);

@@ -4410,3 +4410,17 @@ button.stat-card:focus-visible,
   body:has(.verdict-poster-card) .muse-fab { display: none; }
   .quiz-page-head .mobile-inline-muse { margin: 8px 0 0; }
 }
+
+/* Global error toast (CSP-clean) */
+.ag-toast {
+  position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 16px);
+  max-width: min(92vw, 420px); padding: 10px 16px; border-radius: 12px;
+  background: var(--card, #1d1624); color: var(--text, #fff8f0);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  font-size: 13px; font-weight: 600; line-height: 1.4;
+  opacity: 0; pointer-events: none; z-index: 2147483000;
+  transition: opacity .22s ease, transform .22s ease;
+}
+.ag-toast.ag-toast-error { border-color: #ef4444; background: #2d1216; color: #ffe4e6; }
+.ag-toast.show { opacity: 1; transform: translate(-50%, 0); }
