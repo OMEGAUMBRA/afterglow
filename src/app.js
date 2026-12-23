@@ -1012,9 +1012,13 @@ function renderConsentBanner(pInfo, prefix = '') {
       <div>
         <div class="card-title" style="font-size:14px">Send excerpts to ${esc(pInfo.providerName)}?</div>
         <div class="card-sub" style="margin-top:4px;font-size:12.5px"><strong>Destination:</strong> ${esc(pInfo.destination)}<br/><strong>What leaves device:</strong> ${esc(scopeText)}</div>
+        <label class="card-sub" style="display:flex;align-items:flex-start;gap:8px;margin-top:8px;font-size:12px;cursor:pointer">
+          <input type="checkbox" id="${prefix}chk-consent-age" style="margin-top:2px" />
+          <span>I am 18+ (or have parent/guardian consent) and agree to send these excerpts externally (DPDP §9).</span>
+        </label>
       </div>
       <div class="row-gap">
-        <button type="button" class="btn-primary" id="${prefix}btn-confirm-ai" style="padding:6px 12px;font-size:12px">Confirm &amp; send</button>
+        <button type="button" class="btn-primary" id="${prefix}btn-confirm-ai" disabled style="padding:6px 12px;font-size:12px;opacity:.55">Confirm &amp; send</button>
         <button type="button" class="btn-secondary" id="${prefix}btn-local-instead" style="padding:6px 12px;font-size:12px">Keep local instead</button>
         <button type="button" class="btn-ghost" id="${prefix}btn-cancel-consent" style="padding:6px 10px;font-size:12px">Cancel</button>
       </div>
@@ -1079,7 +1083,16 @@ function submitOracle(q) {
 }
 
 function bindConsentButtons(container, prefix, onPolishConfirm) {
-  container?.querySelector(`#${prefix}btn-confirm-ai`)?.addEventListener('click', () => {
+  const ageChk = container?.querySelector(`#${prefix}chk-consent-age`);
+  const confirmBtn = container?.querySelector(`#${prefix}btn-confirm-ai`);
+  if (ageChk && confirmBtn) {
+    ageChk.addEventListener('change', () => {
+      confirmBtn.disabled = !ageChk.checked;
+      confirmBtn.style.opacity = ageChk.checked ? '' : '.55';
+    });
+  }
+  confirmBtn?.addEventListener('click', () => {
+    if (ageChk && !ageChk.checked) return;
     const act = state.pendingAiAction;
     if (!act) return;
     if (act.type === 'polish') onPolishConfirm?.(false);
