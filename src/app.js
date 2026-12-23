@@ -66,7 +66,7 @@ const lbClose = document.getElementById('lb-close');
 /* ---------- Theme Catalog (3 Approved Themes: Anime, Bubblegum, Café) ---------- */
 const BASE_THEME_CATALOG = [
   { id: 'anime',     name: 'Anime',     desc: 'Sakura notebook & petals',   dot: '#ec4899', swatches: ['#fef6fb', '#ec4899', '#3b82f6'], meta: '#fef6fb' },
-  { id: 'bubblegum', name: 'Bubblegum', desc: 'Soft paper, pastels & calm grid', dot: '#5c6b9c', swatches: ['#fbfbfd', '#c2ddf6', '#dcc9f2'], meta: '#f5f5f9' },
+  { id: 'bubblegum', name: 'Bubblegum', desc: 'Calm paper, orange pop & live bubbles', dot: '#ff6b2b', swatches: ['#f6f6fa', '#ff5ca8', '#ff6b2b'], meta: '#f5f5f9' },
   { id: 'cafe',      name: 'Cozy Café', desc: 'Espresso, latte & sage',     dot: '#e07a5f', swatches: ['#1b1411', '#e07a5f', '#f2cc8f'], meta: '#1b1411' },
 ];
 
@@ -1531,7 +1531,15 @@ function renderLanding() {
 
   const dz = document.getElementById('dropzone');
   const fi = document.getElementById('file-input');
-  document.getElementById('hero-splash')?.addEventListener('click', (e) => { e.stopPropagation(); cycleSplash(e.currentTarget); });
+  document.getElementById('hero-splash')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cycleSplash(e.currentTarget);
+    if (state.theme === 'bubblegum') popCandyBurst(e.currentTarget);
+  });
+  document.querySelector('.preview-seal-sticker')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    popCandyBurst(e.currentTarget);
+  });
   document.getElementById('btn-choose')?.addEventListener('click', (e) => { e.stopPropagation(); fi?.click(); });
   dz?.addEventListener('click', () => fi?.click());
   if (fi) fi.onchange = (e) => handleFiles(e.target.files);
@@ -3966,6 +3974,28 @@ if (neko && selPet) {
 
 // Safe toast + image fallback + global runtime error boundary (CSP-clean)
 let toastTimer = 0;
+function popCandyBurst(el) {
+  if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = el.getBoundingClientRect();
+  const cx = r.left + r.width / 2;
+  const cy = r.top + r.height / 2;
+  const colors = ['#ff5ca8', '#ff6b2b', '#ffd166', '#3b82f6', '#4ade80', '#dcc9f2'];
+  for (let i = 0; i < 10; i++) {
+    const p = document.createElement('span');
+    const angle = (Math.PI * 2 * i) / 10 + (Math.random() - 0.5) * 0.35;
+    const dist = 36 + Math.random() * 44;
+    const isRibbon = i % 2 === 0;
+    p.style.cssText = `position:fixed;left:${cx}px;top:${cy}px;width:${isRibbon ? 10 : 7}px;height:${isRibbon ? 4 : 7}px;border-radius:999px;background:${colors[i % colors.length]};pointer-events:none;z-index:99999;transform:translate(-50%,-50%);`;
+    document.body.appendChild(p);
+    const anim = p.animate([
+      { transform: 'translate(-50%,-50%) scale(0.9) rotate(0deg)', opacity: 1 },
+      { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist + 14}px)) scale(0.25) rotate(${180 + i * 35}deg)`, opacity: 0 },
+    ], { duration: 640 + Math.random() * 140, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
+    anim.onfinish = () => p.remove();
+    setTimeout(() => p.remove(), 900);
+  }
+}
+
 function showToast(msg, kind = 'info') {
   let el = document.getElementById('ag-toast');
   if (!el) {

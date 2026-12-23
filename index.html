@@ -43,11 +43,12 @@
       --ag-word-track: -0.035em;
       --ag-ceil: clamp(120px, 28dvh, 270px);
       --ag-shade-w: clamp(96px, min(26vw, 16dvh), 152px);
-      --ag-pend-len: calc(var(--ag-ceil) + 30dvh - 0.4643 * var(--ag-shade-w));
+      --ag-pend-len: calc(var(--ag-ceil) + 24.5dvh - 0.4643 * var(--ag-shade-w));
       position: fixed; inset: 0; height: 100%; height: 100dvh; z-index: 2147483647;
       box-sizing: border-box; contain: layout style paint; isolation: isolate;
       padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
       display: grid; place-items: center; touch-action: none; overflow: hidden;
+      pointer-events: auto;
       background:
         radial-gradient(ellipse 74% 66% at 50% 48%, var(--ag-room-a) 0%, var(--ag-room-b) 56%, var(--ag-room-c) 100%);
       font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', system-ui, sans-serif;
@@ -77,7 +78,7 @@
       --ag-word-weight: 700;
       --ag-word-track: -0.025em;
     }
-    .ag-exit { pointer-events: none; touch-action: auto; cursor: default; }
+    .ag-exit { pointer-events: none !important; touch-action: auto; cursor: default; }
     .ag-veil, .ag-loop-wrap, .ag-lamp-track, .ag-pendulum, .ag-pendulum-head,
     .ag-tagline-wrap, .ag-stage {
       will-change: transform, opacity;
@@ -157,7 +158,7 @@
     .ag-hero-bloom {
       position: absolute; width: min(86vw, 760px); height: min(52dvh, 420px);
       border-radius: 50%; pointer-events: none; opacity: 0;
-      background: radial-gradient(ellipse closest-side at 42% 48%, color-mix(in srgb, var(--ag-lamp) 30%, transparent) 0%, color-mix(in srgb, var(--ag-lamp-edge) 15%, transparent) 38%, color-mix(in srgb, var(--ag-lamp-edge) 5%, transparent) 66%, transparent 100%);
+      background: radial-gradient(ellipse closest-side at 42% 48%, color-mix(in srgb, var(--ag-lamp) 36%, transparent) 0%, color-mix(in srgb, var(--ag-lamp-edge) 17%, transparent) 40%, color-mix(in srgb, var(--ag-lamp-edge) 5%, transparent) 66%, transparent 100%);
     }
     .ag-stage {
       position: relative; width: clamp(260px, min(78vw, 56dvh), 440px);
@@ -170,11 +171,12 @@
       font-family: var(--ag-word-font); font-weight: var(--ag-word-weight);
       font-size: 56px; letter-spacing: var(--ag-word-track); fill: var(--ag-cream);
     }
-    .ag-stage .ag-hub { transform: translate3d(-28.6%, 0, 0); }
+    .ag-stage .ag-hub { transform: translate3d(0, 0, 0); }
+    .ag-stage .ag-word { opacity: 0; }
     .ag-stage .ag-mark, .ag-stage .ag-piece { inset: 43%; }
     .ag-mark-spot {
       position: absolute; inset: 0; border-radius: 27.5%; pointer-events: none; opacity: 0;
-      background: linear-gradient(128deg, color-mix(in srgb, var(--ag-lamp) 52%, transparent) 0%, color-mix(in srgb, #fff4d1 24%, transparent) 32%, transparent 62%);
+      background: linear-gradient(126deg, color-mix(in srgb, #fffaf0 42%, var(--ag-lamp)) 0%, color-mix(in srgb, #fff4d1 28%, transparent) 30%, transparent 64%);
       box-shadow: -3px -3px 18px color-mix(in srgb, var(--ag-lamp) 44%, transparent), 0 0 28px var(--ag-halo);
     }
     .ag-stage .ag-portal { inset: 37.5%; border-radius: 50%; }
@@ -204,10 +206,14 @@
       transform-origin: 0 0;
     }
     .ag-cord {
-      position: absolute; left: -1px; top: 0;
-      width: 2px; height: calc(var(--ag-pend-len) - 0.145 * var(--ag-shade-w));
-      background: linear-gradient(90deg, #0d0c0b 0%, #3a342f 38%, #1d1a17 70%, #090807 100%);
-      box-shadow: 0 0 4px rgba(0, 0, 0, 0.38);
+      position: absolute; left: -1.5px; top: 0;
+      width: 3px; height: calc(var(--ag-pend-len) - 0.155 * var(--ag-shade-w));
+      background-image:
+        linear-gradient(90deg, rgba(6, 5, 5, 0.92) 0%, rgba(76, 67, 58, 0.42) 34%, rgba(30, 26, 23, 0.68) 68%, rgba(4, 4, 4, 0.94) 100%),
+        repeating-linear-gradient(135deg, #27221e 0px, #27221e 1.5px, #12100e 1.5px, #12100e 3px),
+        repeating-linear-gradient(45deg, rgba(168, 152, 134, 0.14) 0px, rgba(168, 152, 134, 0.14) 1.2px, transparent 1.2px, transparent 3px);
+      background-color: #161311;
+      box-shadow: 0 0 5px rgba(0, 0, 0, 0.48);
     }
     /* Heavy spun-metal shade pivots subtly around the collar-apex junction at (0, pend-len) */
     .ag-pendulum-head {
@@ -216,55 +222,59 @@
     }
     .ag-beam-group {
       position: absolute; left: 0; top: calc(-0.119 * var(--ag-shade-w));
-      width: min(1900px, max(130vw, 1200px));
-      height: min(1300px, max(120dvh, 920px));
+      width: min(1980px, max(136vw, 1260px));
+      height: min(1360px, max(124dvh, 960px));
       transform: translate3d(-50%, 0, 0);
       pointer-events: none;
     }
     .ag-beam-outer {
       position: absolute; inset: 0;
       background: conic-gradient(
-        from 147deg at 50% 0%,
+        from 144deg at 50% 0%,
         transparent 0deg,
-        color-mix(in srgb, var(--ag-lamp-edge) 1.4%, transparent) 7deg,
-        color-mix(in srgb, var(--ag-lamp) 4.6%, transparent) 14deg,
-        color-mix(in srgb, var(--ag-lamp) 8.2%, transparent) 22deg,
-        color-mix(in srgb, #ffe3a3 10.4%, transparent) 28deg,
-        color-mix(in srgb, #ffe9b8 11.2%, transparent) 33deg,
-        color-mix(in srgb, #ffe3a3 10.4%, transparent) 38deg,
-        color-mix(in srgb, var(--ag-lamp) 8.2%, transparent) 44deg,
-        color-mix(in srgb, var(--ag-lamp) 4.6%, transparent) 52deg,
-        color-mix(in srgb, var(--ag-lamp-edge) 1.4%, transparent) 59deg,
-        transparent 66deg
+        color-mix(in srgb, var(--ag-lamp-edge) 0.7%, transparent) 6deg,
+        color-mix(in srgb, var(--ag-lamp-edge) 2.2%, transparent) 12deg,
+        color-mix(in srgb, var(--ag-lamp) 4.8%, transparent) 18deg,
+        color-mix(in srgb, var(--ag-lamp) 7.6%, transparent) 24deg,
+        color-mix(in srgb, #ffe3a3 9.8%, transparent) 30deg,
+        color-mix(in srgb, #ffe9ba 11%, transparent) 36deg,
+        color-mix(in srgb, #ffe3a3 9.8%, transparent) 42deg,
+        color-mix(in srgb, var(--ag-lamp) 7.6%, transparent) 48deg,
+        color-mix(in srgb, var(--ag-lamp) 4.8%, transparent) 54deg,
+        color-mix(in srgb, var(--ag-lamp-edge) 2.2%, transparent) 60deg,
+        color-mix(in srgb, var(--ag-lamp-edge) 0.7%, transparent) 66deg,
+        transparent 72deg
       );
-      -webkit-mask-image: radial-gradient(ellipse 46% 86% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.62) 42%, rgba(0, 0, 0, 0.22) 66%, transparent 90%);
-      mask-image: radial-gradient(ellipse 46% 86% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.62) 42%, rgba(0, 0, 0, 0.22) 66%, transparent 90%);
+      -webkit-mask-image: radial-gradient(ellipse 48% 90% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.96) 14%, rgba(0, 0, 0, 0.72) 32%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.18) 68%, rgba(0, 0, 0, 0.05) 84%, transparent 96%);
+      mask-image: radial-gradient(ellipse 48% 90% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.96) 14%, rgba(0, 0, 0, 0.72) 32%, rgba(0, 0, 0, 0.42) 50%, rgba(0, 0, 0, 0.18) 68%, rgba(0, 0, 0, 0.05) 84%, transparent 96%);
     }
     .ag-beam-core {
       position: absolute; inset: 0;
       background: conic-gradient(
-        from 153deg at 50% 0%,
+        from 151deg at 50% 0%,
         transparent 0deg,
-        color-mix(in srgb, var(--ag-lamp) 1.8%, transparent) 8deg,
-        color-mix(in srgb, #ffe4a8 3.8%, transparent) 16deg,
-        color-mix(in srgb, #ffecc2 4.8%, transparent) 22deg,
-        color-mix(in srgb, #fff0cc 5.2%, transparent) 27deg,
-        color-mix(in srgb, #ffecc2 4.8%, transparent) 32deg,
-        color-mix(in srgb, #ffe4a8 3.8%, transparent) 38deg,
-        color-mix(in srgb, var(--ag-lamp) 1.8%, transparent) 46deg,
-        transparent 54deg
+        color-mix(in srgb, var(--ag-lamp) 0.9%, transparent) 6deg,
+        color-mix(in srgb, var(--ag-lamp) 2.4%, transparent) 12deg,
+        color-mix(in srgb, #ffe3a3 4.2%, transparent) 18deg,
+        color-mix(in srgb, #ffecc2 5.4%, transparent) 24deg,
+        color-mix(in srgb, #fff2d2 5.8%, transparent) 29deg,
+        color-mix(in srgb, #ffecc2 5.4%, transparent) 34deg,
+        color-mix(in srgb, #ffe3a3 4.2%, transparent) 40deg,
+        color-mix(in srgb, var(--ag-lamp) 2.4%, transparent) 46deg,
+        color-mix(in srgb, var(--ag-lamp) 0.9%, transparent) 52deg,
+        transparent 58deg
       );
-      -webkit-mask-image: radial-gradient(ellipse 44% 78% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.44) 48%, transparent 86%);
-      mask-image: radial-gradient(ellipse 44% 78% at 50% 0%, #000 0%, #000 18%, rgba(0, 0, 0, 0.44) 48%, transparent 86%);
+      -webkit-mask-image: radial-gradient(ellipse 44% 82% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.92) 12%, rgba(0, 0, 0, 0.58) 32%, rgba(0, 0, 0, 0.28) 52%, rgba(0, 0, 0, 0.09) 72%, rgba(0, 0, 0, 0.02) 86%, transparent 95%);
+      mask-image: radial-gradient(ellipse 44% 82% at 50% 0%, #000 0%, rgba(0, 0, 0, 0.92) 12%, rgba(0, 0, 0, 0.58) 32%, rgba(0, 0, 0, 0.28) 52%, rgba(0, 0, 0, 0.09) 72%, rgba(0, 0, 0, 0.02) 86%, transparent 95%);
     }
     .ag-mouth-glow {
       position: absolute; left: 0; top: calc(0.4643 * var(--ag-shade-w));
-      width: calc(var(--ag-shade-w) * 1.26);
-      height: calc(var(--ag-shade-w) * 0.4);
-      transform: translate3d(-50%, -18%, 0);
+      width: calc(var(--ag-shade-w) * 1.42);
+      height: calc(var(--ag-shade-w) * 0.44);
+      transform: translate3d(-50%, -20%, 0);
       border-radius: 50%;
       pointer-events: none;
-      background: radial-gradient(ellipse closest-side, color-mix(in srgb, #ffe3a3 17%, transparent) 0%, color-mix(in srgb, var(--ag-lamp) 11%, transparent) 36%, color-mix(in srgb, var(--ag-lamp-edge) 4%, transparent) 64%, transparent 90%);
+      background: radial-gradient(ellipse closest-side, color-mix(in srgb, #ffecc2 22%, transparent) 0%, color-mix(in srgb, #ffe09e 14%, transparent) 24%, color-mix(in srgb, var(--ag-lamp) 8%, transparent) 48%, color-mix(in srgb, var(--ag-lamp-edge) 2.5%, transparent) 72%, transparent 96%);
     }
     .ag-lamp-svg {
       position: absolute; left: 0; top: calc(-0.1905 * var(--ag-shade-w));
@@ -297,14 +307,14 @@
       html:has(.ag-veil) { overflow: auto; }
     }
   </style>
-  <link rel="stylesheet" href="styles.css?v=146" />
+  <link rel="stylesheet" href="styles.css?v=147" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script type="module" src="src/app.js?v=146"></script>
+  <script type="module" src="src/app.js?v=147"></script>
 </head>
 <body>
   <!-- Sleek hardware-accelerated entrance & processing veil (Web Animations API + SVG) -->
   <div id="afterglow-intro" aria-hidden="true"></div>
-  <script src="src/intro.js?v=146"></script>
+  <script src="src/intro.js?v=147"></script>
   <!-- Ambient theme backdrops, low-opacity side art & cute floating stickers -->
   <div class="aura" aria-hidden="true"></div>
   <div class="theme-bg" aria-hidden="true">
