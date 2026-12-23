@@ -368,3 +368,28 @@ test('v119 Hinglish Mummy chat never triggers romantic, heals stale verdicts, bu
   assert.ok(Array.isArray(skel.crossDayPatterns));
   assert.ok(skel.crossDayPatterns.some((p) => p.id === 'money-logistics'), 'Expected money-logistics cross-day pattern');
 });
+
+test('v120 quiz skips boring date/auto-reply trivia and asks fun dynamic & streak questions', async () => {
+  const { buildChatQuiz } = await import('../src/psych-engine.js');
+  const txt = [
+    "[03/11/26, 13:27:00] Yashvardhan Aryan: Can't talk now. Call me later?",
+    '[03/11/26, 13:30:00] Mummy: haan beta khana khaya?',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 1',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 2',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 3',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 4',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 5',
+    '[04/11/26, 18:10:00] Yashvardhan Aryan: bhai 6',
+    '[04/11/26, 18:12:00] Mummy: bhot tumhara laskshan thik nhi hai haha 😂',
+    '[05/11/26, 12:00:00] Mummy: khana khaya? dawai le li?',
+    '[05/11/26, 12:05:00] Yashvardhan Aryan: haan mummy khaya',
+    '[06/11/26, 19:00:00] Mummy: ghar kab aaoge? so jaao time pe',
+  ].join('\n');
+  const msgs = parseWhatsAppText(txt, 'DMY');
+  const skel = buildSkeleton(msgs, 'Yashvardhan Aryan', 'Mummy');
+  const quiz = buildChatQuiz(skel.days, skel.story, skel.psychStats, 'Yashvardhan Aryan', 'Mummy', 'family', msgs);
+  assert.ok(quiz.questions.length >= 4);
+  assert.ok(!quiz.questions.some((q) => /broke the ice on/i.test(q.prompt)), 'Should not ask boring date-based first-message trivia');
+  assert.ok(!quiz.questions.some((q) => /can't talk now/i.test(q.prompt)), 'Should skip auto-reply text in quote trivia');
+  assert.ok(quiz.questions.some((q) => q.id === 'q-longest-streak'), 'Expected fun longest-streak record question');
+});

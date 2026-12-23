@@ -6,8 +6,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=119';
-import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=119';
+} from './parser.js?v=120';
+import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=120';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -15,7 +15,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=119';
+import { askOracle } from './oracle.js?v=120';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=119';
 

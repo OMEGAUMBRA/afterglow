@@ -1160,7 +1160,56 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     });
   };
 
-  // 1. Who said it? (real memorable quote uniquely attributed to one speaker)
+  const GENERIC_AUTO_RE = /\b(?:can'?t\s+talk\s+now|call\s+me\s+(?:later|back|when)|i'?ll\s+call\s+you|missed\s+(?:voice\s+)?call|in\s+a\s+meeting|busy\s+right\s+now|talk\s+later|on\s+my\s+way|ok+|okay+|hi+|hey+|hello+|good\s*(?:morning|night)|gm|gn|hmm+|haan?)\b/i;
+
+  // Compute fun per-sender dynamics once
+  let youBursts = 0; let partnerBursts = 0;
+  let youMaxRun = 1; let partnerMaxRun = 1;
+  let youLaughs = 0; let partnerLaughs = 0;
+  let youLate = 0; let partnerLate = 0;
+  let youCare = 0; let partnerCare = 0;
+  let youMoney = 0; let partnerMoney = 0;
+  const youReplyGaps = []; const partnerReplyGaps = [];
+  const laughRe = /\b(?:haha+|lmao+|lmfao+|rofl+|lol+|xd+|mazak|mazaak)\b|[😂🤣😭💀]/i;
+  const careRe = /\b(?:khana|khaya|nashta|roti|dawa(?:i)?|tabiyat|so\s+ja(?:o)?|neend|ghar\s+pahunch\w*|take\s+care|dhyan|aaram|eat\s+well|did\s+you\s+eat)\b/i;
+  const moneyRe = /\b(?:upi|gpay|paytm|phonepe|paise|paisa|bhej\s*paay[ea]?|transfer|bill|recharge|fees|rent|qr|rs\.?|inr)\b|₹\s*\d+/i;
+
+  if (safeMsgs.length) {
+    let run = 1;
+    let prev = safeMsgs[0];
+    for (let i = 0; i < safeMsgs.length; i++) {
+      const m = safeMsgs[i];
+      const isYou = m.sender === youName;
+      const t = String(m.text || '');
+      if (laughRe.test(t)) { if (isYou) youLaughs++; else partnerLaughs++; }
+      if (m.hour >= 0 && m.hour <= 4) { if (isYou) youLate++; else partnerLate++; }
+      if (careRe.test(t)) { if (isYou) youCare++; else partnerCare++; }
+      if (moneyRe.test(t)) { if (isYou) youMoney++; else partnerMoney++; }
+      if (i > 0) {
+        if (m.sender === prev.sender) {
+          run++;
+        } else {
+          const prevIsYou = prev.sender === youName;
+          if (prevIsYou) { if (run >= 2) youBursts++; if (run > youMaxRun) youMaxRun = run; }
+          else { if (run >= 2) partnerBursts++; if (run > partnerMaxRun) partnerMaxRun = run; }
+          if (m.date === prev.date) {
+            const diff = toMins(m.time) - toMins(prev.time);
+            if (diff >= 0 && diff <= 180) {
+              if (isYou) youReplyGaps.push(diff);
+              else partnerReplyGaps.push(diff);
+            }
+          }
+          run = 1;
+        }
+        prev = m;
+      }
+    }
+    const lastIsYou = prev.sender === youName;
+    if (lastIsYou) { if (run >= 2) youBursts++; if (run > youMaxRun) youMaxRun = run; }
+    else { if (run >= 2) partnerBursts++; if (run > partnerMaxRun) partnerMaxRun = run; }
+  }
+
+  // 1. Inside-line / "Who actually said this?" (prioritize funny/spicy/Hinglish/unique quotes — NO dates in prompt!)
   if (!isSolo) {
     let quotePick = null;
     if (textMsgs.length) {
@@ -1177,21 +1226,26 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
         .filter(({ speakers, sample }) => {
           if (speakers.size !== 1) return false;
           const t = sample.text.replace(/\s+/g, ' ').trim();
-          return t.length >= 24 && t.length <= 140 && !/https?:\/\/|<attached:|\[Photo\]|\[Video\]|\[Voice note\]|\[Sticker\]/i.test(t);
+          if (GENERIC_AUTO_RE.test(t) && t.length < 40) return false;
+          return t.length >= 18 && t.length <= 130 && !/https?:\/\/|<attached:|\[Photo\]|\[Video\]|\[Voice note\]|\[Sticker\]/i.test(t);
         })
         .sort((a, b) => {
           const score = (m) => {
-            let s = Math.min(m.text.length, 90);
-            if (m.text.includes('?')) s += 15;
-            if (m.text.includes('!')) s += 12;
-            if (m.hour >= 0 && m.hour <= 4) s += 15;
-            if (/[❤️🥹😂😭💀🙏]/u.test(m.text)) s += 20;
+            const t = m.text;
+            let s = Math.min(t.length, 75);
+            if (laughRe.test(t)) s += 45;
+            if (PLAYFUL_RE.test(t)) s += 38;
+            if (HINGLISH_RE.test(t)) s += 26;
+            if (t.includes('!')) s += 16;
+            if (t.includes('?')) s += 14;
+            if (m.hour >= 0 && m.hour <= 4) s += 18;
+            if (/[❤️🥹😂😭💀🙏🔥👀]/u.test(t)) s += 22;
             return s;
           };
           return score(b.sample) - score(a.sample);
         });
       if (candidates.length) {
-        const picked = candidates[hashSeed(seedBase) % Math.min(candidates.length, 5)];
+        const picked = candidates[hashSeed(seedBase) % Math.min(candidates.length, 6)];
         const m = picked.sample;
         const who = m.sender === youName ? youName : partnerName;
         quotePick = { text: m.text.replace(/\s+/g, ' ').trim(), who, when: `${m.date} at ${m.time}` };
@@ -1205,7 +1259,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
           const rawWho = m[1].trim().toUpperCase();
           const who = rawWho === 'YOU' || rawWho === youName.toUpperCase() ? youName : partnerName;
           const text = stripMomentPrefix(rawM);
-          if (text.length >= 24 && text.length <= 140 && !/https?:\/\/|Shared post\/reel/i.test(text)) {
+          if (text.length >= 18 && text.length <= 130 && !/https?:\/\/|Shared post\/reel/i.test(text) && !GENERIC_AUTO_RE.test(text)) {
             quotePick = { text, who, when: d.date };
             break;
           }
@@ -1216,40 +1270,22 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     if (quotePick) {
       pushQ({
         id: 'q-who-said',
-        prompt: `Who sent this line: "${quotePick.text}"?`,
+        prompt: `Who actually dropped this line: "${quotePick.text}"?`,
         options: [youName, partnerName],
         answer: quotePick.who,
-        fact: `${quotePick.who} sent this on ${quotePick.when}.`,
+        fact: `${quotePick.who} sent this one (${quotePick.when}).`,
       });
     }
   }
 
-  // 2. Top emoji showdown
-  const emojiTotals = new Map();
-  for (const row of [...(story?.top_emojis_you || []), ...(story?.top_emojis_partner || [])]) {
-    if (!row?.e || !row?.c) continue;
-    emojiTotals.set(row.e, (emojiTotals.get(row.e) || 0) + row.c);
-  }
-  const rankedEmojis = [...emojiTotals.entries()].sort((a, b) => b[1] - a[1]);
-  if (rankedEmojis.length >= 2 && rankedEmojis[0][1] > rankedEmojis[1][1]) {
-    const top4 = rankedEmojis.slice(0, 4).map(([e]) => e);
-    pushQ({
-      id: 'q-emoji',
-      prompt: isSolo ? `Which emoji did you drop the most?` : `Which emoji showed up the most across this chat?`,
-      options: top4,
-      answer: rankedEmojis[0][0],
-      fact: `${rankedEmojis[0][0]} appeared ${rankedEmojis[0][1]} times (runner-up: ${rankedEmojis[1][0]} with ${rankedEmojis[1][1]}).`,
-    });
-  }
-
-  // 3. Word battle (signature words via Monroe's log-odds, or fallback to tracked phrases)
+  // 2. Signature word / catchphrase battle (Monroe's log-odds or tracked phrases)
   if (!isSolo) {
     const sig = computeSignatureWords(textMsgs, youName, partnerName, { minCount: 3, minZ: 1.5, limit: 6 });
     const sigPick = sig.all.find((x) => x.you !== x.partner);
     if (sigPick) {
       pushQ({
         id: 'q-word-battle',
-        prompt: `Who dropped "${sigPick.word}" more?`,
+        prompt: `Whose catchphrase is "${sigPick.word}"?`,
         options: [youName, partnerName],
         answer: sigPick.leader,
         fact: `"${sigPick.word}" showed up ${sigPick.total} times (${youName}: ${sigPick.you}, ${partnerName}: ${sigPick.partner}).`,
@@ -1262,7 +1298,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
         const leader = phraseLead.you > phraseLead.partner ? youName : partnerName;
         pushQ({
           id: 'q-word-battle',
-          prompt: `Who said "${phraseLead.label}" more often?`,
+          prompt: `Who says "${phraseLead.label}" way more often?`,
           options: [youName, partnerName],
           answer: leader,
           fact: `"${phraseLead.label}" appeared ${phraseLead.total} times (${youName}: ${phraseLead.you}, ${partnerName}: ${phraseLead.partner}).`,
@@ -1294,28 +1330,180 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     }
   }
 
-  // 4. Busiest day (date + topic hint vs up to 3 other active dates)
-  if (busiest && byVol.length >= 2 && (busiest.total || 0) > (byVol[1]?.total || 0)) {
-    const dayLabel = (d) => {
-      const hint = d?.topics?.find((t) => t && !['everyday', 'late-night'].includes(t));
-      return hint ? `${d.date} · ${hint}` : d.date;
-    };
-    const otherDays = byVol.slice(1).filter((d) => d.date !== busiest.date);
-    const chosenOthers = [];
-    if (otherDays.length) chosenOthers.push(otherDays[0]);
-    if (otherDays.length >= 2) chosenOthers.push(otherDays[Math.floor(otherDays.length / 2)]);
-    if (otherDays.length >= 3) chosenOthers.push(otherDays[otherDays.length - 1]);
-    const ansLabel = dayLabel(busiest);
+  // 3. Longest rapid-fire text streak record (super memorable!)
+  if (!isSolo && Math.max(youMaxRun, partnerMaxRun) >= 5 && youMaxRun !== partnerMaxRun) {
+    const champ = youMaxRun > partnerMaxRun ? youName : partnerName;
+    const maxRun = Math.max(youMaxRun, partnerMaxRun);
+    const runnerUp = Math.min(youMaxRun, partnerMaxRun);
     pushQ({
-      id: 'q-busiest',
-      prompt: `Which day had the biggest flood of messages (${busiest.total} msgs)?`,
-      options: [ansLabel, ...chosenOthers.map(dayLabel)],
-      answer: ansLabel,
-      fact: `${busiest.date} peaked at ${busiest.total} messages (${busiest.tone_tag}).`,
+      id: 'q-longest-streak',
+      prompt: `Who once spammed ${maxRun} messages in a row without waiting for a reply?`,
+      options: [youName, partnerName],
+      answer: champ,
+      fact: `${champ}'s longest unfiltered streak hit ${maxRun} texts straight (vs ${runnerUp} on the other side).`,
     });
   }
 
-  // 5. Peak hour (true busiest hour vs 3 shifted hours)
+  // 4. Inside-joke repeated bigram quiz (2-word phrase that keeps coming back)
+  if (textMsgs.length >= 12) {
+    const biCounts = new Map();
+    const biYou = new Map();
+    for (const m of textMsgs) {
+      const toks = m.text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').match(/[a-z]{3,}/g) || [];
+      const kept = toks.filter((w) => !STOP_WORDS.has(w) && !STOP_WORDS.has(canonicalizeToken(w)));
+      for (let i = 0; i < kept.length - 1; i++) {
+        if (kept[i] === kept[i + 1]) continue;
+        const pair = `${kept[i]} ${kept[i + 1]}`;
+        biCounts.set(pair, (biCounts.get(pair) || 0) + 1);
+        if (m.sender === youName) biYou.set(pair, (biYou.get(pair) || 0) + 1);
+      }
+    }
+    const topBi = [...biCounts.entries()].filter(([, c]) => c >= 3).sort((a, b) => b[1] - a[1])[0];
+    if (topBi && !isSolo) {
+      const [phrase, total] = topBi;
+      const yC = biYou.get(phrase) || 0;
+      const pC = total - yC;
+      if (yC !== pC) {
+        const who = yC > pC ? youName : partnerName;
+        pushQ({
+          id: 'q-inside-phrase',
+          prompt: `Who keeps bringing up "${phrase}" the most?`,
+          options: [youName, partnerName],
+          answer: who,
+          fact: `"${phrase}" popped up ${total} times (${youName}: ${yC}, ${partnerName}: ${pC}).`,
+        });
+      }
+    }
+  }
+
+  // 5. Who laughs / drops banter more?
+  if (!isSolo && youLaughs !== partnerLaughs && (youLaughs + partnerLaughs) >= 4) {
+    const champ = youLaughs > partnerLaughs ? youName : partnerName;
+    pushQ({
+      id: 'q-laugh-champ',
+      prompt: `Who laughs harder in this chat (haha, lmao, 😂)?`,
+      options: [youName, partnerName],
+      answer: champ,
+      fact: `${youName}: ${youLaughs} laugh cues vs ${partnerName}: ${partnerLaughs}.`,
+    });
+  }
+
+  // 6. Mode-aware care / money / late-night dynamic champion
+  if (!isSolo) {
+    if (mode === 'family' && youCare !== partnerCare && (youCare + partnerCare) >= 3) {
+      const champ = youCare > partnerCare ? youName : partnerName;
+      pushQ({
+        id: 'q-care-champ',
+        prompt: `Who checks in on food, sleep, or health more?`,
+        options: [youName, partnerName],
+        answer: champ,
+        fact: `${youName} had ${youCare} care check-ins vs ${partnerName}'s ${partnerCare}.`,
+      });
+    } else if (youMoney !== partnerMoney && (youMoney + partnerMoney) >= 3) {
+      const champ = youMoney > partnerMoney ? youName : partnerName;
+      pushQ({
+        id: 'q-money-champ',
+        prompt: `Who brings up UPI, bills, or money more often?`,
+        options: [youName, partnerName],
+        answer: champ,
+        fact: `${youName}: ${youMoney} money/UPI mentions vs ${partnerName}: ${partnerMoney}.`,
+      });
+    } else if (youLate !== partnerLate && (youLate + partnerLate) >= 6) {
+      const owl = youLate > partnerLate ? youName : partnerName;
+      pushQ({
+        id: 'q-night-owl',
+        prompt: `Who is the real night owl (texting after midnight)?`,
+        options: [youName, partnerName],
+        answer: owl,
+        fact: `${owl} sent ${Math.max(youLate, partnerLate)} after-midnight texts vs ${Math.min(youLate, partnerLate)}.`,
+      });
+    }
+  }
+
+  // 7. Faster replier showdown (per-sender real reply gaps)
+  if (!isSolo && youReplyGaps.length >= 4 && partnerReplyGaps.length >= 4) {
+    const yMed = median(youReplyGaps);
+    const pMed = median(partnerReplyGaps);
+    if (Math.abs(yMed - pMed) >= 2) {
+      const faster = yMed < pMed ? youName : partnerName;
+      pushQ({
+        id: 'q-faster-reply',
+        prompt: `Who usually replies faster when the other person texts?`,
+        options: [youName, partnerName],
+        answer: faster,
+        fact: `${youName} median reply: ${yMed}m vs ${partnerName}: ${pMed}m.`,
+      });
+    }
+  }
+
+  // 8. 20 Questions / Curiosity Award
+  if (!isSolo && typeof stats.youQuestionPct === 'number' && typeof stats.partnerQuestionPct === 'number' && Math.abs(stats.youQuestionPct - stats.partnerQuestionPct) >= 6) {
+    const asker = stats.youQuestionPct > stats.partnerQuestionPct ? youName : partnerName;
+    pushQ({
+      id: 'q-asker',
+      prompt: `Who asks more questions (like playing 20 Questions)?`,
+      options: [youName, partnerName],
+      answer: asker,
+      fact: `${stats.youQuestionPct}% of ${youName}'s texts were questions vs ${stats.partnerQuestionPct}% of ${partnerName}'s.`,
+    });
+  }
+
+  // 9. Top emoji showdown
+  const emojiTotals = new Map();
+  for (const row of [...(story?.top_emojis_you || []), ...(story?.top_emojis_partner || [])]) {
+    if (!row?.e || !row?.c) continue;
+    emojiTotals.set(row.e, (emojiTotals.get(row.e) || 0) + row.c);
+  }
+  const rankedEmojis = [...emojiTotals.entries()].sort((a, b) => b[1] - a[1]);
+  if (rankedEmojis.length >= 2 && rankedEmojis[0][1] > rankedEmojis[1][1]) {
+    const top4 = rankedEmojis.slice(0, 4).map(([e]) => e);
+    pushQ({
+      id: 'q-emoji',
+      prompt: isSolo ? `Which emoji did you drop the most?` : `Which emoji basically defines this chat?`,
+      options: top4,
+      answer: rankedEmojis[0][0],
+      fact: `${rankedEmojis[0][0]} appeared ${rankedEmojis[0][1]} times (runner-up: ${rankedEmojis[1][0]} with ${rankedEmojis[1][1]}).`,
+    });
+  }
+
+  // 10. Who starts convos after a quiet gap?
+  if (!isSolo && typeof stats.youInitPct === 'number' && Math.abs(stats.youInitPct - 50) >= 4) {
+    const starter = stats.youInitPct > 50 ? youName : partnerName;
+    pushQ({
+      id: 'q-starter',
+      prompt: `After a quiet gap, who usually texts first?`,
+      options: [youName, partnerName],
+      answer: starter,
+      fact: `${youName} started ${stats.youInitPct}% of new conversations vs ${partnerName}'s ${100 - stats.youInitPct}%.`,
+    });
+  }
+
+  // 11. Bigger double-texter (when not redundant with longest streak)
+  if (!isSolo && youBursts !== partnerBursts && (youBursts >= 2 || partnerBursts >= 2)) {
+    const champ = youBursts > partnerBursts ? youName : partnerName;
+    pushQ({
+      id: 'q-double-text',
+      prompt: `Who double-texts (2+ messages in a row) more often?`,
+      options: [youName, partnerName],
+      answer: champ,
+      fact: `${youName} had ${youBursts} back-to-back runs (longest: ${youMaxRun}) vs ${partnerName}'s ${partnerBursts} (longest: ${partnerMaxRun}).`,
+    });
+  }
+
+  // 12. Longer messages
+  const charDiff = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
+  if (!isSolo && charDiff >= 3) {
+    const longer = (stats.youAvgChars || 0) > (stats.partnerAvgChars || 0) ? youName : partnerName;
+    pushQ({
+      id: 'q-longer',
+      prompt: `Who writes longer messages on average?`,
+      options: [youName, partnerName],
+      answer: longer,
+      fact: `${youName} averages ${stats.youAvgChars ?? 0} letters/msg vs ${partnerName}'s ${stats.partnerAvgChars ?? 0} letters/msg.`,
+    });
+  }
+
+  // 13. True peak chat hour
   const peakInfo = story?.archivePeak;
   const hourly = Array.isArray(story?.hourly) ? story.hourly : [];
   if (peakInfo && (peakInfo.tiedCount || 1) === 1 && (peakInfo.count || 0) > 0) {
@@ -1332,7 +1520,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     if (distractors.length >= 2) {
       pushQ({
         id: 'q-peak-hour',
-        prompt: isSolo ? `What time of day do you write the most notes?` : `What hour of the day is your true peak chat time?`,
+        prompt: isSolo ? `What time of day do you write the most notes?` : `When do you two actually peak in this chat?`,
         options: [fmtHour(peakH), ...distractors],
         answer: fmtHour(peakH),
         fact: `${fmtHour(peakH)} led the whole chat with ${peakInfo.count} messages.`,
@@ -1340,92 +1528,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     }
   }
 
-  // 6. Who starts the convos? (skip in solo mode)
-  if (!isSolo && typeof stats.youInitPct === 'number' && Math.abs(stats.youInitPct - 50) >= 4) {
-    const starter = stats.youInitPct > 50 ? youName : partnerName;
-    pushQ({
-      id: 'q-starter',
-      prompt: `After a quiet gap, who usually texts first?`,
-      options: [youName, partnerName],
-      answer: starter,
-      fact: `${youName} started ${stats.youInitPct}% of new conversations vs ${partnerName}'s ${100 - stats.youInitPct}%.`,
-    });
-  }
-
-  // 7. Double-texting champion (skip in solo mode)
-  if (!isSolo) {
-    if (safeMsgs.length >= 4) {
-      let youBursts = 0; let partnerBursts = 0;
-      let youMaxRun = 1; let partnerMaxRun = 1;
-      let run = 1; let prev = safeMsgs[0].sender;
-      for (let i = 1; i < safeMsgs.length; i++) {
-        const s = safeMsgs[i].sender;
-        if (s === prev) {
-          run++;
-        } else {
-          if (prev === youName) {
-            if (run >= 2) youBursts++;
-            if (run > youMaxRun) youMaxRun = run;
-          } else {
-            if (run >= 2) partnerBursts++;
-            if (run > partnerMaxRun) partnerMaxRun = run;
-          }
-          prev = s;
-          run = 1;
-        }
-      }
-      if (prev === youName) {
-        if (run >= 2) youBursts++;
-        if (run > youMaxRun) youMaxRun = run;
-      } else {
-        if (run >= 2) partnerBursts++;
-        if (run > partnerMaxRun) partnerMaxRun = run;
-      }
-      if (youBursts !== partnerBursts && (youBursts >= 2 || partnerBursts >= 2)) {
-        const champ = youBursts > partnerBursts ? youName : partnerName;
-        pushQ({
-          id: 'q-double-text',
-          prompt: `Who is the bigger double-texter (sending 2+ messages in a row)?`,
-          options: [youName, partnerName],
-          answer: champ,
-          fact: `${youName} had ${youBursts} back-to-back runs (longest: ${youMaxRun}) vs ${partnerName}'s ${partnerBursts} (longest: ${partnerMaxRun}).`,
-        });
-      } else if (youMaxRun !== partnerMaxRun && Math.max(youMaxRun, partnerMaxRun) >= 3) {
-        const champ = youMaxRun > partnerMaxRun ? youName : partnerName;
-        pushQ({
-          id: 'q-double-text',
-          prompt: `Who pulled off the longest rapid-fire text streak?`,
-          options: [youName, partnerName],
-          answer: champ,
-          fact: `${champ} sent ${Math.max(youMaxRun, partnerMaxRun)} messages in a row without waiting for a reply.`,
-        });
-      }
-    } else if (Math.abs((stats.youMsgsPerTurn || 1) - (stats.partnerMsgsPerTurn || 1)) >= 0.2) {
-      const champ = (stats.youMsgsPerTurn || 1) > (stats.partnerMsgsPerTurn || 1) ? youName : partnerName;
-      pushQ({
-        id: 'q-double-text',
-        prompt: `Who sends more messages in a row per turn?`,
-        options: [youName, partnerName],
-        answer: champ,
-        fact: `${youName} averages ${stats.youMsgsPerTurn} texts in a row vs ${partnerName}'s ${stats.partnerMsgsPerTurn}.`,
-      });
-    }
-  }
-
-  // 8. Who sends longer messages? (skip in solo mode)
-  const charDiff = Math.abs((stats.youAvgChars || 0) - (stats.partnerAvgChars || 0));
-  if (!isSolo && charDiff >= 3) {
-    const longer = (stats.youAvgChars || 0) > (stats.partnerAvgChars || 0) ? youName : partnerName;
-    pushQ({
-      id: 'q-longer',
-      prompt: `Who writes longer messages on average?`,
-      options: [youName, partnerName],
-      answer: longer,
-      fact: `${youName} averages ${stats.youAvgChars ?? 0} letters/msg vs ${partnerName}'s ${stats.partnerAvgChars ?? 0} letters/msg.`,
-    });
-  }
-
-  // 9. Late-night share (midnight–5 AM with smart scaled distractors)
+  // 14. Late-night share
   if (totalAll >= 10) {
     const pctAns = `${latePct}%`;
     const candidates = latePct <= 10
@@ -1436,7 +1539,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     const pctOpts = uniqOpts([pctAns, ...candidates.map((v) => `${Math.max(0, Math.min(99, v))}%`)], 4);
     pushQ({
       id: 'q-late-night',
-      prompt: `About what share of messages landed between midnight and 5 AM?`,
+      prompt: `Roughly what share of messages happened after midnight (12–5 AM)?`,
       options: pctOpts,
       answer: pctAns,
       keepOrder: false,
@@ -1444,33 +1547,18 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
     });
   }
 
-  // 10. First message throwback (2-person) / Warmest day / Solo active days
-  if (!isSolo && textMsgs.length) {
-    const firstMsg = textMsgs[0];
-    const firstWho = firstMsg.sender === youName ? youName : partnerName;
-    const preview = firstMsg.text.replace(/\s+/g, ' ').trim();
-    const showPreview = preview.length >= 6 && preview.length <= 70 && !/https?:\/\//i.test(preview);
+  // 15. Special-moment day only (when ONE standout day truly exploded — framed by its vibe/topic, NOT bare date!)
+  const avgVol = totalAll / Math.max(1, safeDays.length);
+  if (busiest && byVol.length >= 3 && (busiest.total || 0) >= Math.max(12, avgVol * 1.9)) {
+    const eventLabel = (d) => `${d.tone_tag || 'Casual day'} (${d.date})`;
+    const others = byVol.slice(1).filter((d) => d.date !== busiest.date).slice(0, 3);
+    const ansLabel = eventLabel(busiest);
     pushQ({
-      id: 'q-first-msg',
-      prompt: showPreview
-        ? `Who broke the ice on ${firstMsg.date} with "${preview}"?`
-        : `Who sent the very first message on ${firstMsg.date}?`,
-      options: [youName, partnerName],
-      answer: firstWho,
-      fact: `${firstWho} sent the first message on ${firstMsg.date} at ${firstMsg.time}.`,
-    });
-  }
-
-  if (warmest && byScore.length >= 2 && (warmest.score || 0) > (byScore[1]?.score || 0)) {
-    const others = byScore.slice(1).filter((d) => d.date !== warmest.date).slice(0, 3);
-    pushQ({
-      id: 'q-warmest-day',
-      prompt: isSolo
-        ? `Which day had your highest energy score (${warmest.score}/10)?`
-        : `Which day scored highest overall (${warmest.score}/10)?`,
-      options: [warmest.date, ...others.map((d) => d.date)],
-      answer: warmest.date,
-      fact: `${warmest.date} led with ${warmest.score}/10 (${warmest.tone_tag}).`,
+      id: 'q-busiest',
+      prompt: `Which standout moment exploded into your biggest day (${busiest.total} texts)?`,
+      options: [ansLabel, ...others.map(eventLabel)],
+      answer: ansLabel,
+      fact: `${busiest.date} spiked to ${busiest.total} messages — ${(busiest.total / Math.max(1, avgVol)).toFixed(1)}× your usual day.`,
     });
   }
 

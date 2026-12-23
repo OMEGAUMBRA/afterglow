@@ -8,7 +8,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=119';
+} from './psych-engine.js?v=120';
 
 const STOP = STOP_WORDS;
 
