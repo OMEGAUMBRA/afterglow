@@ -1,5 +1,5 @@
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, detectChatMode } from './reader.js?v=115';
+import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=119';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -597,10 +597,21 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
 
   const dates = [...byDate.keys()].sort();
   const textMsgs = messages.filter((m) => !m.isMediaOnly);
-  const archiveAvg = messages.length / Math.max(1, dates.length);
+  const textArchiveAvg = textMsgs.length / Math.max(1, dates.length);
+  const archiveAvgChars = textMsgs.length
+    ? Math.round(textMsgs.reduce((s, m) => s + (m.text?.length || 0), 0) / textMsgs.length)
+    : 32;
+  const archiveCtx = {
+    recentQuotes: [],
+    globalQuoteCounts: new Map(),
+    recentTitles: [],
+    titleCounts: new Map(),
+    archiveAvgChars,
+  };
   const mode = modeOverride && modeOverride !== 'auto' ? modeOverride : detectChatMode(textMsgs.length ? textMsgs : messages, youName, partnerName);
 
-  const days = dates.map((date) => {
+  const dayRawMetrics = [];
+  const days = dates.map((date, dayIdx) => {
     const dayMsgs = byDate.get(date);
     const dayTextMsgs = dayMsgs.filter((m) => !m.isMediaOnly);
     let you = 0;
@@ -624,7 +635,17 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
     const peakInfo = summarizePeakHour(hourCounts) || { label: '00:00', count: 0, tiedCount: 0, tiedLabels: ['00:00'] };
     const latePct = Math.round((late / dayMsgs.length) * 100);
     const { moments, contexts } = pickMomentsAndContexts(dayMsgs, youName, activePartner);
-    const behavior = analyzeDayBehavior(dayTextMsgs.length ? dayTextMsgs : dayMsgs, youName, activePartner, archiveAvg, contexts, mode, phraseOverrides);
+    const behavior = analyzeDayBehavior(
+      dayTextMsgs.length ? dayTextMsgs : dayMsgs,
+      youName,
+      activePartner,
+      textArchiveAvg,
+      contexts,
+      mode,
+      phraseOverrides,
+      { fullDayMsgs: dayMsgs, dayIdx, archiveCtx },
+    );
+    dayRawMetrics.push({ total: dayMsgs.length, hasShift: behavior.hasShift, metrics: behavior.metrics });
 
     const digest = `${date} (${dayMsgs.length} msgs: ${you} ${youName}, ${partner} ${activePartner}; day peak ${peakInfo.label}; late ${latePct}%)\n` +
       moments.slice(0, 4).map((x) => `- ${x}`).join('\n');
@@ -639,6 +660,8 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
       takeaways: behavior.takeaways,
       topics: behavior.topics,
       psych: behavior.psych,
+      opener: behavior.opener,
+      matrices: behavior.matrices,
       moments,
       contexts,
       total: dayMsgs.length,
@@ -659,6 +682,34 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
       aiEnriched: false,
     };
   });
+
+  // Recompute exact 6-matrix ratings against this chat's true medians & baselines
+  if (days.length) {
+    const med = (arr) => {
+      if (!arr.length) return 0;
+      const s = arr.slice().sort((a, b) => a - b);
+      const mid = Math.floor(s.length / 2);
+      return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+    };
+    const allGaps = dayRawMetrics.flatMap((x) => x.metrics.replyGaps || []);
+    const playRates = dayRawMetrics.map((x) => (x.metrics.playHits + 0.35 * x.metrics.emojiPlayHits + 0.2 * x.metrics.exclHits) / Math.max(1, x.total)).sort((a, b) => a - b);
+    const warmNets = dayRawMetrics.map((x) => (x.metrics.warmHits - 1.35 * x.metrics.negHits) / (x.total + 3));
+    const totalAllMsgs = Math.max(1, days.reduce((s, d) => s + d.total, 0));
+    const totalLateMsgs = days.reduce((s, d) => s + (d.rhythm?.late_count || 0), 0);
+    const baselines = {
+      medMsgs: Math.max(1, med(dayRawMetrics.map((x) => x.total))),
+      medWords: Math.max(1, med(dayRawMetrics.map((x) => x.metrics.wordsTotal))),
+      medReplyMins: allGaps.length >= 3 ? Math.round(med(allGaps)) : null,
+      p90PlayRate: playRates.length ? playRates[Math.min(playRates.length - 1, Math.floor(playRates.length * 0.9))] : 0.18,
+      baseWarmNet: med(warmNets),
+      baseLatePct: Math.round((totalLateMsgs / totalAllMsgs) * 100),
+    };
+    for (let i = 0; i < days.length; i++) {
+      const m = computeDayMatrices(dayRawMetrics[i].metrics, dayRawMetrics[i].total, baselines, mode);
+      days[i].matrices = m;
+      days[i].score = rateFromMatrices(m, mode, dayRawMetrics[i].hasShift);
+    }
+  }
 
   const topEmojis = (map) => [...map.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([e, c]) => ({ e, c }));
   const phrases = phraseMap.map((p) => {
@@ -692,13 +743,14 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
     top_emojis_partner: topEmojis(emojiPartner),
   };
 
-  const { arc, psychResult } = buildLocalArc(days, story, meta, textMsgs.length ? textMsgs : messages, mode, phraseOverrides);
+  const { arc, psychResult, crossDayPatterns } = buildLocalArc(days, story, meta, textMsgs.length ? textMsgs : messages, mode, phraseOverrides);
 
   return {
     meta,
     days,
     story,
     arc,
+    crossDayPatterns,
     insufficientData: psychResult.insufficientData,
     insufficientReason: psychResult.insufficientReason,
     psychStats: psychResult.stats,
@@ -719,7 +771,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=115', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=119', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

@@ -2,11 +2,13 @@
 // All metrics are descriptive text heuristics (no clinical diagnoses, intent claims, or prescriptions).
 
 const DRY_RE = /^(?:ok|k|kk|hmm+|hm|nice|cool|fine|sure|idk|whatever|alright|ya|yeah|oh|lol|haan|ha|acha|accha|thik|theek)\.?$/i;
-const PLAYFUL_RE = /\b(?:haha+|lmao+|lol+|bro|dummy|fr+|peak|pagal|kutta|kamina|ullu|gadha|abe|oye|bakwas)\b|[😂😭💀😋]/i;
-const REPAIR_RE = /\b(?:sorry|my\s+bad|apolog|didnt\s+mean|didn't\s+mean|forgive|patient|i\s+hear\s+you|thank\s+u\s+for|maaf|galti|bura\s+mat|samajh\s+gaya|samajh\s+gayi)\b/i;
+const PLAYFUL_RE = /\b(?:haha+|lmao+|lol+|bro|dummy|fr+|peak|pagal|kutta|kamina|ullu|gadha|abe|oye|bakwas|mazak|mazaak|drama)\b|[😂😭💀😋]/i;
+const REPAIR_RE = /\b(?:sorry|my\s+bad|apolog|didnt\s+mean|didn't\s+mean|forgive|patient|i\s+hear\s+you|thank\s+u\s+for|maaf|galti|bura\s+mat|samajh\s+gaya|samajh\s+gayi|maan\s+ja)\b/i;
 const HEDGE_RE = /\b(?:maybe|sort\s+of|kind\s+of|probably|i\s+guess|perhaps|shayad|pta\s+nhi|pata\s+nahi|dekhte)\b/i;
-const HINGLISH_RE = /\b(?:kya|kyu|kyun|nahi|nhi|thik|theek|acha|accha|yaar|bhai|bas|chal|kar|raha|rahi|haan|haa|bol|sun|pyaar|yaad|maaf|gussa|naraz|pagal|abe|oye|kaisa|kaisi|kaise|matlab|samajh|bata|dekh|chhod)\b/i;
+const HINGLISH_RE = /\b(?:kya|kyu|kyun|nahi|nhi|thik|theek|acha|accha|yaar|bhai|bas|chal|kar|raha|rahi|haan|haa|bol|sun|pyaar|yaad|maaf|gussa|naraz|pagal|abe|oye|kaisa|kaisi|kaise|matlab|samajh|bata|dekh|chhod|bhot|bahut|bhej|paaye|paye|paise|paisa|khana|khaya|dawai|tabiyat|ghar|padhai|lakshan|laskshan|sudhar|daant|beta|mummy|papa)\b/i;
 const WE_RE = /\b(?:we|us|our|ours|let's|lets)\b/gi;
+
+export const VERDICT_VERSION = 2;
 
 export function detectLanguageProfile(messages) {
   if (!messages?.length) return { code: 'english', label: 'English', hinglishPct: 0 };
@@ -32,16 +34,23 @@ function median(nums) {
   return s.length % 2 ? s[mid] : Math.round((s[mid - 1] + s[mid]) / 2);
 }
 
-const FAMILY_STRONG_NAME_RE = /\b(?:mom|mum|mummy|mama|maa|amma|papa|dad|daddy|baba|nana|nani|dada|dadi|didi|bhaiya|sis|sister|aunty|uncle|chacha|chachi|masi|mausi|bua|fufa|family|home|ghar)\b/i;
-const FAMILY_SOFT_NAME_RE = /\b(?:di|bhai|bro)\b/i;
-const FAMILY_STRONG_CUE_RE = /\b(?:beta|beti|khana\s+kha(?:ya|na|lo|le|liya)?|kha\s+liya|ghar\s+pahunch\w*|pahunch\s+gay[aei]|so\s+jao|dawai|paise|fees|ghar\s+aa\w*|mummy|papa|dad|mom|eat\s+well|dinner\s+ready|did\s+you\s+eat)\b/i;
-const FAMILY_SOFT_CUE_RE = /\b(?:call\s+me|home\s+safe|reached\s+home|breakfast|lunch|dinner|medicine|doctor|ghar)\b/i;
+export const FAMILY_STRONG_NAME_RE = /\b(?:(?:mom|mum|mummy|mumma|mamma|mama|maa|amma|ammi|aai|papa|pappa|appa|dad|daddy|pitaji|mataji|abbu|baba|nana|nanu|nani|dada|dadu|dadi|didi|bhaiya|bhaiyya|bhaijaan|behen|behna|bahen|sis|sister|brother|aunty|uncle|chacha|chachi|mami|mausa|masi|mausi|bua|fufa|fufi|tau|tai|jiju|bhabhi)(?:ji)?|family|home|ghar)\b/i;
+const FAMILY_SOFT_NAME_RE = /\b(?:di|bhai|bro|anna|akka|bhau)\b/i;
+export const FAMILY_STRONG_CUE_RE = /\b(?:beta|beti|bach(?:a|ha|he|e|o)|khana(?:\s+kha(?:ya|na|lo|le|liya)?)?|kha\s+liya|nashta|roti|sab[zj]i|doodh|tiffin|ghar\s+(?:pahunch\w*|aa\w*|pe|se|me)|pahunch\s+gay[aei]|nikal\s+gay[aei]|kab\s+aa\w*|so\s+ja(?:o)?|uth\s+jao|aaram|dawa(?:i|yi)?|goli|tabiyat|tabiat|bimar|beemar|bukhar|sardi|khansi|neend|paise|paisa|fees|upi\s*(?:code|id|pin)?|gpay|phonepe|paytm|paise\s+bhej\w*|bhej\s*paay?e|recharge|rent|pocket\s+money|la[sk]?shan|lakshn|sudhar|daant|dant|nalayak|tamiz|tameez|padh\s+le|padhai\s+kar\w*|hostel|mummy|papa|ammi|abbu|didi|bhaiya|behen|nani|dadi|chacha|mausi|bua|eat\s+well|dinner\s+ready|did\s+you\s+eat)\b/i;
+const FAMILY_SOFT_CUE_RE = /\b(?:call\s+me|home\s+safe|reached\s+home|breakfast|lunch|dinner|medicine|doctor|chai|gussa|bill|ghar|dal)\b/i;
 const WORK_CUE_RE = /\b(?:exams?|assignments?|lectures?|labs?|submissions?|syllabus|notes|pdf|ppt|pptx|projects?|deadlines?|meetings?|clients?|office|boss|internships?|resumes?|viva|padhai|college|class(?:es)?|attendance|deploy(?:ed|ment)?|commits?|repos?|bugs?)\b/i;
+const ROMANTIC_STRONG_RE = /\b(?:ily+|jaaneman|pookie|cuddle|kiss(?:es|ed|ing)?|date\s+night|boyfriend|girlfriend|husband|wife|anniversary|soulmate|valentines?)\b/i;
+const ROMANTIC_AMBIG_RE = /\b(?:love\s+(?:you|u)|miss\s+(?:you|u)|baby|babe|jaan|sweetheart|my\s+love|pyaar|dil\s+se|darling|habibi)\b/i;
 const ROMANTIC_PHRASE_RE = /\b(?:love\s+(?:you|u)|ily+|miss\s+(?:you|u)|baby|babe|jaan|jaaneman|pookie|sweetheart|cuddle|kiss(?:es|ed|ing)?|date\s+night|my\s+love|boyfriend|girlfriend|husband|wife|anniversary|pyaar|dil\s+se)\b/i;
+const FAMILY_AFFECTION_GUARD_RE = /\b(?:(?:love|miss)\s+(?:you|u)\s+(?:beta|beti|mummy|mama|mom|papa|dad|didi|bhaiya|bhai|bro|maa|amma|ghar|home|all|family|guys)|sister'?s\s+baby|brother'?s\s+baby|dil\s+se\s+(?:thank|thanks|shukriya|dhanyavad)|take\s+care|miss\s+(?:you|u).{0,24}ghar\s+aaja|love\s+(?:this|that|the)\s+(?:song|movie|book|show|place|food|game|video|reel|cat|dog))\b/i;
 const ROMANTIC_EMOJI_RE = /[❤️💕😘🥰💋😍]/u;
 
 export function detectChatMode(messages, youName, partnerName) {
   if (!messages?.length) return 'friends';
+  const namesText = `${youName || ''} ${partnerName || ''}`;
+  const hasStrongFamilyName = FAMILY_STRONG_NAME_RE.test(namesText);
+  const hasSoftFamilyName = FAMILY_SOFT_NAME_RE.test(namesText);
+
   const youCount = messages.filter((m) => m.sender === youName).length;
   const partnerCount = messages.length - youCount;
   const youShare = youCount / messages.length;
@@ -55,56 +64,62 @@ export function detectChatMode(messages, youName, partnerName) {
   const altRate = alternations / Math.max(1, messages.length - 1);
   const linkRate = linkCount / messages.length;
 
-  if (partnerCount === 0 || youShare >= 0.88 || youShare <= 0.12) return 'solo';
+  // Never turn a clear parent/family contact into 'solo' just because one side calls instead of texting
+  if (partnerCount === 0) return 'solo';
+  if (hasStrongFamilyName) return 'family';
+  if (youShare >= 0.88 || youShare <= 0.12) return 'solo';
   if (linkRate >= 0.25 && altRate < 0.2) return 'solo';
-
-  const namesText = `${youName || ''} ${partnerName || ''}`;
-  const hasStrongFamilyName = FAMILY_STRONG_NAME_RE.test(namesText);
-  const hasSoftFamilyName = FAMILY_SOFT_NAME_RE.test(namesText);
 
   const total = messages.length;
   let familyStrongHits = 0;
   let familySoftHits = 0;
   let workHits = 0;
-  let romanticPhraseHits = 0;
+  let romanticStrongHits = 0;
+  let romanticAmbigHits = 0;
   let romanticEmojiHits = 0;
 
   for (const m of messages) {
     const t = m.text || '';
-    if (FAMILY_STRONG_CUE_RE.test(t)) familyStrongHits++;
+    const isFamGuard = FAMILY_AFFECTION_GUARD_RE.test(t);
+    const hasFamCue = FAMILY_STRONG_CUE_RE.test(t);
+    if (hasFamCue) familyStrongHits++;
     else if (FAMILY_SOFT_CUE_RE.test(t)) familySoftHits++;
     if (WORK_CUE_RE.test(t)) workHits++;
-    if (ROMANTIC_PHRASE_RE.test(t)) romanticPhraseHits++;
-    else if (ROMANTIC_EMOJI_RE.test(t)) romanticEmojiHits++;
+    if (!isFamGuard && !hasFamCue) {
+      if (ROMANTIC_STRONG_RE.test(t)) romanticStrongHits++;
+      else if (ROMANTIC_AMBIG_RE.test(t)) romanticAmbigHits++;
+    }
+    if (ROMANTIC_EMOJI_RE.test(t)) romanticEmojiHits++;
   }
 
   const familyTotal = familyStrongHits * 2 + familySoftHits;
-  const romanticHits = romanticPhraseHits + (romanticEmojiHits >= 3 ? romanticEmojiHits : 0);
+  // Require real romantic words (never flip a chat on hearts/emojis alone!)
+  const romanticPhraseHits = romanticStrongHits * 2 + romanticAmbigHits;
 
-  // 1. Clear family contact names always win over romantic/friends
-  if (hasStrongFamilyName) return 'family';
-
-  // 2. Text-driven family detection (e.g. parent saved by first name)
-  if (familyStrongHits >= Math.max(2, Math.floor(total * 0.02)) && familyTotal >= romanticHits) {
+  // 1. Text-driven family detection (e.g. parent saved by real name)
+  if (familyStrongHits >= Math.max(2, Math.floor(total * 0.02)) && familyTotal >= romanticPhraseHits) {
     return 'family';
   }
 
-  // 3. Soft family name hints (e.g. "Rohan Bhai", "Priya Di", "Sam Bro")
+  // 2. Soft family name hints (e.g. "Rohan Bhai", "Priya Di", "Sam Bro")
   if (hasSoftFamilyName) {
     const strongWorkDominates = workHits >= Math.max(3, Math.floor(total * 0.08)) && familyStrongHits === 0 && workHits > familyTotal * 2;
-    const strongRomanticDominates = romanticPhraseHits >= Math.max(2, Math.floor(total * 0.05)) && familyStrongHits === 0;
+    const strongRomanticDominates = romanticStrongHits >= 2 && familyStrongHits === 0;
     if (!strongWorkDominates && !strongRomanticDominates) return 'family';
   }
 
-  // 4. Work / study dominance
-  if (workHits >= Math.max(2, Math.floor(total * 0.03)) && workHits > romanticHits * 1.5 && workHits >= familyStrongHits * 2) {
+  // 3. Work / study dominance (don't override parent-student chats!)
+  if (workHits >= Math.max(2, Math.floor(total * 0.03)) && workHits > romanticPhraseHits * 1.5 && familyTotal < workHits) {
     return 'work';
   }
 
-  // 5. Genuine romantic cues (no false positives on "love this song", "cute cat", etc.)
-  const romanticThreshold = Math.max(2, Math.floor(total * 0.015));
-  if (romanticPhraseHits >= 1 && romanticHits >= romanticThreshold) return 'romantic';
-  if (romanticEmojiHits >= Math.max(3, Math.floor(total * 0.05))) return 'romantic';
+  // 4. Genuine romantic cues: require >= 2 phrase hits (or 1 strong romantic term + another affection cue), NEVER emojis alone
+  if (romanticStrongHits >= 1 && (romanticStrongHits >= 2 || romanticAmbigHits >= 1 || romanticEmojiHits >= 2)) {
+    return 'romantic';
+  }
+  if (romanticAmbigHits >= Math.max(2, Math.floor(total * 0.025)) && familyStrongHits === 0) {
+    return 'romantic';
+  }
 
   return 'friends';
 }
@@ -498,6 +513,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
 
   if (mode === 'solo') {
     return {
+      version: VERDICT_VERSION,
       id: 'solo-vault',
       title: 'Main Character Notes',
       category: 'solo',
@@ -513,6 +529,11 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
       evidence,
       caveat: 'Playful reading based on your export — solo archive.',
     };
+  }
+
+  // Defensive guard: a clear family contact name can NEVER receive a romantic or non-family verdict
+  if (mode !== 'family' && FAMILY_STRONG_NAME_RE.test(`${youName || ''} ${partnerName || ''}`)) {
+    mode = 'family';
   }
 
   const youTotal = days.reduce((s, d) => s + (d.you || 0), 0);
@@ -531,13 +552,13 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
 
   const countHits = (re) => textMsgs.filter((m) => re.test(m.text)).length;
   const affectionHits = countHits(ROMANTIC_PHRASE_RE) + countHits(ROMANTIC_EMOJI_RE);
-  const gmGnHits = countHits(/\b(?:good\s*morn(?:ing)?|gm|good\s*night|gn|sweet\s*dreams|sleep\s*well|shubh\s*ratri|morning\s+baby|so\s+jao)\b/i);
+  const gmGnHits = countHits(/\b(?:good\s*morn(?:ing)?|gm|good\s*night|gn|sweet\s*dreams|sleep\s*well|shubh\s*ratri|morning\s+baby)\b/i);
   const teasingHits = countHits(/\b(?:miss\s+u|miss\s+you|blush|cute|teas|shy|wait\s+stop|stoppp|hehe+|hihi|pookie|aww+)\b|[🙈😊😌🌸]/i);
   const banterHits = countHits(PLAYFUL_RE);
   const laughHits = countHits(/\b(?:haha+|lmao+|lmfao+|rofl+|lol+|xd+|meme|reel)\b|[😂🤣😭💀]/i);
   const planHits = countHits(/\b(?:plan|plans|weekend|saturday|sunday|tomorrow|trip|tickets|meet|meetup|coffee|lunch|dinner|movie|hangout|milte|milna|chal(?:te|o)?|ghumne|bahar)\b/i);
-  const foodCareHits = countHits(/\b(?:khana\s+kha(?:ya|na|lo|le|liya)?|kha\s+liya|eat\s+well|did\s+you\s+eat|dinner\s+ready|breakfast|lunch|dinner|dawai|medicine|doctor|chai|khaya|khai|bhook|hungry)\b/i);
-  const homeCheckHits = countHits(/\b(?:ghar\s+pahunch\w*|pahunch\s+gay[aei]|home\s+safe|reached\s+home|ghar\s+aa\w*|ghar\s+pe|so\s+jao|call\s+me|beta|beti|paise|fees)\b/i);
+  const foodCareHits = countHits(/\b(?:khana(?:\s+kha(?:ya|na|lo|le|liya)?)?|kha\s+liya|nashta|roti|sab[zj]i|doodh|tiffin|eat\s+well|did\s+you\s+eat|dinner\s+ready|breakfast|lunch|dinner|dawa(?:i|yi)?|medicine|doctor|tabiyat|tabiat|bukhar|bimar|chai|khaya|khai|bhookh?|hungry|aaram)\b/i);
+  const homeCheckHits = countHits(/\b(?:ghar\s+pahunch\w*|pahunch\s+gay[aei]|home\s+safe|reached\s+home|ghar\s+aa\w*|ghar\s+pe|so\s+ja(?:o)?|uth\s+jao|neend|call\s+me|beta|beti|bach(?:a|ha|he|e)|paise|paisa|fees|upi|gpay|phonepe|paytm|bhej\w*|recharge|rent|la[sk]?shan|sudhar|daant|hostel)\b/i);
   const adviceHits = countHits(/\b(?:advice|tension\s+mat|chinta\s+mat|sab\s+thik|sab\s+theek|don'?t\s+worry|take\s+care|proud\s+of|samajh|bharosa|rest\s+kar|focus\s+kar|padhai|decision|step\s+by\s+step)\b/i);
   const deadlineHits = countHits(/\b(?:deadline|exam|exams|submission|submit|tomorrow|urgent|viva|deploy|bug|fix|tonight|all\s+nighter|presentation|ppt)\b/i);
   const fileShareHits = countHits(/\b(?:pdf|ppt|pptx|doc|docs|drive|link|repo|github|notes|slides|syllabus|sheet|screenshot)\b/i);
@@ -725,6 +746,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   }
 
   return {
+    version: VERDICT_VERSION,
     ...pick,
     traits: [
       `${youName} ${youShare}% · ${partnerName} ${100 - youShare}%`,
@@ -770,36 +792,224 @@ export const STOP_WORDS = new Set([
   'abhi', 'phir', 'fir', 'baad', 'pehle', 'aaj', 'kal', 'parso', 'kaise', 'kaisa', 'kaisi', 'kaha', 'kahan', 'kaun',
   'kitna', 'kitni', 'matlab', 'mtlb', 'samajh', 'smjh', 'dekh', 'dekho', 'suno', 'sun', 'bolo', 'bol', 'bata', 'batao',
   'pata', 'pta', 'idhar', 'udhar', 'yaha', 'yahan', 'waha', 'wahan', 'jab', 'tab', 'kab', 'agar', 'tak', 'saath', 'sath',
-  'bina', 'sahi', 'galat', 'glt', 'chalo', 'chal', 'jao', 'aao', 'rakho', 'bhejo', 'bas', 'oye', 'abe', 'arre', 'arey',
+  'bina', 'sahi', 'galat', 'glt', 'chalo', 'chal', 'jao', 'aao', 'rakho', 'bas', 'oye', 'abe', 'arre', 'arey',
   'bkl', 'mc', 'bc', 'chhod', 'waise', 'wese', 'sirf', 'lag', 'laga', 'lagi', 'raho', 'sakta', 'sakti', 'sakte',
+  'hai', 'ho', 'ko', 'ka', 'ki', 'ke', 'se', 'me', 'pe', 'ne', 'na', 'hi', 'to', 'he', 'ha', 'hu', 'hn',
+  'yh', 'vh', 'the', 'hua', 'hui', 'hue', 'kr', 'de', 'le', 'aa', 'ja', 'jaana', 'aana', 'ni', 'ky', 'kch',
+  'ab', 'abi', 'aj', 'kl', 'kb', 'jb', 'tb', 'bht', 'jada', 'thda', 'thk', 'blkl', 'ap', 'apko', 'aapko',
+  'apka', 'apki', 'tm', 'mra', 'mri', 'mre', 'tra', 'tri', 'tre', 'agr', 'lkn', 'mgr', 'islye', 'mt', 'bss',
+  'bta', 'btao', 'gya', 'gyi', 'li', 'di', 'lo', 'do', 'rkha', 'rkho', 'wla', 'yr', 'gm', 'gn',
 ]);
 
-const HINGLISH_CANON = new Map([
-  ['nhi', 'nahi'], ['nai', 'nahi'], ['ni', 'nahi'], ['nahin', 'nahi'], ['nahii', 'nahi'],
-  ['bht', 'bahut'], ['bohot', 'bahut'], ['bhot', 'bahut'], ['bhut', 'bahut'], ['boht', 'bahut'],
-  ['acha', 'accha'], ['achha', 'accha'], ['acchaa', 'accha'], ['achaa', 'accha'],
-  ['plz', 'please'], ['pls', 'please'], ['plss', 'please'],
-  ['sry', 'sorry'], ['srry', 'sorry'],
-  ['msg', 'message'], ['msgs', 'message'],
-  ['rha', 'raha'], ['rhi', 'rahi'], ['rhe', 'rahe'],
-  ['kr', 'kar'], ['kro', 'karo'], ['krna', 'karna'], ['krta', 'karta'], ['krti', 'karti'],
-  ['mtlb', 'matlab'], ['smjh', 'samajh'], ['pta', 'pata'], ['glt', 'galat'],
-  ['han', 'haan'], ['haa', 'haan'], ['hm', 'hmm'],
-  ['thik', 'theek'], ['thk', 'theek'],
-  ['kyu', 'kyun'], ['yar', 'yaar'], ['wese', 'waise'],
-  ['fir', 'phir'], ['sath', 'saath'], ['zada', 'zyada'],
-  ['thx', 'thanks'], ['tnx', 'thanks'], ['ty', 'thanks'],
-]);
+// Compact Hinglish (Romanized Hindi) lexicon: canonical -> [englishGloss, variantArray]
+export const HINGLISH_LEXICON = {
+  nahi:      ['no / not',          ['nhi', 'nahin', 'nai', 'ni', 'naahi', 'nahii']],
+  haan:      ['yes',               ['haa', 'han', 'hnn', 'haanji', 'hnji']],
+  hmm:       ['mm / okay',         ['hm', 'hmmm']],
+  hai:       ['is / are',          ['h', 'ha', 'he', 'hain', 'haii']],
+  hun:       ['am',                ['hoon', 'hn', 'hu']],
+  hoga:      ['will be / became',  ['hogi', 'honge', 'hona', 'hua', 'hui', 'hue', 'hogaya', 'hogya']],
+  tha:       ['was / were',        ['thi']],
+  raha:      ['doing / -ing',      ['rha', 'rhi', 'rhe', 'rahi', 'rahe']],
+  kya:       ['what',              ['ky', 'kyaa']],
+  kyun:      ['why',               ['kyu', 'kyuu', 'kyon']],
+  kyunki:    ['because',           ['kyuki', 'qki', 'kyoki']],
+  kaise:     ['how',               ['kese', 'kse', 'kaisa', 'kaisi']],
+  kahan:     ['where',             ['kaha', 'kidhar', 'kdhr', 'khaan']],
+  kaun:      ['who',               ['kon', 'koun', 'kn']],
+  kitna:     ['how much',          ['ktna', 'kitni', 'kitne', 'ktni']],
+  kab:       ['when',              ['kb']],
+  jab:       ['when / while',      ['jb']],
+  tab:       ['then',              ['tb']],
+  mera:      ['my / mine',         ['meri', 'mere', 'mra', 'mri', 'mre']],
+  tera:      ['your',              ['teri', 'tere', 'tra', 'tri', 'tre']],
+  tum:       ['you',               ['tm', 'tumhe', 'tumko', 'tujhe', 'tjhe']],
+  tumhara:   ['your / yours',      ['tumhari', 'tumhare', 'tmhara', 'tmhari', 'tmhare']],
+  aap:       ['you (respectful)',  ['ap', 'aapko', 'apko', 'aapka', 'apka', 'aapki', 'apki']],
+  apna:      ['own / self',        ['apni', 'apne', 'apn']],
+  hum:       ['we / us',           ['hume', 'humko', 'hamara', 'hamari', 'hamare', 'hmara', 'hmari']],
+  uska:      ['their / his',       ['uski', 'uske', 'usko', 'unka', 'unki', 'unke', 'unko']],
+  mujhe:     ['to me',             ['mjhe', 'mujhko', 'mjko', 'mujhse', 'mujse']],
+  mein:      ['I / in',            ['main', 'mn']],
+  yeh:       ['this',              ['ye', 'yh']],
+  woh:       ['that',              ['wo', 'vh']],
+  kuch:      ['something',         ['kch', 'kuchh', 'kchh']],
+  koi:       ['someone / any',     ['koii', 'koyi']],
+  sab:       ['all / everyone',    ['sb', 'saare', 'sare', 'sbb']],
+  wala:      ['one who / type',    ['wali', 'wale', 'wla']],
+  sirf:      ['only',              ['srf', 'sirff']],
+  bas:       ['just / enough',     ['bss', 'bass']],
+  bahut:     ['very / a lot',      ['bhot', 'bht', 'bohot', 'bhut', 'boht', 'baut']],
+  zyada:     ['too much / more',   ['zada', 'jada', 'zyaada', 'jyada', 'zyadaa']],
+  thoda:     ['a little',          ['thda', 'thodi', 'thode', 'thodaa']],
+  bilkul:    ['totally',           ['blkl', 'bilkl', 'bilkull']],
+  zaroor:    ['surely',            ['zrur', 'zarur', 'jrur', 'jaroor']],
+  shayad:    ['maybe',             ['shyd', 'sayad', 'shaydd']],
+  pakka:     ['for sure',          ['pka', 'pakkaa']],
+  abhi:      ['right now',         ['abi', 'abhii']],
+  aaj:       ['today',             ['aj', 'aajj']],
+  kal:       ['tomorrow / yday',   ['kl', 'kall']],
+  parso:     ['day after/before',  ['prso', 'parsoo']],
+  pehle:     ['before / first',    ['phle', 'phly', 'phele', 'pahle']],
+  baad:      ['later / after',     ['badd', 'baadme']],
+  phir:      ['again / then',      ['fir', 'phrr']],
+  waise:     ['by the way',        ['wese', 'wse', 'vaise']],
+  agar:      ['if',                ['agr', 'aggr']],
+  lekin:     ['but',               ['lkn', 'lekn']],
+  magar:     ['but / however',     ['mgr']],
+  isliye:    ['that is why',       ['islye', 'islie', 'isliya', 'isiliy']],
+  saath:     ['with / together',   ['sath', 'sth']],
+  bina:      ['without',           ['bna', 'binaa']],
+  idhar:     ['here',              ['idhr', 'yaha', 'yahan', 'yha']],
+  udhar:     ['there',             ['udhr', 'waha', 'wahan', 'wha']],
+  matlab:    ['meaning',           ['mtlb', 'matlb', 'mtlab']],
+  kar:       ['do',                ['kr', 'kro', 'karo', 'karna', 'krna', 'karta', 'karti', 'karte', 'krta', 'krti', 'krega', 'krungi', 'krunga', 'kiya']],
+  dekh:      ['look / see',        ['dkh', 'dekho', 'dekhna', 'dekha', 'dkho']],
+  sun:       ['listen',            ['suno', 'suna', 'sunna']],
+  bol:       ['say / speak',       ['bolo', 'bola', 'boli', 'bolna']],
+  bata:      ['tell / explain',    ['bta', 'batao', 'btao', 'batana', 'btana']],
+  pata:      ['know / aware',      ['pta', 'ptaa']],
+  samajh:    ['understand',        ['smjh', 'samjho', 'smjho', 'samjha', 'smjha', 'samajhna']],
+  baat:      ['talk / matter',     ['baatein', 'baate', 'baten', 'baaten']],
+  bhej:      ['send',              ['bhejo', 'bhj', 'bhjo', 'bhejna', 'bheja', 'bheji', 'bhjna']],
+  paaye:     ['managed / able',    ['paye', 'paaya', 'paya', 'payi', 'payii']],
+  mil:       ['meet / get',        ['milte', 'milna', 'mila', 'mili', 'mile', 'milenge', 'milunga']],
+  aaja:      ['come over',         ['aajao', 'ajao', 'aa', 'aao', 'aana', 'aaya', 'aayi', 'aaye']],
+  chal:      ['let’s go',          ['chalo', 'chl', 'chlo', 'chalte', 'chalna', 'chale']],
+  jaao:      ['go',                ['jao', 'jaana', 'jana', 'gaya', 'gayi', 'gaye', 'gya', 'gyi']],
+  pahunch:   ['reach / arrive',    ['pohoch', 'pahuch', 'pohch', 'pahunche', 'pahuncha', 'pahunchi', 'pohocha', 'pohochi']],
+  rakh:      ['keep / put',        ['rkho', 'rakho', 'rkhna', 'rakhna', 'rakha', 'rkha']],
+  le:        ['take / buy',        ['lelo', 'lena', 'liya', 'liye', 'li']],
+  de:        ['give',              ['dedo', 'dena', 'diya', 'diye']],
+  laa:       ['bring',             ['lao', 'lana', 'laana', 'laaya', 'laya']],
+  ruk:       ['wait / stop',       ['ruko', 'rukna', 'ruka']],
+  chhod:     ['leave / drop',      ['chod', 'chhodo', 'chodo', 'chhodna']],
+  soja:      ['go to sleep',       ['sojao', 'sona', 'soya', 'soyi']],
+  uth:       ['wake up',           ['utho', 'uthna', 'utha', 'uthi', 'uthgaya']],
+  bula:      ['call / invite',     ['bulao', 'bulaya', 'bulana']],
+  puch:      ['ask',               ['pucho', 'puchna', 'pucha', 'poocho', 'pooch']],
+  accha:     ['good / okay',       ['acha', 'achha', 'acchaa', 'achaa']],
+  theek:     ['okay / fine',       ['thik', 'thk', 'thek']],
+  sahi:      ['right / true',      ['shii', 'sahii']],
+  galat:     ['wrong',             ['glt', 'glat']],
+  maaf:      ['forgive / sorry',   ['maafi', 'maafkaro']],
+  galti:     ['mistake',           ['glti', 'galtiyan']],
+  khush:     ['happy',             ['khushi', 'kush']],
+  pareshan:  ['worried / stressed',['preshan', 'pareshani', 'preshani']],
+  tension:   ['stress / worry',    ['tnsn', 'tensn']],
+  shukriya:  ['thank you',         ['thx', 'tnx', 'ty', 'thanks']],
+  please:    ['please',            ['plz', 'pls', 'plss', 'plzz']],
+  khana:     ['food / meal',       ['khanna', 'khaana', 'khaya', 'khayi', 'khaye', 'khalia']],
+  bhook:     ['hungry',            ['bhookh', 'bhuk', 'bhukh', 'bhukha', 'bhooka']],
+  paani:     ['water',             ['pani', 'panii']],
+  chai:      ['tea / chai',        ['chay', 'chaai']],
+  roti:      ['roti / bread',      ['rotii', 'chapati']],
+  sabji:     ['vegetables',        ['sabzi', 'sbji', 'sbzi']],
+  dawai:     ['medicine',          ['dawa', 'dawayi', 'dawaiya', 'dawaiyan']],
+  tabiyat:   ['health / feeling',  ['tbiyat', 'tabyt', 'tabiat']],
+  bimar:     ['sick / unwell',     ['beemar', 'bimaar']],
+  bukhar:    ['fever',             ['bukhaar', 'bkhar']],
+  neend:     ['sleep / sleepy',    ['nind', 'neendh']],
+  dhyan:     ['care / attention',  ['dhiyan', 'dhyann']],
+  thak:      ['tired',             ['thaka', 'thaki', 'thakgaya', 'thakgayi']],
+  aaram:     ['rest',              ['aram', 'araam']],
+  lakshan:   ['habits / behaviour',['laskshan', 'lakshn', 'laksan', 'laskhan']],
+  sudhar:    ['behave / improve',  ['sudhr', 'sudharo', 'sudharja', 'sudharjao']],
+  daant:     ['scolding',          ['dant', 'daat', 'daanta', 'daantna']],
+  gussa:     ['angry / mad',       ['gusa', 'gussaa', 'gussail']],
+  naraz:     ['upset / sulking',   ['naraaz', 'naraj']],
+  nalayak:   ['naughty / scamp',   ['nalayk', 'nalaayak']],
+  pagal:     ['crazy / silly',     ['pgl', 'pagla', 'pagli']],
+  bewakoof:  ['silly / foolish',   ['bewakuf', 'bwkuf', 'bewkoof']],
+  bakwas:    ['nonsense',          ['bkwas', 'bakwaas', 'bkwass']],
+  mazak:     ['joke / joking',     ['mazaak', 'mzak', 'mjk']],
+  drama:     ['drama',             ['draama', 'drame']],
+  mast:      ['awesome / fun',     ['mst', 'masst']],
+  zabardast: ['amazing',           ['zbrdast', 'jabardast', 'zabardst']],
+  yaar:      ['friend / dude',     ['yar', 'yr', 'yaarr']],
+  arre:      ['hey / oh come on',  ['arey', 'arry', 'arrey']],
+  paise:     ['money',             ['paisa', 'pese', 'pisa', 'paisey', 'rupee', 'rupees', 'rupaye', 'rupya']],
+  upi:       ['UPI payment',       ['upiid', 'bhim']],
+  gpay:      ['Google Pay',        ['gpe', 'tez']],
+  phonepe:   ['PhonePe',           ['phnpe', 'phonpe', 'ppe']],
+  paytm:     ['Paytm',             ['ptm', 'pytm']],
+  balance:   ['account balance',   ['bal', 'blnc']],
+  recharge:  ['phone recharge',    ['rchrge', 'rchg']],
+  kharcha:   ['expense / spend',   ['kharch', 'khrcha']],
+  udhar:     ['borrowed / loan',   ['udhaar', 'udhari']],
+  hisab:     ['bill / split',      ['hisaab', 'hsb']],
+  bijli:     ['electricity',       ['bijlee']],
+  padhai:    ['studies',           ['pdhai', 'padai', 'padhayi', 'pdai', 'padh', 'padho']],
+  kaam:      ['work / task',       ['kam', 'kamm']],
+  ghar:      ['home',              ['ghr', 'gharr']],
+  bazaar:    ['market',            ['bazar', 'bajar', 'bzaar']],
+  gaadi:     ['car / vehicle',     ['gadi', 'gaddi']],
+  dost:      ['friend',            ['dst', 'dosti']],
+  beta:      ['child (affection)', ['betu', 'beti', 'bache', 'bachha', 'baccha']],
+  mummy:     ['mom',               ['mmi', 'mumma', 'maa', 'amma', 'mami']],
+  papa:      ['dad',               ['ppa', 'pitaji', 'abbu']],
+  didi:      ['older sister',      ['ddi', 'jiji']],
+  bhaiya:    ['older brother',     ['bhaya', 'bhiya', 'bhaiyaa']],
+  sorry:     ['sorry',             ['sry', 'srry', 'sori']],
+  message:   ['message',           ['msg', 'msgs', 'mssg']],
+  waqt:      ['time / moment',     ['wqt', 'samay']],
+};
+
+const CANON_MAP = Object.create(null);
+export const HINGLISH_GLOSS_MAP = Object.create(null);
+for (const [canon, [gloss, variants]] of Object.entries(HINGLISH_LEXICON)) {
+  CANON_MAP[canon] = canon;
+  HINGLISH_GLOSS_MAP[canon] = gloss;
+  for (let i = 0; i < variants.length; i++) CANON_MAP[variants[i]] = canon;
+}
+
+export const HINGLISH_PHRASE_GLOSSES = [
+  { re: /\bupi\s*(?:code|id|pin|qr)\b|\b(?:gpay|phonepe|paytm|qr\s*bhej)\b/i, gloss: 'a UPI/payment exchange' },
+  { re: /\bbhej\s*paay[ea]?\b|\bpaise\s+(?:bhej|de|dal|daal)\b/i, gloss: 'sending money or an update' },
+  { re: /\bla[sk]?shan\s+(?:th[ei]+k|sahi)\s+n(?:a)?hi\b|\bsudhar\s+ja(?:o)?\b/i, gloss: 'playful scolding & teasing' },
+  { re: /\bkhana\s+(?:kha|liya|banaya)\b|\bkha\s+liya\b|\bnashta\b/i, gloss: 'checking in about meals' },
+  { re: /\bghar\s+(?:pahunch|aa|aaja)\b|\bpahunch\s+gay[aei]\b|\bnikal\s+gay[aei]\b/i, gloss: 'a travel/arrival update' },
+  { re: /\bso\s+ja(?:o)?\b|\bneend\s+aa\s+rh?i\b/i, gloss: 'wrapping up for sleep' },
+  { re: /\bpadh\s+le\b|\bkal\s+exam\b|\bpaper\s+hai\b/i, gloss: 'an exam/study reminder' },
+  { re: /\bcall\s+kar\b|\bmissed\s+call\b|\bphone\s+utha\b/i, gloss: 'trying to hop on a call' },
+  { re: /\bdawa(?:i)?\s+(?:le|kha|li)\b|\btabiyat\s+kaisi\b|\bbukhar\b/i, gloss: 'checking on health & meds' },
+  { re: /\botp\s+(?:bata|bhej|aaya)\b|\border\s+aa\s+gaya\b/i, gloss: 'a delivery/OTP check' },
+  { re: /\bmaan\s+ja\b|\bsorry\s+na\b|\bgalti\s+ho\b/i, gloss: 'smoothing things over' },
+  { re: /\bmilte\s+hain\b|\bchal\s+na\b|\bghumne\s+chal\b/i, gloss: 'figuring out plans to meet' },
+];
+
+function dedupRuns(s, maxRun) {
+  let out = '';
+  let run = 1;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (i > 0 && c === s.charCodeAt(i - 1)) {
+      run++;
+      if (run <= maxRun) out += s[i];
+    } else {
+      run = 1;
+      out += s[i];
+    }
+  }
+  return out;
+}
 
 export function canonicalizeToken(raw) {
-  const lower = String(raw || '').toLowerCase().trim();
-  if (!lower) return '';
-  if (HINGLISH_CANON.has(lower)) return HINGLISH_CANON.get(lower);
-  const collapsed = lower.replace(/([a-z])\1{2,}/g, '$1$1');
-  if (HINGLISH_CANON.has(collapsed)) return HINGLISH_CANON.get(collapsed);
-  const single = collapsed.replace(/([a-z])\1+/g, '$1');
-  if (HINGLISH_CANON.has(single)) return HINGLISH_CANON.get(single);
-  return collapsed;
+  if (!raw) return '';
+  const lower = String(raw).toLowerCase();
+  let hit = CANON_MAP[lower];
+  if (hit !== undefined) return hit;
+  let hasRepeat = false;
+  for (let i = 1; i < lower.length; i++) {
+    if (lower.charCodeAt(i) === lower.charCodeAt(i - 1)) { hasRepeat = true; break; }
+  }
+  if (!hasRepeat) return lower;
+  const d2 = dedupRuns(lower, 2);
+  hit = CANON_MAP[d2];
+  if (hit !== undefined) return hit;
+  const d1 = dedupRuns(d2, 1);
+  hit = CANON_MAP[d1];
+  return hit !== undefined ? hit : d2;
 }
 
 export function computeSignatureWords(messages = [], youName = 'You', partnerName = 'Partner', options = {}) {
@@ -1286,7 +1496,7 @@ export function buildChatQuiz(days = [], story = {}, stats = {}, youName = 'You'
   };
 }
 
-export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShift, mode) {
+export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShift, mode, metaHints = {}) {
   const total = dayMsgs.length;
   const blameRe = /\b(?:you\s+always|you\s+never|your\s+fault|why\s+do\s+u|why\s+do\s+you)\b/i;
   let burstsYou = 0;
@@ -1307,10 +1517,14 @@ export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShif
   }
   const hasBlame = dayMsgs.some((m) => blameRe.test(m.text) && !PLAYFUL_RE.test(m.text));
   const hasRepair = dayMsgs.some((m) => REPAIR_RE.test(m.text));
+  const topKey = metaHints.topTopicKey || '';
+  const topLabel = metaHints.topTopicLabel || '';
+  const medReply = metaHints.medianGapMins;
+  const maxBurst = metaHints.maxBurstLen || 0;
 
   if (mode === 'solo') {
     return {
-      concept: latePct >= 35 ? 'Late-night timestamps (12 AM–4:59 AM)' : 'Personal note summary',
+      concept: latePct >= 35 ? 'Late-night timestamps (12 AM–4:59 AM)' : (topLabel ? `Focus: ${topLabel}` : 'Personal note summary'),
       pattern: latePct >= 35 ? `${latePct}% of entries today were logged between midnight and 4:59 AM.` : 'Single-sender notes and saved references.',
       fix: '',
     };
@@ -1329,12 +1543,33 @@ export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShif
       fix: '',
     };
   }
+  if (topKey === 'money') {
+    return {
+      concept: 'Practical logistics & money day',
+      pattern: 'Most of the exchange centred around UPI, transfers, bills, or amounts rather than emotional chat.',
+      fix: '',
+    };
+  }
+  if (topKey === 'scolding') {
+    return {
+      concept: mode === 'family' ? 'Playful family reminders' : 'Teasing nudge & banter',
+      pattern: 'Firm or teasing reminders showed up ("lakshan", "late", "time") — read in context, not as hostility.',
+      fix: '',
+    };
+  }
+  if (topKey === 'meals' || topKey === 'health' || topKey === 'travel') {
+    return {
+      concept: `Care & check-in focus (${topLabel})`,
+      pattern: `Messages checked in around ${topLabel.toLowerCase()} — typical everyday looking-out-for-each-other rhythm.`,
+      fix: '',
+    };
+  }
   if (burstsYou >= 2 || burstsPartner >= 2 || dryReplies >= 2) {
     const multiSender = burstsYou >= burstsPartner ? youName : partnerName;
     const otherSender = multiSender === youName ? partnerName : youName;
     return {
       concept: 'Uneven turn lengths observed',
-      pattern: `${multiSender} sent several consecutive multi-message turns while ${otherSender} had more short/single replies.`,
+      pattern: `${multiSender} sent several consecutive multi-message turns${maxBurst >= 4 ? ` (up to ${maxBurst} in a row)` : ''} while ${otherSender} had more short replies.`,
       fix: '',
     };
   }
@@ -1345,9 +1580,18 @@ export function classifyDayPsych(dayMsgs, youName, partnerName, latePct, hasShif
       fix: '',
     };
   }
+  if (medReply !== null && medReply !== undefined && medReply <= 3 && total >= 8) {
+    return {
+      concept: 'Live ping-pong pacing',
+      pattern: `Replies landed quickly (median ~${medReply}m gap), keeping the conversation active in real time.`,
+      fix: '',
+    };
+  }
   return {
-    concept: 'Balanced everyday exchange',
-    pattern: 'Messages alternated steadily with few brief one-word cutoffs.',
+    concept: topLabel ? `Steady exchange (${topLabel})` : 'Balanced everyday exchange',
+    pattern: medReply !== null && medReply !== undefined
+      ? `Messages alternated steadily with a median gap of ~${medReply}m between turns.`
+      : 'Messages alternated steadily with few brief one-word cutoffs.',
     fix: '',
   };
 }

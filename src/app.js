@@ -6,8 +6,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=115';
-import { buildArchivePsychology, buildChatQuiz } from './psych-engine.js?v=115';
+} from './parser.js?v=119';
+import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=119';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -15,9 +15,9 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=115';
+import { askOracle } from './oracle.js?v=119';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
-import { initOneko } from './oneko.js?v=118';
+import { initOneko } from './oneko.js?v=119';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -230,10 +230,12 @@ const ROULETTE_ITEMS = [
   { id: 'home-base',          label: 'Home Base & Daily Check-Ins', emoji: '🏡' },
   { id: 'khana-hotline',      label: 'The "Did You Eat?" Hotline', emoji: '🍲' },
   { id: 'family-advice',      label: 'Life Advisor & Safe Space', emoji: '🌼' },
+  { id: 'family-anchor',      label: 'Short Texts, Big Care', emoji: '☎️' },
   { id: 'chaotic-besties',    label: 'Chaotic Besties', emoji: '⚡' },
   { id: 'reel-merchants',     label: 'Laugh & Meme Merchants', emoji: '😂' },
   { id: 'plan-makers',        label: 'Weekend Plan Architects', emoji: '🗺️' },
   { id: 'exam-warriors',      label: 'Deadline Survival Partners', emoji: '📚' },
+  { id: 'notes-network',      label: 'The Study & Updates Channel', emoji: '📝' },
   { id: 'build-duo',          label: 'Brainstorm & Build Duo', emoji: '💻' },
   { id: 'night-owls',         label: '3 AM Overthinkers', emoji: '🌙' },
   { id: 'senpai-kohai',       label: 'Essay Writer & One-Line Reactor', emoji: '🎭' },
@@ -332,10 +334,10 @@ function renderNarrativeWithQuotes(text, dateStr, contexts) {
 }
 
 function scoreColor(s) {
-  if (s >= 8) return 'var(--green)';
-  if (s >= 6) return 'var(--accent)';
-  if (s >= 4) return 'var(--amber)';
-  return 'var(--rose)';
+  if (s >= 8) return 'var(--tier-high)';
+  if (s >= 6) return 'var(--tier-mid)';
+  if (s >= 4) return 'var(--tier-low)';
+  return 'var(--tier-dip)';
 }
 
 function scoreTier(s) {
@@ -383,39 +385,58 @@ function peakArchiveHour(hourly = []) {
 }
 
 function verdictEmoji(vId) {
-  if (vId === 'night-owls') return '🌙';
-  if (vId === 'should-get-married') return '💘';
-  if (vId === 'senpai-kohai') return '🌸';
-  if (vId === 'married-couple') return '☕';
-  if (vId === 'chaotic-besties') return '⚡';
-  if (vId === 'solo-vault') return '📓';
-  return '🤠';
+  const map = {
+    'home-base': '🏡', 'khana-hotline': '🍲', 'family-advice': '🌼', 'family-anchor': '☎️',
+    'exam-warriors': '📚', 'notes-network': '📝', 'build-duo': '💻',
+    'should-get-married': '💘', 'goodnight-ritual': '🌅', 'old-married': '☕', 'married-couple': '☕', 'soft-launch': '🌸',
+    'night-owls': '🌙', 'reel-merchants': '😂', 'plan-makers': '🗺️', 'senpai-kohai': '🎭',
+    'chaotic-besties': '⚡', 'quick-checkin': '🤝', 'solo-vault': '📓',
+  };
+  return map[vId] || '✨';
 }
 
 function moodMeta(s) {
   const vId = s?.verdict?.id;
+  if (vId === 'khana-hotline') return { emoji: '🍲', title: 'Family care & meals', desc: 'Checking in on food, health, and home.', fx: ['🍲', '☕', '💛', '🏡'] };
+  if (vId === 'home-base') return { emoji: '🏡', title: 'Home base check-ins', desc: 'Safe arrivals, daily care, and quick pings.', fx: ['🏡', '💛', '☎️', '✨'] };
+  if (vId === 'family-advice') return { emoji: '🌼', title: 'Safe space & advice', desc: 'Thoughtful notes and steady reassurance.', fx: ['🌼', '💛', '✨', '🏡'] };
+  if (vId === 'family-anchor') return { emoji: '☎️', title: 'Short texts, big care', desc: 'Crisp family pings — the rest happens on calls.', fx: ['☎️', '💛', '🏡', '✨'] };
+  if (vId === 'exam-warriors') return { emoji: '📚', title: 'Deadline survival mode', desc: 'Late nights, projects, and crunch check-ins.', fx: ['📚', '☕', '⚡', '✨'] };
+  if (vId === 'notes-network') return { emoji: '📝', title: 'Study & updates channel', desc: 'Links, notes, and concise work pings.', fx: ['📝', '📎', '✨', '💻'] };
+  if (vId === 'build-duo') return { emoji: '💻', title: 'Brainstorm & build duo', desc: 'Steady back-and-forth on work or ideas.', fx: ['💻', '⚡', '🚀', '✨'] };
   if (vId === 'night-owls') return { emoji: '🌙', title: 'Late-night energy', desc: 'Most activity peaks after midnight.', fx: ['🌙', '✨', '⭐', '🦉'] };
   if (vId === 'should-get-married') return { emoji: '💘', title: 'High warmth', desc: 'Quick replies and strong affection cues.', fx: ['💘', '✨', '💌', '🌹'] };
-  if (vId === 'senpai-kohai') return { emoji: '🌸', title: 'Asymmetric pacing', desc: 'One writes stories, the other reacts.', fx: ['🌸', '📓', '✨', '🎀'] };
-  if (vId === 'married-couple') return { emoji: '☕', title: 'Cozy balance', desc: 'Steady rhythm and everyday banter.', fx: ['☕', '🕯️', '🍞', '✨'] };
+  if (vId === 'goodnight-ritual') return { emoji: '🌅', title: 'Morning–night ritual', desc: 'Starting and ending the day together.', fx: ['🌅', '🌙', '✨', '💌'] };
+  if (vId === 'soft-launch') return { emoji: '🌸', title: 'Soft & playful vibe', desc: 'Sweet check-ins and light teasing.', fx: ['🌸', '✨', '💌', '🎀'] };
+  if (vId === 'senpai-kohai') return { emoji: '🎭', title: 'Asymmetric pacing', desc: 'One writes stories, the other reacts.', fx: ['🎭', '📓', '✨', '🎀'] };
+  if (vId === 'old-married' || vId === 'married-couple') return { emoji: '☕', title: 'Cozy balance', desc: 'Steady rhythm and everyday banter.', fx: ['☕', '🕯️', '🍞', '✨'] };
+  if (vId === 'reel-merchants') return { emoji: '😂', title: 'Laugh & meme crew', desc: 'Mostly jokes, reels, and media drops.', fx: ['😂', '🔥', '✨', '💀'] };
+  if (vId === 'plan-makers') return { emoji: '🗺️', title: 'Weekend planners', desc: 'Coordinating meetups, trips, and times.', fx: ['🗺️', '☕', '✨', '📅'] };
   if (vId === 'chaotic-besties') return { emoji: '⚡', title: 'Fast chaotic bursts', desc: 'Lots of multi-text ping-pong.', fx: ['⚡', '🔥', '😂', '💥'] };
   if (vId === 'solo-vault') return { emoji: '📓', title: 'Personal notebook', desc: 'Reminders, thoughts, and saved links.', fx: ['📓', '✏️', '💭', '✨'] };
-  return { emoji: '🤠', title: 'Dry & direct vibe', desc: 'Crisp check-ins with low fluff.', fx: ['🤠', '🌵', '⭐', '☕'] };
+  return { emoji: '🤝', title: 'Crisp everyday check-ins', desc: 'Direct back-and-forth with low fluff.', fx: ['🤝', '☕', '✨', '⭐'] };
 }
 
-function hydrateArchive(skel) {
+function hydrateArchive(skel, rawMessages = []) {
   if (!skel?.days?.length) return skel;
   const staleClinical = skel.psychology?.some((c) => /gottman|fbi|levine|attachment pacing/i.test(`${c.concept} ${c.source || ''}`));
-  if (skel.insufficientData === undefined || !skel.psychStats || !skel.verdict || staleClinical) {
-    const mode = skel.meta.mode || 'friends';
-    const res = buildArchivePsychology(skel.days, [], skel.meta.youName, skel.meta.partnerName, mode, []);
+  const isFamilyName = FAMILY_STRONG_NAME_RE.test(`${skel.meta?.youName || ''} ${skel.meta?.partnerName || ''}`);
+  const isAuto = !skel.meta?.modeOverride || skel.meta.modeOverride === 'auto';
+  const staleVerdict = !skel.verdict?.category || skel.verdict?.version !== VERDICT_VERSION || (isAuto && skel.meta?.mode !== skel.verdict?.category) || (isAuto && isFamilyName && skel.meta?.mode !== 'family');
+  if (skel.insufficientData === undefined || !skel.psychStats || !skel.verdict || staleClinical || staleVerdict) {
+    let mode = skel.meta?.mode || 'friends';
+    if (isAuto) {
+      if (rawMessages?.length) mode = detectChatMode(rawMessages, skel.meta.youName, skel.meta.partnerName);
+      else if (isFamilyName) mode = 'family';
+    }
+    const res = buildArchivePsychology(skel.days, rawMessages || [], skel.meta.youName, skel.meta.partnerName, mode, [], skel.meta?.phraseOverrides || {});
     skel.psychStats = res.stats;
     skel.insufficientData = res.insufficientData;
     skel.insufficientReason = res.insufficientReason;
     skel.psychology = res.cards;
     skel.discoveredPatterns = res.discovered;
     skel.verdict = res.verdict;
-    skel.meta.mode = skel.meta.mode || res.mode;
+    skel.meta.mode = res.mode;
   }
   return skel;
 }
@@ -1485,13 +1506,19 @@ function renderLanding() {
   document.getElementById('btn-resume')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (!state.savedArchive?.skeleton) return;
-    state.skeleton = hydrateArchive(state.savedArchive.skeleton);
+    const rawMsgs = state.savedArchive.messages || [];
+    const beforeCat = state.savedArchive.skeleton?.verdict?.category;
+    const beforeVer = state.savedArchive.skeleton?.verdict?.version;
+    state.skeleton = hydrateArchive(state.savedArchive.skeleton, rawMsgs);
     state.modeOverride = state.skeleton.meta?.modeOverride || 'auto';
     state.partnerFilter = state.skeleton.meta?.partnerFilter || 'all';
     state.parsed = {
-      messages: state.savedArchive.messages || [],
+      messages: rawMsgs,
       mediaIndex: state.savedArchive.mediaIndex || createLazyMediaIndex(),
     };
+    if (beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
+      saveArchive(state.skeleton, rawMsgs, state.savedArchive.mediaIndex).catch(() => {});
+    }
     render();
   });
   document.getElementById('btn-sample')?.addEventListener('click', async (e) => {
@@ -1625,7 +1652,7 @@ function saveDayStamps(map, s) {
 
 async function downloadSharePosterPng(kind = 'receipt') {
   try {
-    const s = hydrateArchive(state.skeleton);
+    const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
     const st = s.psychStats || {};
     const peakHr = peakArchiveHour(s.story.hourly);
     const v = s.verdict || {};
@@ -1725,7 +1752,7 @@ async function downloadSharePosterPng(kind = 'receipt') {
     const pages = s.arc?.metrics?.approxBookPages || Math.max(1, Math.round((s.meta.messageCount * 6) / 250));
     const rows = kind === 'verdict'
       ? [
-          ['MATCH', `${v.category || s.meta.mode || 'friends'}`.toUpperCase()],
+          ['MATCH', `${v.category || 'friends'}`.toUpperCase()],
           ['MESSAGES', s.meta.messageCount.toLocaleString()],
           ['ACTIVE DAYS', `${s.meta.dayCount}`],
           ['TYPICAL REPLY', st.medianReplyMins ? `${st.medianReplyMins} min` : '—'],
@@ -1786,7 +1813,7 @@ async function downloadSharePosterPng(kind = 'receipt') {
 
 /* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
 function renderStory() {
-  const s = hydrateArchive(state.skeleton);
+  const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
   const peakHr = peakArchiveHour(s.story.hourly);
@@ -1903,7 +1930,28 @@ function renderStory() {
                 <span class="award-who">${esc(a.who)}</span>
               </button>`).join('')}
           </div>
-        </section>`;
+        </section>
+        ${(s.crossDayPatterns?.length) ? `
+          <section class="poster-band reveal-card" aria-label="Multi-day patterns">
+            <div class="band-head">
+              <span class="band-kicker">Across Days</span>
+              <h2 class="band-title">Patterns we spotted <span class="hl-b">over time</span></h2>
+              <p class="card-sub">Built from real shifts in timing, balance, care cues, and topics — tap any date chip to inspect.</p>
+            </div>
+            <div class="pattern-grid">
+              ${s.crossDayPatterns.map((p) => `
+                <article class="pattern-card">
+                  <div class="pattern-top">
+                    <span class="pattern-emo" aria-hidden="true">${p.icon || '📊'}</span>
+                    <span class="pattern-metric">${esc(p.metric || '')}</span>
+                  </div>
+                  <h3 class="pattern-title">${esc(p.title)}</h3>
+                  <p class="pattern-body">${esc(p.summary)}</p>
+                  ${p.evidenceDates?.length ? `<div class="pattern-dates">${p.evidenceDates.map((dt) => `<button type="button" class="date-chip" data-jump="${esc(dt)}">${esc(dt)}</button>`).join('')}</div>` : ''}
+                </article>
+              `).join('')}
+            </div>
+          </section>` : ''}`;
     })()}
 
     ${(() => {
@@ -2195,7 +2243,7 @@ function renderStory() {
 
 /* ---------- VIEW 2: TIMELINE (Mood-Reactive Banner + Journal Feed) ---------- */
 function renderTimeline() {
-  const s = hydrateArchive(state.skeleton);
+  const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
   const visibleDays = days.slice(0, state.timelineLimit);
   const filters = [['all', 'All'], ['high', 'Great days (8+)'], ['tension', 'Tense'], ['repair', 'Made up'], ['late', 'Late night']];
@@ -2312,6 +2360,16 @@ function renderTimeline() {
               <div class="persp-col"><div class="persp-lbl">${esc(s.meta.partnerName)}</div>${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts)}</div>
             </div>
             <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
+            ${d.matrices ? `
+              <div class="matrix-strip" aria-label="Day matrices">
+                <span class="mx-pill" title="Activity & words compared to this chat's normal day">Activity <b>${d.matrices.volume}</b></span>
+                <span class="mx-pill" title="Warmth, care & check-in words minus friction">Warmth <b>${d.matrices.warmth}</b></span>
+                ${d.matrices.balance !== null && d.matrices.balance !== undefined ? `<span class="mx-pill" title="How evenly both sides spoke (100 = 50/50)">Balance <b>${d.matrices.balance}</b></span>` : ''}
+                ${d.matrices.responsiveness !== null && d.matrices.responsiveness !== undefined ? `<span class="mx-pill" title="Reply speed compared to this chat's usual pace">Reply <b>${d.matrices.responsiveness}</b></span>` : ''}
+                <span class="mx-pill" title="Banter, laughs, teasing & expressive energy">Banter <b>${d.matrices.playfulness}</b></span>
+                <span class="mx-pill" title="Share of messages between midnight and 4:59 AM">Night <b>${d.matrices.nightOwl}%</b></span>
+              </div>
+            ` : ''}
             ${d.psych ? `
               <div class="psych-box" data-kind="${psychKind(d.psych.concept)}">
                 <div class="psych-head">${esc(d.psych.concept)}</div>
@@ -2370,16 +2428,16 @@ function renderAllDays() {
   const activeStamp = state.activeStamp || '';
   return `
     <section class="cube-wall-card">
-      <div class="row-between">
+      <div class="row-between" style="align-items:flex-start;gap:14px">
         <div>
           <h1 class="card-title" style="font-size:26px">Every day at a glance <span class="hl-a">(${allDays.length} days)</span></h1>
-          <p class="card-sub">${activeStamp ? `Stamp mode: click any day to slap a ${activeStamp} sticker on it` : 'Hover a square to peek at that day, or pick a sticker below to stamp favorites'}</p>
+          <p class="card-sub">${activeStamp ? `Stamp mode: click any day to slap a ${activeStamp} sticker on it` : 'Each 1–10 day rating blends activity, warmth, balance, reply speed, and banter vs this chat’s own normal — green = standout, blue = steady, amber = quiet/mixed, red = brief or tense.'}</p>
         </div>
-        <div class="row-gap mono">
-          <span style="color:var(--green)">● 8+</span>
-          <span style="color:var(--accent)">● 6+</span>
-          <span style="color:var(--amber)">● 4+</span>
-          <span style="color:var(--rose)">● &lt;4</span>
+        <div class="tier-legend" role="note" aria-label="Day rating guide">
+          <span class="tl-dot" style="--c:var(--tier-high)" title="8–10: Warm, active, balanced back-and-forth"><i></i>8+ Peak</span>
+          <span class="tl-dot" style="--c:var(--tier-mid)" title="6–7.9: Steady, comfortable everyday chat"><i></i>6+ Steady</span>
+          <span class="tl-dot" style="--c:var(--tier-low)" title="4–5.9: Quieter, shorter, or one-sided day"><i></i>4+ Quiet</span>
+          <span class="tl-dot" style="--c:var(--tier-dip)" title="Under 4: Very brief or tense day"><i></i>&lt;4 Low</span>
         </div>
       </div>
       <div class="stamp-tray" role="group" aria-label="Sticker stamp tray">
@@ -2398,7 +2456,7 @@ function renderAllDays() {
           const tier = scoreTier(d.score);
           const stamped = stamps[d.date] || '';
           return `
-          <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}`)}">
+          <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}${d.matrices ? ` · Warmth ${d.matrices.warmth}${d.matrices.balance !== null ? ` · Bal ${d.matrices.balance}` : ''}` : ''}`)}">
             ${stamped ? `<span class="cube-stamp" aria-hidden="true">${stamped}</span>` : ''}
             <span class="cube-top"><span class="cube-dot"></span><span class="cube-date">${d.date.slice(5)}</span></span>
             <span class="cube-score">${d.score}<small>/10</small></span>
@@ -2432,7 +2490,7 @@ function renderAllDays() {
 
 /* ---------- VIEW 4: WHAT ARE WE? (Consensual Theatrical Verdict Stage) ---------- */
 function renderVerdict() {
-  const s = hydrateArchive(state.skeleton);
+  const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const v = s.verdict || {
     id: 'divorced-dads',
     title: 'Everyday Duo',
@@ -2445,7 +2503,7 @@ function renderVerdict() {
   };
 
   const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
-  const catLabel = categoryLabels[v.category] || categoryLabels[s.meta.mode] || 'Chat Match';
+  const catLabel = categoryLabels[v.category] || 'Chat Match';
 
   if (state.verdictAnimating) {
     return `
@@ -2541,7 +2599,7 @@ function renderVerdict() {
 
 /* ---------- VIEW 5: DEDICATED QUIZ & REFLECTION PAGE (Ishit!) ---------- */
 function renderQuiz() {
-  const s = hydrateArchive(state.skeleton);
+  const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
   const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
@@ -2743,6 +2801,7 @@ function bindDashboardEvents() {
       state.skeleton.psychology = res.cards;
       state.skeleton.discoveredPatterns = res.discovered;
       state.skeleton.psychStats = res.stats;
+      state.skeleton.verdict = res.verdict;
     }
     await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex);
     render();

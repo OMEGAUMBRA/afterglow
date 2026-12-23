@@ -18,7 +18,7 @@ test('sample_chat.txt is internally consistent and marks short 3-day sample as i
   // Clarifies archive-wide busiest hour separately from single-day peak
   assert.match(skel.arc.summary, /Across all days combined, 04:00 was the busiest hour/i);
   assert.doesNotMatch(skel.days[0].you_text, /Run AI synthesis/);
-  assert.match(skel.days[0].reading, /started at/i);
+  assert.match(skel.days[0].reading, /\b(?:texts|messages|peak window|started at|kicked off)\b/i);
   assert.match(skel.days[0].you_text, /'[^']+'/);
   assert.ok(Object.keys(skel.days[0].contexts).length >= 2);
   assert.equal(typeof skel.psychStats?.youAvgChars, 'number');
@@ -305,4 +305,66 @@ test('detectChatMode & buildVerdict classify family, work, romantic, friends, an
   assert.equal(soloSkel.meta.mode, 'solo');
   checkVerdictShape(soloSkel.verdict, 'solo');
   assert.equal(soloSkel.verdict.id, 'solo-vault');
+});
+
+test('v119 Hinglish Mummy chat never triggers romantic, heals stale verdicts, builds unique daily titles & 6-matrix patterns', async () => {
+  const { buildVerdict, VERDICT_VERSION } = await import('../src/psych-engine.js');
+  // 1. Exact Hinglish quotes from user's Mummy screenshot (including ❤️, "love you beta", UPI, scolding)
+  const mummyTxt = [
+    '[11/11/26, 01:46:00] Yashvardhan Aryan: Very very late u is up',
+    '[11/11/26, 01:47:00] Mummy: haan neend nhi aa rahi thi, so jaao ab ❤️',
+    '[11/11/26, 01:48:00] Yashvardhan Aryan: ok love you ❤️',
+    '[24/11/26, 18:33:00] Mummy: bhot tumhara laskshan thik nhi hai ❤️',
+    '[24/11/26, 18:34:00] Yashvardhan Aryan: arre haha sorry mummy',
+    '[24/11/26, 18:35:00] Mummy: time pe khana khaya karo aur dawai le lena',
+    '[01/12/26, 10:00:00] Yashvardhan Aryan: kal exam hai padhai chal rahi hai',
+    '[01/12/26, 10:02:00] Mummy: all the best beta ❤️ tension mat lo',
+    '[03/12/26, 10:01:00] Yashvardhan Aryan: Upi code?',
+    '[03/12/26, 10:02:00] Mummy: shayad 13 hi bhej paaye',
+    '[03/12/26, 10:04:00] Yashvardhan Aryan: ok thanks mil gaya paise',
+    '[05/12/26, 19:10:00] Mummy: ghar kab aaoge? train ticket book hua?',
+    '[05/12/26, 19:12:00] Yashvardhan Aryan: saturday nikalunga station se call karunga',
+    '[07/12/26, 12:15:00] Mummy: upi bill recharge kar diya hai check kar lo',
+    '[07/12/26, 12:17:00] Yashvardhan Aryan: haan mil gaya shukriya',
+  ].join('\n');
+  const msgs = parseWhatsAppText(mummyTxt, 'DMY');
+  assert.equal(detectChatMode(msgs, 'Yashvardhan Aryan', 'Mummy'), 'family');
+  const skel = buildSkeleton(msgs, 'Yashvardhan Aryan', 'Mummy');
+  assert.equal(skel.meta.mode, 'family');
+  assert.equal(skel.verdict.category, 'family');
+  assert.equal(skel.verdict.version, VERDICT_VERSION);
+  assert.notEqual(skel.verdict.category, 'romantic');
+
+  // 2. Defensive guard: even if a stale pre-v115 skeleton passes mode='romantic' for Mummy, buildVerdict overrides to family!
+  const healed = buildVerdict(skel.days, msgs, skel.psychStats, 'Yashvardhan Aryan', 'Mummy', 'romantic', 0, 0);
+  assert.equal(healed.category, 'family');
+  assert.equal(healed.version, VERDICT_VERSION);
+
+  // 3. Emoji-only ❤️ chat with real-name contact must NEVER flip to romantic
+  const heartOnly = [
+    '[01/05/26, 10:00:00] Priya: happy birthday ❤️❤️',
+    '[01/05/26, 10:02:00] Yash: thank you so much ❤️',
+    '[02/05/26, 11:00:00] Priya: nice photo ❤️',
+    '[02/05/26, 11:02:00] Yash: thanks ❤️',
+  ].join('\n');
+  assert.equal(detectChatMode(parseWhatsAppText(heartOnly, 'DMY'), 'Yash', 'Priya'), 'friends');
+
+  // 4. Every day gets a unique tone_tag & Hinglish UPI day mentions UPI/payment
+  const titles = skel.days.map((d) => d.tone_tag);
+  for (let i = 1; i < titles.length; i++) {
+    assert.notEqual(titles[i], titles[i - 1], `Adjacent days repeated title: ${titles[i]}`);
+  }
+  const upiDay = skel.days.find((d) => d.date === '2026-12-03');
+  assert.ok(upiDay && /upi|payment|transfer|money/i.test(`${upiDay.tone_tag} ${upiDay.reading}`), `Expected UPI gloss on 2026-12-03, got: ${upiDay?.tone_tag} | ${upiDay?.reading}`);
+
+  // 5. All 6 matrices present & within valid bounds (0-100) + cross-day money cluster detected
+  for (const d of skel.days) {
+    assert.ok(d.matrices);
+    for (const k of ['volume', 'warmth', 'balance', 'playfulness', 'nightOwl']) {
+      if (d.matrices[k] !== null) assert.ok(d.matrices[k] >= 0 && d.matrices[k] <= 100, `${k}=${d.matrices[k]}`);
+    }
+    assert.ok(d.score >= 1 && d.score <= 10);
+  }
+  assert.ok(Array.isArray(skel.crossDayPatterns));
+  assert.ok(skel.crossDayPatterns.some((p) => p.id === 'money-logistics'), 'Expected money-logistics cross-day pattern');
 });

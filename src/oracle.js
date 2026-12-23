@@ -1,6 +1,6 @@
 // Deterministic archive search + narrative local intelligence + live RAG Oracle with [[YYYY-MM-DD]] citations.
 import { runPrompt } from './ai-engine.js?v=29';
-import { buildArchivePsychology } from './psych-engine.js?v=35';
+import { buildArchivePsychology } from './psych-engine.js?v=119';
 
 const MONTHS = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
 const STOPWORDS = new Set([
