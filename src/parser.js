@@ -1,7 +1,8 @@
+import { SCENE_VERSION } from './daily-scenes.js?v=136';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=124';
+import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=136';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -665,6 +666,9 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
       you_text: behavior.you_text,
       partner_text: behavior.partner_text,
       reading: behavior.reading,
+      scenes: behavior.scenes,
+      sceneSummary: behavior.sceneSummary,
+      synthesis: behavior.synthesis,
       takeaways: behavior.takeaways,
       topics: behavior.topics,
       psych: behavior.psych,
@@ -760,6 +764,7 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
     arc,
     crossDayPatterns,
     chaptersVersion: CHAPTERS_VERSION,
+    sceneVersion: SCENE_VERSION,
     conversationChapters: buildConversationChapters(textMsgs),
     insufficientData: psychResult.insufficientData,
     insufficientReason: psychResult.insufficientReason,
@@ -781,7 +786,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=124', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=136', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

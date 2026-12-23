@@ -1,0 +1,41 @@
+[
+  {
+    "id": "shared-subject-across-days",
+    "topic": "Moonlit Harbor",
+    "shouldNameTopic": true,
+    "messages": [
+      {"date":"2026-06-01","time":"10:00","sender":"Nina","text":"Have you seen Moonlit Harbor?"},
+      {"date":"2026-06-01","time":"10:03","sender":"Dev","text":"Moonlit Harbor is my favorite film."},
+      {"date":"2026-06-03","time":"12:00","sender":"Dev","text":"Moonlit Harbor is back at the film club."},
+      {"date":"2026-06-03","time":"12:04","sender":"Nina","text":"Moonlit Harbor starts at seven there."},
+      {"date":"2026-06-07","time":"15:00","sender":"Nina","text":"Moonlit Harbor was worth the wait."},
+      {"date":"2026-06-07","time":"15:05","sender":"Dev","text":"Moonlit Harbor was better on the big screen."}
+    ]
+  },
+  {
+    "id": "one-sided-subject",
+    "topic": "Moonlit Harbor",
+    "shouldNameTopic": false,
+    "messages": [
+      {"date":"2026-06-01","time":"10:00","sender":"Nina","text":"Moonlit Harbor is on tonight."},
+      {"date":"2026-06-01","time":"10:03","sender":"Dev","text":"I have a class at noon."},
+      {"date":"2026-06-03","time":"12:00","sender":"Nina","text":"Moonlit Harbor won a prize."},
+      {"date":"2026-06-03","time":"12:04","sender":"Dev","text":"The assignment is due Friday."},
+      {"date":"2026-06-07","time":"15:00","sender":"Nina","text":"Moonlit Harbor has a new poster."},
+      {"date":"2026-06-07","time":"15:05","sender":"Dev","text":"I sent the assignment notes."}
+    ]
+  },
+  {
+    "id": "third-speaker-only",
+    "topic": "Moonlit Harbor",
+    "shouldNameTopic": false,
+    "messages": [
+      {"date":"2026-06-01","time":"10:00","sender":"Nina","text":"How did the exam go?"},
+      {"date":"2026-06-01","time":"10:03","sender":"Dev","text":"It was on Tuesday."},
+      {"date":"2026-06-01","time":"10:05","sender":"Kai","text":"Moonlit Harbor is my favorite film."},
+      {"date":"2026-06-03","time":"12:00","sender":"Kai","text":"Moonlit Harbor is at the club."},
+      {"date":"2026-06-03","time":"12:04","sender":"Nina","text":"The exam notes are ready."},
+      {"date":"2026-06-03","time":"12:05","sender":"Dev","text":"I will read the notes."}
+    ]
+  }
+]

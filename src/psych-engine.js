@@ -8,7 +8,7 @@ const HEDGE_RE = /\b(?:maybe|sort\s+of|kind\s+of|probably|i\s+guess|perhaps|shay
 const HINGLISH_RE = /\b(?:kya|kyu|kyun|nahi|nhi|thik|theek|acha|accha|yaar|bhai|bas|chal|kar|raha|rahi|haan|haa|bol|sun|pyaar|yaad|maaf|gussa|naraz|pagal|abe|oye|kaisa|kaisi|kaise|matlab|samajh|bata|dekh|chhod|bhot|bahut|bhej|paaye|paye|paise|paisa|khana|khaya|dawai|tabiyat|ghar|padhai|lakshan|laskshan|sudhar|daant|beta|mummy|papa)\b/i;
 const WE_RE = /\b(?:we|us|our|ours|let's|lets)\b/gi;
 
-export const VERDICT_VERSION = 3;
+export const VERDICT_VERSION = 5;
 
 export function detectLanguageProfile(messages) {
   if (!messages?.length) return { code: 'english', label: 'English', hinglishPct: 0 };
@@ -557,6 +557,44 @@ function motifEvidence(motif, fallback, limit = 3) {
   return found.length ? found : fallback;
 }
 
+// A named subject shared on multiple days gives the verdict a concrete thread.
+function sharedSceneVerdict(days, youName, partnerName) {
+  const topics = new Map();
+  for (const day of days) for (const scene of day.scenes || []) {
+    if (scene.kind !== 'shared' || !scene.specific || scene.refs?.length < 2) continue;
+    if (!scene.refs.every(r => r.sender === youName || r.sender === partnerName)) continue;
+    const key = scene.topic.toLocaleLowerCase();
+    if (!topics.has(key)) topics.set(key, { topic: scene.topic, days: new Map() });
+    const item = topics.get(key);
+    if (!item.days.has(day.date)) item.days.set(day.date, scene);
+  }
+  return [...topics.values()].filter(t => t.days.size >= 2)
+    .sort((a, b) => b.days.size - a.days.size || a.topic.localeCompare(b.topic))[0] || null;
+}
+
+// Only use model-selected evidence when it supports a recurring shared subject.
+function sharedReadingVerdict(days, youName, partnerName) {
+  const topics = new Map();
+  for (const day of days) {
+    const evidence = day.synthesis?.source === 'local-model' ? day.synthesis.evidence || [] : [];
+    const groups = new Map();
+    for (const e of evidence) {
+      if (e.kind !== 'shared' || !e.topic || ![youName, partnerName].includes(e.sender)) continue;
+      const key = e.topic.toLocaleLowerCase();
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(e);
+    }
+    for (const [key, refs] of groups) {
+      if (new Set(refs.map(e => e.sender)).size < 2) continue;
+      if (!day.scenes?.some(s => s.kind === 'shared' && s.specific && s.topic.toLocaleLowerCase() === key)) continue;
+      if (!topics.has(key)) topics.set(key, { topic: refs[0].topic, days: new Map() });
+      topics.get(key).days.set(day.date, refs);
+    }
+  }
+  return [...topics.values()].filter(t => t.days.size >= 2)
+    .sort((a, b) => b.days.size - a.days.size || a.topic.localeCompare(b.topic))[0] || null;
+}
+
 export function buildVerdict(days = [], messages = [], stats = {}, youName = 'You', partnerName = 'Partner', mode = 'friends', totalLate = 0, lateAvg = 0) {
   const totalMsgs = messages.length || days.reduce((s, d) => s + (d.total || 0), 0);
   const textMsgs = messages.filter((m) => !m.isMediaOnly && (m.text || '').trim());
@@ -801,8 +839,18 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
     };
   }
 
+  const readingMotif = sharedReadingVerdict(days, youName, partnerName);
+  const sceneMotif = readingMotif || sharedSceneVerdict(days, youName, partnerName);
   const motif = verdictMotif(textMsgs.filter(m => m.sender === youName || m.sender === partnerName), mode);
-  if (motif) {
+  let sceneEvidence = null;
+  if (sceneMotif) {
+    const entries = [...sceneMotif.days.entries()].sort(([a], [b]) => a.localeCompare(b));
+    pick = { ...pick, title: `The ${sceneMotif.topic} Chapters`,
+      tagline: `${youName} and ${partnerName} returned to ${sceneMotif.topic} from ${entries[0][0]} to ${entries[entries.length - 1][0]}. The subject appears in both of their turns.` };
+    sceneEvidence = entries.slice(0, 3).map(([date, scene]) => ({
+      date, quote: (readingMotif ? scene : scene.refs).map(r => `${r.sender} at ${r.time}: ${r.text}`).join(' / ')
+    }));
+  } else if (motif) {
     pick = {
       ...pick,
       title: motif.titles[mode],
@@ -817,7 +865,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
       `Median reply ${medianReply}m`,
       `${lateAvg}% late-night (12–4 AM)`,
     ],
-    evidence: motifEvidence(motif, evidence),
+    evidence: sceneEvidence || motifEvidence(motif, evidence),
     caveat,
   };
 }

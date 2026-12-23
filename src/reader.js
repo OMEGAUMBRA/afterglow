@@ -1,3 +1,5 @@
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=136';
+import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=136';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
   buildArchivePsychology,
@@ -8,7 +10,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=124';
+} from './psych-engine.js?v=136';
 
 const STOP = STOP_WORDS;
 
@@ -345,10 +347,24 @@ function buildContextSlice(dayMsgs, idx, youName, partnerName) {
   const end = Math.min(dayMsgs.length, idx + 9);
   return dayMsgs.slice(start, end).map((x, k) => ({
     time: x.time,
-    sender: x.sender === youName ? 'You' : partnerName,
+    sender: x.sender === youName ? 'You' : x.sender,
     text: x.text.slice(0, 280),
     hit: start + k === idx,
   }));
+}
+
+export function buildDailySceneReading(messages, youName, partnerName, contexts = {}) {
+  const scenes = buildDailyScenes(messages);
+  for (const scene of scenes) for (const ref of scene.refs) {
+    if (!contexts[ref.text]) contexts[ref.text] = buildContextSlice(messages, ref.idx, youName, partnerName);
+  }
+  const base = { date: messages[0]?.date || '', scenes, sceneSummary: summarizeDailyScenes(scenes) };
+  const packet = buildReadingPacket(base, messages, { youName, partnerName });
+  if (!packet.evidence.length) return base;
+  const reading = buildFallbackReading(packet);
+  Object.assign(contexts, reading.contexts);
+  const applied = applyReadingSynthesis(base, reading);
+  return { ...base, synthesis: applied.synthesis };
 }
 
 function hasPositiveOverride(txt, phraseOverrides = {}) {
@@ -883,6 +899,7 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
     tone_tag,
     you_text,
     partner_text,
+    ...buildDailySceneReading(dayMsgs, youName, partnerName, contexts),
     reading: readingParts.join(' '),
     takeaways,
     topics,

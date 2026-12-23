@@ -4191,3 +4191,47 @@ button.stat-card:focus-visible,
   color: var(--muted);
   font-size: 12px;
 }
+
+/* Daily reading */
+.scene-reading { margin: 12px 0 16px; color: var(--text); }
+.scene-heading, .scene-title { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.scene-heading { justify-content: space-between; }
+.scene-kicker { color: var(--accent); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.scene-hint { color: var(--muted); font-size: 12px; }
+.scene-summary { font: 600 clamp(16px, 2vw, 19px)/1.55 var(--font-body); margin: 9px 0 16px; }
+.scene-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.scene-item { border-left: 2px solid var(--border-strong); padding: 2px 0 3px 14px; }
+.scene-title span { font: 600 11px var(--font-mono); color: var(--muted); }
+.scene-title strong { font: 750 15px var(--font-display); color: var(--text); }
+.scene-item p { margin: 5px 0 7px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.scene-quotes { display: flex; flex-wrap: wrap; gap: 7px; }
+.scene-quote { display: grid; gap: 3px; text-align: left; max-width: 100%; padding: 7px 10px; }
+.scene-quote span { font-size: 10px; font-weight: 750; color: var(--accent); }
+.scene-quote q { font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.day-data { border-top: 1px solid var(--border); padding-top: 9px; margin-bottom: 10px; }
+.day-data summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 650; }
+.day-data[open] summary { margin-bottom: 12px; }
+.scene-perspectives { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 10px; }
+.scene-perspectives summary { cursor: pointer; font-size: 13px; font-weight: 700; color: var(--muted); }
+.scene-person { padding: 10px 0 0; }
+.scene-person strong { color: var(--accent); font-size: 14px; }
+.scene-person p { margin: 5px 0; font-size: 13px; color: var(--muted); line-height: 1.55; }
+.archive-stats { border: 1px solid var(--border); background: var(--surface); border-radius: 16px; padding: 12px 16px; margin: 12px 0 18px; }
+.archive-stats > summary { cursor: pointer; font-size: 14px; font-weight: 700; color: var(--muted); }
+.archive-stats[open] > summary { margin-bottom: 14px; }
+
+.local-reading-panel { margin: 14px 0 18px; padding: clamp(16px, 3vw, 24px); border: 1px solid var(--border-strong); border-radius: 20px; background: var(--surface); }
+.local-reading-panel h2 { margin: 5px 0; font: 750 22px var(--font-display); }
+.local-reading-panel > p { color: var(--muted); line-height: 1.5; font-size: 14px; }
+.local-reading-actions { display: flex; align-items: end; gap: 9px; flex-wrap: wrap; margin: 12px 0; }
+.local-reading-actions label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); font-weight: 650; }
+.local-reading-actions select { padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-2); color: var(--text); }
+.local-reading-panel .local-reading-note { font-size: 12px; margin: 5px 0; }
+.local-reading-panel .local-reading-status { font-size: 13px; font-weight: 650; margin: 5px 0; }
+.local-reading-panel progress { width: 100%; accent-color: var(--accent); }
+
+.synthesis-takeaways { padding-left: 20px; }
+.synthesis-takeaways > li { margin: 12px 0; }
+.synthesis-takeaways p { margin: 0 0 6px; line-height: 1.6; }
+.grounded-passages p { line-height: 1.75; margin: 12px 0; }
+.q-chip.scene-inline-quote { display: inline; padding: 2px 5px; white-space: normal; text-align: left; line-height: inherit; vertical-align: baseline; }

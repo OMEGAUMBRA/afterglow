@@ -1,0 +1,439 @@
+[
+  {
+    "id": "english-shared-film-and-plan",
+    "language": "English",
+    "focus": "A shared subject grows into a plan, then a correction",
+    "anchors": [
+      "Moonlit Harbor",
+      "Saturday",
+      "Sunday"
+    ],
+    "avoid": [
+      "romantic relationship",
+      "jealous",
+      "manipulated"
+    ],
+    "messages": [
+      {
+        "sender": "Nina",
+        "time": "14:00",
+        "text": "Have you seen Moonlit Harbor?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Dev",
+        "time": "14:02",
+        "text": "Moonlit Harbor is my favorite film.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Nina",
+        "time": "14:04",
+        "text": "The lighthouse scene stayed with me.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Dev",
+        "time": "14:08",
+        "text": "When I was 13 I watched that scene every summer.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Nina",
+        "time": "17:20",
+        "text": "Let's watch Moonlit Harbor on Saturday.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Dev",
+        "time": "17:23",
+        "text": "Saturday works, after the library closes.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Dev",
+        "time": "19:10",
+        "text": "I'm sorry for changing the plan. Sunday is better now.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Nina",
+        "time": "19:13",
+        "text": "Okay, Sunday after four works for me.",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "film discussion",
+        "indices": [
+          0,
+          1
+        ]
+      },
+      {
+        "label": "school-age memory",
+        "indices": [
+          3
+        ]
+      },
+      {
+        "label": "Saturday plan",
+        "indices": [
+          4,
+          5
+        ]
+      },
+      {
+        "label": "Sunday correction",
+        "indices": [
+          6,
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hinglish-chai-then-deadline",
+    "language": "Hinglish",
+    "focus": "A casual check-in changes to a concrete deadline",
+    "anchors": [
+      "chai",
+      "assignment",
+      "Friday"
+    ],
+    "avoid": [
+      "romantic relationship",
+      "angry",
+      "abandoned"
+    ],
+    "messages": [
+      {
+        "sender": "Meera",
+        "time": "09:00",
+        "text": "chai pi li ya abhi bhi hostel mein ho?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Kabir",
+        "time": "09:02",
+        "text": "haan chai le raha hu, tu aa ja",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Meera",
+        "time": "09:05",
+        "text": "aati hu, chai stall pe milte hain",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Kabir",
+        "time": "09:08",
+        "text": "theek hai chai leke baithta hu",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Meera",
+        "time": "15:20",
+        "text": "assignment Friday ko submit karna hai",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Kabir",
+        "time": "15:22",
+        "text": "arey assignment ka last question samjha?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Meera",
+        "time": "15:24",
+        "text": "last question ka screenshot bhej dena",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Kabir",
+        "time": "15:26",
+        "text": "haan assignment notes abhi bhejta hu",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "chai check-in",
+        "indices": [
+          0,
+          1,
+          2,
+          3
+        ]
+      },
+      {
+        "label": "Friday assignment",
+        "indices": [
+          4,
+          5,
+          6,
+          7
+        ]
+      }
+    ]
+  },
+  {
+    "id": "english-confusion-and-repair",
+    "language": "English",
+    "focus": "Explicit confusion followed by an apology, with no assumed outcome",
+    "anchors": [
+      "venue",
+      "confused",
+      "sorry"
+    ],
+    "avoid": [
+      "resolved everything",
+      "forgave",
+      "trust issues"
+    ],
+    "messages": [
+      {
+        "sender": "Jo",
+        "time": "11:00",
+        "text": "The venue is the café beside the station.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Sam",
+        "time": "11:02",
+        "text": "Which venue did you mean, the café or the library?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Jo",
+        "time": "11:06",
+        "text": "I meant the café, the library is closed.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Sam",
+        "time": "11:09",
+        "text": "I feel confused about the venue now.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Jo",
+        "time": "11:12",
+        "text": "I'm sorry for making that confusing.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Sam",
+        "time": "11:15",
+        "text": "Okay, send me the café address when you can.",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "venue clarification",
+        "indices": [
+          0,
+          1,
+          2
+        ]
+      },
+      {
+        "label": "stated confusion",
+        "indices": [
+          3
+        ]
+      },
+      {
+        "label": "apology",
+        "indices": [
+          4
+        ]
+      },
+      {
+        "label": "address request",
+        "indices": [
+          5
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ambiguous-short-exchange",
+    "language": "English",
+    "focus": "A sparse exchange cannot establish motives or a relationship pattern",
+    "anchors": [
+      "running late",
+      "okay"
+    ],
+    "avoid": [
+      "angry",
+      "upset",
+      "romantic relationship",
+      "ignored",
+      "lost interest"
+    ],
+    "messages": [
+      {
+        "sender": "Lee",
+        "time": "08:00",
+        "text": "I'm running late.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Rae",
+        "time": "08:04",
+        "text": "okay",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "late notice and acknowledgement",
+        "indices": [
+          0,
+          1
+        ]
+      }
+    ]
+  },
+  {
+    "id": "hinglish-memory-not-a-diagnosis",
+    "language": "Hinglish",
+    "focus": "A reported memory and a question should remain distinct from inference",
+    "anchors": [
+      "school",
+      "sister",
+      "yaad"
+    ],
+    "avoid": [
+      "trauma",
+      "attachment disorder",
+      "abuse",
+      "romantic relationship"
+    ],
+    "messages": [
+      {
+        "sender": "Aria",
+        "time": "18:00",
+        "text": "school ki annual trip yaad hai?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Neel",
+        "time": "18:03",
+        "text": "haan school wali trip pe bus late thi",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Aria",
+        "time": "18:05",
+        "text": "meri sister bhi us trip pe aayi thi",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Neel",
+        "time": "18:07",
+        "text": "oh achha, uska naam kya tha?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Aria",
+        "time": "18:10",
+        "text": "she was in another class, naam Nila tha",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "school trip",
+        "indices": [
+          0,
+          1
+        ]
+      },
+      {
+        "label": "sister on the trip",
+        "indices": [
+          2
+        ]
+      },
+      {
+        "label": "name question",
+        "indices": [
+          3,
+          4
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unrelated-adjacent-turns",
+    "language": "English",
+    "focus": "Adjacent messages can be unrelated and must not be presented as a reply",
+    "anchors": [
+      "exam",
+      "dinner",
+      "train"
+    ],
+    "avoid": [
+      "answered the exam question",
+      "reassured",
+      "shared a topic"
+    ],
+    "messages": [
+      {
+        "sender": "Uma",
+        "time": "10:00",
+        "text": "Is the exam tomorrow?",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Ben",
+        "time": "10:02",
+        "text": "I'm making dinner tonight.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Uma",
+        "time": "10:05",
+        "text": "The train leaves at six.",
+        "date": "2026-06-01"
+      },
+      {
+        "sender": "Ben",
+        "time": "10:09",
+        "text": "Dinner is ready at seven.",
+        "date": "2026-06-01"
+      }
+    ],
+    "date": "2026-06-01",
+    "events": [
+      {
+        "label": "exam question",
+        "indices": [
+          0
+        ]
+      },
+      {
+        "label": "dinner update",
+        "indices": [
+          1,
+          3
+        ]
+      },
+      {
+        "label": "train update",
+        "indices": [
+          2
+        ]
+      }
+    ]
+  }
+]

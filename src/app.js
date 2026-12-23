@@ -1,3 +1,8 @@
+import { getLocalModelCapabilities } from './local-model.js?v=136';
+import { runLocalReadings } from './local-reading-runner.js?v=136';
+import { addIllustrativeStoryReading } from './story-example-reading.js?v=136';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=136';
+import { buildDailySceneReading } from './reader.js?v=136';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -8,8 +13,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=124';
-import { buildArchivePsychology, buildChatQuiz, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=124';
+} from './parser.js?v=136';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=136';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -17,7 +22,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=124';
+import { askOracle } from './oracle.js?v=136';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=119';
 
@@ -291,6 +296,14 @@ const state = {
   workerUrl: localStorage.getItem('ag_worker_url') || '',
   persistGeminiKey: persistSavedGemini,
   geminiKey: (persistSavedGemini ? localStorage.getItem('ag_gemini_key') : '') || '',
+  localReadingBusy: false,
+  localReadingAbort: null,
+  localReadingStatus: '',
+  localReadingProgress: 0,
+  localReadingDate: null,
+  localReadingProvider: 'chrome',
+  localCapabilities: null,
+  localChecking: false,
   aiBusy: false,
   aiStatus: '',
   aiPct: 0,
@@ -421,6 +434,25 @@ function moodMeta(s) {
 
 function hydrateArchive(skel, rawMessages = []) {
   if (!skel?.days?.length) return skel;
+  if (rawMessages.length && skel.sceneVersion !== SCENE_VERSION) {
+    const byDate = new Map();
+    for (const m of rawMessages) {
+      if (m.isMediaOnly) continue;
+      if (skel.meta?.partnerFilter && skel.meta.partnerFilter !== 'all' &&
+          m.sender !== skel.meta.youName && m.sender !== skel.meta.partnerFilter) continue;
+      if (!byDate.has(m.date)) byDate.set(m.date, []);
+      byDate.get(m.date).push(m);
+    }
+    for (const d of skel.days) {
+      const messages = byDate.get(d.date);
+      if (!messages?.length) continue;
+      d.contexts ||= {};
+      const prior = d.synthesis;
+      Object.assign(d, buildDailySceneReading(messages, skel.meta.youName, skel.meta.partnerName, d.contexts));
+      if (prior?.source === 'local-model') d.synthesis = prior;
+    }
+    skel.sceneVersion = SCENE_VERSION;
+  }
   const staleClinical = skel.psychology?.some((c) => /gottman|fbi|levine|attachment pacing/i.test(`${c.concept} ${c.source || ''}`));
   const isFamilyName = FAMILY_STRONG_NAME_RE.test(`${skel.meta?.youName || ''} ${skel.meta?.partnerName || ''}`);
   const isAuto = !skel.meta?.modeOverride || skel.meta.modeOverride === 'auto';
@@ -937,7 +969,7 @@ async function handleFiles(fileList) {
   }
 }
 
-async function finalizeSkeleton(youName, partnerName) {
+async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
   state.modeOverride = 'auto';
   state.partnerFilter = 'all';
   state.timelineLimit = 25;
@@ -956,7 +988,7 @@ async function finalizeSkeleton(youName, partnerName) {
       phraseOverrides: state.phraseOverrides,
     });
     state.oracleLog = [];
-    await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
+    if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
     const elapsed = performance.now() - startedAt;
     if (elapsed < 1050) await new Promise((r) => setTimeout(r, 1050 - elapsed));
   } finally {
@@ -1282,6 +1314,7 @@ function renderLanding() {
           <div class="hero-actions">
             <button type="button" class="btn-primary" id="btn-choose">Choose file</button>
             <button type="button" class="btn-secondary" id="btn-sample">Try sample chat</button>
+            <button type="button" class="btn-ghost" id="btn-story-sample">Try a story example</button>
             ${state.savedArchive?.skeleton ? `<button type="button" class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d)</button>` : ''}
           </div>
           <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
@@ -1544,6 +1577,20 @@ function renderLanding() {
       saveArchive(state.skeleton, rawMsgs, state.savedArchive.mediaIndex).catch(() => {});
     }
     render();
+  });
+  document.getElementById('btn-story-sample')?.addEventListener('click', async e => {
+    e.stopPropagation();
+    try {
+      const response = await fetch('sample_story.txt');
+      if (!response.ok) throw new Error('Example unavailable.');
+      const messages = parseWhatsAppText(await response.text(), 'DMY');
+      state.parsed = { source: 'story-example', messages, mediaIndex: createLazyMediaIndex() };
+      state.participants = detectParticipants(messages);
+      state.tab = 'timeline';
+      await finalizeSkeleton('Asha', 'Kabir', { persist: false });
+      addIllustrativeStoryReading(state.skeleton, messages);
+      render();
+    } catch { alert('Could not load the story example.'); }
   });
   document.getElementById('btn-sample')?.addEventListener('click', async (e) => {
     e.stopPropagation();
@@ -2333,6 +2380,231 @@ function renderStory() {
 }
 
 /* ---------- VIEW 2: TIMELINE (Mood-Reactive Banner + Journal Feed) ---------- */
+function renderLocalReadingControls() {
+  const caps = state.localCapabilities;
+  const hasMessages = Boolean(state.parsed?.messages?.length);
+  const missing = (state.skeleton?.days || []).filter(d => d.synthesis?.source !== 'local-model').length;
+  const ready = caps && (state.localReadingProvider === 'chrome'
+    ? caps.chrome !== 'unavailable' : caps.webllm);
+  const busy = state.localReadingBusy;
+  const availability = state.localChecking ? 'Checking this browser…' : !caps ? ''
+    : `Chrome model · ${caps.chrome}. Browser model · ${caps.webllm ? 'WebGPU detected' : 'WebGPU unavailable'}.`;
+  return `<section class="local-reading-panel" aria-label="On-device personal readings">
+    <div class="scene-kicker">Personal readings</div>
+    <h2>Write the story on this device</h2>
+    <p>Generate a closer reading of the moments and each person’s perspective. Quotes stay linked to the original chat.</p>
+    ${hasMessages ? `
+      <div class="local-reading-actions">
+        <label>Local model
+          <select id="local-reading-provider" ${busy || !caps ? 'disabled' : ''}>
+            <option value="chrome" ${state.localReadingProvider === 'chrome' ? 'selected' : ''} ${caps?.chrome === 'unavailable' ? 'disabled' : ''}>Chrome built-in AI</option>
+            <option value="webllm" ${state.localReadingProvider === 'webllm' ? 'selected' : ''} ${caps && !caps.webllm ? 'disabled' : ''}>Browser model · WebGPU</option>
+          </select>
+        </label>
+        ${busy ? '<button type="button" class="btn-secondary" data-local-stop>Stop</button>' : `
+          <button type="button" class="btn-primary" data-local-run="first" ${!ready ? 'disabled' : ''}>Try one day</button>
+          <button type="button" class="btn-secondary" data-local-run="all" ${!ready || !missing ? 'disabled' : ''}>Write remaining days (${missing})</button>`}
+      </div>
+      <p class="local-reading-note">Chrome manages its model download. The WebGPU option downloads Qwen 2.5 1.5B and its runtime from Hugging Face, esm.run and GitHub, roughly 1 GB or more. Chat processing stays on this device.</p>
+      <p class="local-reading-note">${esc(availability)} ${!caps && !state.localChecking ? '<button type="button" class="btn-xs" data-local-check>Check availability</button>' : ''}</p>
+      ${state.localReadingStatus ? `<p id="local-reading-status" role="status" class="local-reading-status">${esc(state.localReadingStatus)}</p>` : '<p id="local-reading-status" role="status" class="local-reading-status"></p>'}
+      <progress id="local-reading-progress" max="1" value="${state.localReadingProgress}" ${busy ? '' : 'hidden'}></progress>
+    ` : '<p class="local-reading-note">Import the original chat to write new readings. Saved summaries remain available.</p>'}
+  </section>`;
+}
+
+function localDayButton(day) {
+  if (!state.parsed?.messages?.length) return '';
+  return state.localReadingBusy && state.localReadingDate === day.date
+    ? '<button type="button" class="btn-xs" data-local-stop>Stop writing</button>'
+    : `<button type="button" class="btn-xs" data-local-day="${esc(day.date)}" ${state.localReadingBusy || !isLocalProviderReady() ? 'disabled' : ''}>${day.synthesis?.source === 'local-model' ? 'Rewrite reading' : 'Try a personal reading'}</button>`;
+}
+
+function isLocalProviderReady() {
+  const caps = state.localCapabilities;
+  return Boolean(caps && (state.localReadingProvider === 'chrome' ? caps.chrome !== 'unavailable' : caps.webllm));
+}
+
+async function checkLocalCapabilities() {
+  if (state.localChecking) return;
+  state.localChecking = true;
+  try {
+    state.localCapabilities = await getLocalModelCapabilities();
+    if (state.localCapabilities.chrome === 'unavailable' && state.localCapabilities.webllm) {
+      state.localReadingProvider = 'webllm';
+    }
+  } catch {
+    state.localCapabilities = { chrome: 'unavailable', webllm: false };
+  } finally {
+    state.localChecking = false;
+    if (state.tab === 'timeline') render();
+  }
+}
+
+function renderGroundedReading(day) {
+  const r = day.synthesis;
+  const evidence = r.evidence || [];
+  function inline(text) {
+    // Only source text can become a clickable quote.
+    const tokens = evidence.map(e => ({ e, quote: `“${e.text.replace(/[“”]/g, '"')}”` }))
+      .sort((a, b) => b.quote.length - a.quote.length);
+    const parts = [];
+    let rest = String(text || '');
+    while (rest) {
+      let match = null, at = Infinity;
+      for (const item of tokens) {
+        const i = rest.indexOf(item.quote);
+        if (i >= 0 && i < at) { match = item; at = i; }
+      }
+      if (!match) { parts.push(esc(rest)); break; }
+      parts.push(esc(rest.slice(0, at)));
+      parts.push(`<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(match.e.text)}">${esc(match.quote)}</button>`);
+      rest = rest.slice(at + match.quote.length);
+    }
+    return parts.join('');
+  }
+  function references(ids) {
+    return `<span class="grounded-refs">${(ids || []).map(id => {
+      const e = evidence.find(x => x.id === id);
+      return e ? `<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">${esc(e.sender)} · ${esc(e.time)}</button>` : '';
+    }).join(' ')}</span>`;
+  }
+  return `<section class="scene-reading" aria-label="Source-linked conversation reading">
+    <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Source-linked · tap a quote</span></div>
+    <div class="grounded-passages">${(r.takeaways || []).map(t => `<p>${inline(t.text)} ${references(t.evidenceIds)}</p>`).join('')}</div>
+    <details class="scene-perspectives"><summary>Read by person</summary>
+      ${(r.perspectives || []).map(p => `<div class="scene-person"><strong>${esc(p.sender)}</strong><p>${inline(p.text)}</p></div>`).join('')}
+    </details>
+    <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
+  </section>`;
+}
+
+function renderSynthesizedReading(day) {
+  const r = day.synthesis;
+  if (!r?.summary) return null;
+  const byId = new Map((r.evidence || []).map(e => [e.id, e]));
+  const refs = (ids, limit = 4) => `<div class="scene-quotes">${(ids || []).slice(0, limit).map(id => {
+    const e = byId.get(id);
+    return e ? `<button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">
+      <span>${esc(e.sender)} · ${esc(e.time)}</span><q>${esc(e.text)}</q></button>` : '';
+  }).join('')}</div>`;
+  return `<section class="scene-reading" aria-label="Personal conversation reading">
+    <div class="scene-heading"><span class="scene-kicker">Personal reading</span><span class="scene-hint">${r.source === 'illustrative' ? 'Hand-written fictional example' : r.source === 'local-rules' ? 'Source-linked reading' : 'Model-assisted · written on this device'}</span></div>
+    ${r.source === 'local-model'
+      ? `<div class="grounded-passages">${(r.takeaways || []).slice(0, 3).map(t => `
+          <p>${esc(t.text)}</p>${refs(t.evidenceIds, 2)}`).join('')}</div>`
+      : `<p class="scene-summary">${esc(r.summary)}</p>${refs(r.summaryEvidenceIds)}`}
+    <div class="scene-perspectives">${(r.perspectives || []).map(p => `
+      <div class="scene-person"><strong>${esc(p.sender)}</strong><p>${esc(p.text)}</p>${refs(p.evidenceIds, 2)}</div>`).join('')}</div>
+    ${(r.source !== 'local-model' || r.takeaways?.length > 3) ? `
+      <div class="scene-heading"><span class="scene-kicker">What stood out</span></div>
+      <ul class="synthesis-takeaways">${(r.source === 'local-model' ? r.takeaways.slice(3) : r.takeaways || []).map(t => `<li><p>${esc(t.text)}</p>${refs(t.evidenceIds, 2)}</li>`).join('')}</ul>` : ''}
+    <details class="scene-perspectives"><summary>Key moments in their words</summary>${refs((r.moments || []).map(m => m.id), 8)}</details>
+    <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
+  </section>`;
+}
+
+async function startLocalReading(selection) {
+  if (state.localReadingBusy || !isLocalProviderReady()) return;
+  const target = state.skeleton;
+  const messages = state.parsed?.messages;
+  if (!target || !messages?.length) return;
+  const days = selection === 'first' ? target.days.filter(d => d.total > 0 && d.synthesis?.source !== 'local-model').slice(0, 1)
+    : selection === 'all' ? target.days.filter(d => d.synthesis?.source !== 'local-model')
+    : target.days.filter(d => d.date === selection);
+  if (!days.length) return;
+  const controller = new AbortController();
+  state.localReadingAbort = controller;
+  state.localReadingBusy = true;
+  state.localReadingProgress = 0;
+  state.localReadingStatus = 'Preparing the on-device model…';
+  state.localReadingDate = null;
+  render();
+  let accepted = 0, skipped = 0, outcome = '';
+  try {
+    const result = await runLocalReadings({
+      days, messages: target.meta.partnerFilter && target.meta.partnerFilter !== 'all'
+        ? messages.filter(m => m.sender === target.meta.youName || m.sender === target.meta.partnerFilter)
+        : messages,
+      youName: target.meta.youName, partnerName: target.meta.partnerName,
+      provider: state.localReadingProvider, signal: controller.signal,
+      onProgress(p) {
+        if (state.skeleton !== target) return;
+        state.localReadingDate = p.date || null;
+        state.localReadingProgress = p.progress || 0;
+        state.localReadingStatus = p.phase === 'reading'
+          ? `Writing ${p.date} · ${p.index + 1} of ${p.total}` : p.text || 'Preparing model…';
+        const label = document.getElementById('local-reading-status');
+        const bar = document.getElementById('local-reading-progress');
+        if (label) label.textContent = state.localReadingStatus;
+        if (bar) bar.value = state.localReadingProgress;
+      },
+      onDay(updated) {
+        if (state.skeleton !== target || controller.signal.aborted) return;
+        const i = target.days.findIndex(d => d.date === updated.date);
+        if (i >= 0) { target.days[i] = updated; accepted++; }
+      }
+    });
+    skipped = result.skipped;
+    outcome = `Saved ${accepted} personal reading${accepted === 1 ? '' : 's'}.${result.fallback ? ` ${result.fallback} used source-linked wording because the model draft could not be verified.` : ''}${skipped ? ` ${skipped} could not be verified and kept their existing reading.` : ''}`;
+  } catch (error) {
+    outcome = controller.signal.aborted || error?.name === 'AbortError'
+      ? `Stopped. ${accepted} reading(s) completed.`
+      : `Local generation failed. ${accepted} reading(s) completed. ${error?.message || 'Please try another available model.'}`;
+  } finally {
+    if (state.skeleton === target) {
+      if (accepted) {
+        const m = target.meta;
+        const totalLate = target.days.reduce((sum, d) => sum + (d.rhythm?.late_count || 0), 0);
+        const lateAvg = Math.round(100 * totalLate / Math.max(1, messages.length));
+        target.verdict = buildVerdict(target.days, messages, target.psychStats, m.youName, m.partnerName, m.mode, totalLate, lateAvg);
+        if (state.parsed?.source !== 'story-example') {
+          const saved = await saveArchive(target, messages, state.parsed?.mediaIndex);
+          if (!saved?.saved) outcome += ' Browser storage could not save the archive.';
+        }
+      }
+      state.localReadingStatus = outcome;
+    }
+    if (state.localReadingAbort === controller) {
+      state.localReadingBusy = false;
+      state.localReadingAbort = null;
+      state.localReadingDate = null;
+      if (state.skeleton === target) render();
+    }
+  }
+}
+
+function renderDailyReading(day) {
+  if (day.synthesis?.source === 'local-rules') return renderGroundedReading(day);
+  if (day.synthesis) return renderSynthesizedReading(day);
+  if (!day.scenes?.length) return null;
+  return `<section class="scene-reading" aria-label="Daily conversation reading">
+    <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Tap a quote for context</span></div>
+    <p class="scene-summary">${esc(day.sceneSummary)}</p>
+    <ol class="scene-list">${day.scenes.map(scene => `
+      <li class="scene-item">
+        <div class="scene-title"><span>${esc(scene.refs[0].time)}</span><strong>${esc(scene.title)}</strong></div>
+        <p>${esc(describeDailyScene(scene))}</p>
+        <div class="scene-quotes">${scene.refs.map(ref => `
+          <button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(ref.text)}">
+            <span>${esc(ref.sender)} · ${esc(ref.time)}</span><q>${esc(ref.text)}</q>
+          </button>`).join('')}</div>
+      </li>`).join('')}</ol>
+    ${new Set(day.scenes.flatMap(scene => scene.refs.map(r => r.sender))).size > 1 ? `
+      <details class="scene-perspectives"><summary>Read by person</summary>
+        ${[...new Set(day.scenes.flatMap(scene => scene.refs.map(r => r.sender)))].map(sender => `
+          <div class="scene-person"><strong>${esc(sender)}</strong>
+            ${day.scenes.filter(scene => scene.refs.some(r => r.sender === sender)).map(scene => {
+              const ref = scene.refs.find(r => r.sender === sender);
+              return `<p>${esc(describePersonScene(scene, sender))}
+                <button type="button" class="q-chip" data-qdate="${esc(day.date)}" data-qkey="${esc(ref.text)}">${esc(ref.text)}</button></p>`;
+            }).join('')}
+          </div>`).join('')}
+      </details>` : ''}
+    <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
+  </section>`;
+}
+
 function renderTimeline() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
@@ -2358,7 +2630,7 @@ function renderTimeline() {
       <div class="mood-banner-inner">
         <div class="tl-title-row">
           <div>
-            <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days · ${s.meta.messageCount.toLocaleString()} messages</div>
+            <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days</div>
             <h1 class="tl-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
             <div class="mood-big-badge">
               <span class="mood-big-emoji" aria-hidden="true">${mm.emoji}</span>
@@ -2375,11 +2647,14 @@ function renderTimeline() {
             </button>
           </div>
         </div>
-        ${s.arc?.summary ? `<p class="card-sub" style="margin-top:12px;color:var(--text);opacity:.9;max-width:740px">${esc(s.arc.summary)}</p>` : ''}
+        <p class="card-sub" style="margin-top:12px;color:var(--text);opacity:.9;max-width:740px">Read the moments as they unfolded. Open any quote to see the surrounding conversation.</p>
         ${tpChips ? `<div class="tp-strip">${tpChips}</div>` : ''}
       </div>
     </header>
 
+    ${renderLocalReadingControls()}
+    <details class="archive-stats"><summary>Archive statistics &amp; charts</summary>
+    ${s.arc?.summary ? `<p class="card-sub">${esc(s.arc.summary)}</p>` : ''}
     <div class="kpi-ribbon">
       <div class="kpi-cell"><div class="kpi-lbl">Messages</div><div class="kpi-val">${s.meta.messageCount.toLocaleString()}</div><div class="kpi-meta">${avgPerDay}/day avg</div></div>
       <div class="kpi-cell"><div class="kpi-lbl">Typical Reply</div><div class="kpi-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="kpi-meta">Between you two</div></div>
@@ -2416,6 +2691,7 @@ function renderTimeline() {
       <div class="legend-pill"><span class="legend-swatch"></span>Day score<span class="legend-ring"></span>Has photos${state.selectedDate ? ` · Selected ${esc(state.selectedDate)}` : ''}</div>
     </div>
 
+    </details>
     <div class="filter-bar">
       <div class="filter-strip">
         ${filters.map(([id, lbl]) => `<button type="button" class="filter-pill ${state.moodFilter === id ? 'active' : ''}" data-mood="${id}">${lbl}</button>`).join('')}
@@ -2433,11 +2709,21 @@ function renderTimeline() {
           <article class="day-entry ${d.date === state.selectedDate ? 'selected' : ''}" data-tier="${scoreTier(d.score)}" id="day-${d.date}">
             <div class="day-head">
               <div>
-                <div class="day-date">${d.date} · ${d.total} ${d.total === 1 ? 'msg' : 'msgs'} · peak ${d.rhythm.peak_hour}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media omitted` : ''}</div>
-                <div class="day-tone">${esc(d.tone_tag)}</div>
+                <div class="day-date">${esc(d.date)}</div>
+                <div class="day-tone">${esc(d.scenes?.[0]?.title || d.tone_tag)}</div>
               </div>
-              <span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span>
+              <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span></div>
             </div>
+            ${renderDailyReading(d) || `
+              <div class="perspective">
+                <div class="persp-col"><div class="persp-lbl">${esc(s.meta.youName)}</div>${renderNarrativeWithQuotes(d.you_text, d.date, d.contexts)}</div>
+                <div class="persp-col"><div class="persp-lbl">${esc(s.meta.partnerName)}</div>${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts)}</div>
+              </div>
+              <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
+              <div class="ctx-drawer hidden" id="qctx-${d.date}"></div>
+            `}
+            <details class="day-data"><summary>Day details &amp; statistics</summary>
+            <p class="card-sub">${d.total} messages · peak ${esc(d.rhythm.peak_hour)}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media items not read as text` : ''}</p>
             <div class="split-bar">
               <div class="split-you" style="width:${youPct}%"></div>
               <div class="split-partner" style="width:${100 - youPct}%"></div>
@@ -2446,11 +2732,6 @@ function renderTimeline() {
               <span>${esc(s.meta.youName)} ${d.you} (${youPct}%)</span>
               <span>${esc(s.meta.partnerName)} ${d.partner} (${100 - youPct}%)</span>
             </div>
-            <div class="perspective">
-              <div class="persp-col"><div class="persp-lbl">${esc(s.meta.youName)}</div>${renderNarrativeWithQuotes(d.you_text, d.date, d.contexts)}</div>
-              <div class="persp-col"><div class="persp-lbl">${esc(s.meta.partnerName)}</div>${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts)}</div>
-            </div>
-            <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
             ${d.matrices ? `
               <div class="matrix-strip" aria-label="Day matrices">
                 <span class="mx-pill" title="Activity & words compared to this chat's normal day">Activity <b>${d.matrices.volume}</b></span>
@@ -2467,8 +2748,9 @@ function renderTimeline() {
                 <div class="psych-body">${esc(d.psych.pattern)}</div>
               </div>
             ` : ''}
-            <div class="ctx-drawer hidden" id="qctx-${d.date}"></div>
+            </details>
             ${d.moments.length ? `
+              <details class="day-data"><summary>Original key moments</summary>
               <div class="moments-list">
                 ${d.moments.map((m, idx) => `
                   <div>
@@ -2476,7 +2758,7 @@ function renderTimeline() {
                     <div class="ctx-drawer hidden" id="ctx-${d.date}-${idx}"></div>
                   </div>
                 `).join('')}
-              </div>
+              </div></details>
             ` : ''}
             ${d.photos.length && state.parsed?.mediaIndex?.count ? `
               <div class="media-row">
@@ -2854,6 +3136,13 @@ function bindDashboardEvents() {
       });
     });
   }
+  if (state.tab === 'timeline' && !state.localCapabilities && !state.localChecking) checkLocalCapabilities();
+  appEl.querySelectorAll('[data-local-run]').forEach(btn => { btn.onclick = () => startLocalReading(btn.dataset.localRun); });
+  appEl.querySelectorAll('[data-local-day]').forEach(btn => { btn.onclick = () => startLocalReading(btn.dataset.localDay); });
+  appEl.querySelectorAll('[data-local-stop]').forEach(btn => { btn.onclick = () => state.localReadingAbort?.abort(); });
+  appEl.querySelectorAll('[data-local-check]').forEach(btn => { btn.onclick = checkLocalCapabilities; });
+  const providerSelect = document.getElementById('local-reading-provider');
+  if (providerSelect) providerSelect.onchange = () => { state.localReadingProvider = providerSelect.value; render(); };
   const inpSearch = document.getElementById('inp-search');
   if (inpSearch) inpSearch.oninput = (e) => {
     const pos = e.target.selectionStart;
@@ -2930,6 +3219,7 @@ function bindDashboardEvents() {
   document.getElementById('btn-scroll-top')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
   const reanalyzeNow = async (mode = state.modeOverride, partnerFilter = state.partnerFilter) => {
+    state.localReadingAbort?.abort();
     state.modeOverride = mode;
     state.partnerFilter = partnerFilter;
     if (state.parsed?.messages?.length) {
@@ -3121,6 +3411,7 @@ function bindDashboardEvents() {
         </div>
       `).join('');
       drawer.classList.remove('hidden');
+      drawer.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
   });
 
@@ -3520,6 +3811,7 @@ museForm?.addEventListener('submit', (e) => {
 // Save HTML & New chat
 btnExport?.addEventListener('click', () => state.skeleton && exportPortableHtml(state.skeleton));
 btnNew?.addEventListener('click', async () => {
+  state.localReadingAbort?.abort();
   state.parsed?.mediaIndex?.revokeAll?.();
   state.parsed = null;
   state.skeleton = null;
