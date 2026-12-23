@@ -1,3 +1,4 @@
+import { buildConversationProfiles } from './conversation-profiles.js?v=2';
 import { SCENE_VERSION } from './daily-scenes.js?v=149';
 import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 export { URL_RE, stripUrls, isLinkOnlyText };
@@ -829,6 +830,7 @@ export function buildSkeleton(allMessages, youName, partnerName = 'Partner', mod
     chaptersVersion: CHAPTERS_VERSION,
     sceneVersion: SCENE_VERSION,
     conversationChapters: buildConversationChapters(textMsgs),
+    conversationProfiles: buildConversationProfiles(messages, [youName, ...speakers.map(p => p.name)]),
     insufficientData: psychResult.insufficientData,
     insufficientReason: psychResult.insufficientReason,
     psychStats: psychResult.stats,
@@ -849,7 +851,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=149', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=151', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

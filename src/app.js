@@ -1,3 +1,4 @@
+import { buildConversationProfiles, renderConversationProfiles } from './conversation-profiles.js?v=2';
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
@@ -13,7 +14,7 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=149';
+} from './parser.js?v=151';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
@@ -433,6 +434,26 @@ function moodMeta(s) {
   if (vId === 'chaotic-besties') return { emoji: '⚡', title: 'Fast chaotic bursts', desc: 'Lots of multi-text ping-pong.', fx: ['⚡', '🔥', '😂', '💥'] };
   if (vId === 'solo-vault') return { emoji: '📓', title: 'Personal notebook', desc: 'Reminders, thoughts, and saved links.', fx: ['📓', '✏️', '💭', '✨'] };
   return { emoji: '🤝', title: 'Crisp everyday check-ins', desc: 'Direct back-and-forth with low fluff.', fx: ['🤝', '☕', '✨', '⭐'] };
+}
+
+// Older saved archives may predate the profile cards. Compute once when opened.
+const profileFallbackCache = new WeakMap();
+function renderArchiveProfiles(skel) {
+  if (!skel) return '';
+  const raw = state.parsed?.messages || state.savedArchive?.messages || [];
+  let profiles = skel.conversationProfiles;
+  if (!profiles && raw.length) {
+    profiles = profileFallbackCache.get(skel);
+    if (!profiles) {
+      const names = [skel.meta?.youName, ...(skel.story?.speakers || []).map(p => p.name)];
+      const selected = skel.meta?.partnerFilter;
+      const messages = selected && selected !== 'all'
+        ? raw.filter(m => m.sender === skel.meta.youName || m.sender === selected) : raw;
+      profiles = buildConversationProfiles(messages, names);
+      profileFallbackCache.set(skel, profiles);
+    }
+  }
+  return renderConversationProfiles(profiles || []);
 }
 
 function hydrateArchive(skel, rawMessages = []) {
@@ -2017,6 +2038,7 @@ function renderStory() {
       </div>
     </section>
 
+    ${renderArchiveProfiles(s)}
     ${renderConversationChapters(s.conversationChapters)}
 
     ${(() => {
@@ -3044,6 +3066,7 @@ function renderVerdict() {
       </section>
       </div>
     </div>
+    ${renderArchiveProfiles(s)}
   `;
 }
 
