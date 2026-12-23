@@ -1,7 +1,7 @@
-import { createLocalModel } from './local-model.js?v=136';
+import { createLocalModel } from './local-model.js?v=140';
 import {
   buildReadingPacket, applyReadingSynthesis, buildScenePrompt, buildPerspectivePrompt, applySceneParaphrases,
-} from './reading-synthesis.js?v=136';
+} from './reading-synthesis.js?v=140';
 
 function checkAbort(signal) {
   if (signal?.aborted) throw new DOMException('Reading cancelled.', 'AbortError');

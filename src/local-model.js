@@ -129,7 +129,7 @@ async function createChromeModel({ environment, onProgress, signal }) {
 function createWebLLMModel({ environment, onProgress, signal }) {
   if (!environment.Worker) return Promise.reject(new Error('Web workers are unavailable.'));
   checkSignal(signal);
-  const worker = new environment.Worker(new URL('./local-model-worker.js?v=136', import.meta.url), { type: 'module' });
+  const worker = new environment.Worker(new URL('./local-model-worker.js?v=140', import.meta.url), { type: 'module' });
   let disposed = false;
   let nextId = 0;
   const pending = new Map();

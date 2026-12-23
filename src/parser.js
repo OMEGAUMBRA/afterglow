@@ -1,8 +1,8 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=136';
+import { SCENE_VERSION } from './daily-scenes.js?v=140';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=136';
+import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=140';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -786,7 +786,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=136', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=140', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

@@ -1,8 +1,8 @@
-import { getLocalModelCapabilities } from './local-model.js?v=136';
-import { runLocalReadings } from './local-reading-runner.js?v=136';
-import { addIllustrativeStoryReading } from './story-example-reading.js?v=136';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=136';
-import { buildDailySceneReading } from './reader.js?v=136';
+import { getLocalModelCapabilities } from './local-model.js?v=140';
+import { runLocalReadings } from './local-reading-runner.js?v=140';
+import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=140';
+import { buildDailySceneReading } from './reader.js?v=140';
 import { recoverInstagramNames } from './instagram-names.js';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -13,8 +13,8 @@ import {
   runWorkerBuild,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=136';
-import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=136';
+} from './parser.js?v=140';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=140';
 import {
   generateAfterglowAI,
   buildClipboardPacket,
@@ -22,7 +22,7 @@ import {
   extractJson,
   describeProvider,
 } from './ai-engine.js?v=29';
-import { askOracle } from './oracle.js?v=136';
+import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=29';
 import { initOneko } from './oneko.js?v=119';
 
@@ -304,6 +304,7 @@ const state = {
   localReadingProvider: 'chrome',
   localCapabilities: null,
   localChecking: false,
+  localPanelOpen: !window.matchMedia('(max-width: 640px)').matches,
   aiBusy: false,
   aiStatus: '',
   aiPct: 0,
@@ -2389,9 +2390,12 @@ function renderLocalReadingControls() {
   const busy = state.localReadingBusy;
   const availability = state.localChecking ? 'Checking this browser…' : !caps ? ''
     : `Chrome model · ${caps.chrome}. Browser model · ${caps.webllm ? 'WebGPU detected' : 'WebGPU unavailable'}.`;
-  return `<section class="local-reading-panel" aria-label="On-device personal readings">
-    <div class="scene-kicker">Personal readings</div>
-    <h2>Write the story on this device</h2>
+  return `<details class="local-reading-panel" ${state.localPanelOpen ? 'open' : ''}>
+    <summary class="local-reading-heading">
+      <span><span class="scene-kicker">Personal readings</span><span class="local-reading-title">Write the story on this device</span></span>
+      <span class="local-reading-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="local-reading-content">
     <p>Generate a closer reading of the moments and each person’s perspective. Quotes stay linked to the original chat.</p>
     ${hasMessages ? `
       <div class="local-reading-actions">
@@ -2405,19 +2409,35 @@ function renderLocalReadingControls() {
           <button type="button" class="btn-primary" data-local-run="first" ${!ready ? 'disabled' : ''}>Try one day</button>
           <button type="button" class="btn-secondary" data-local-run="all" ${!ready || !missing ? 'disabled' : ''}>Write remaining days (${missing})</button>`}
       </div>
-      <p class="local-reading-note">Chrome manages its model download. The WebGPU option downloads Qwen 2.5 1.5B and its runtime from Hugging Face, esm.run and GitHub, roughly 1 GB or more. Chat processing stays on this device.</p>
+      <p class="local-reading-note">WebGPU needs roughly 1 GB or more on first use. Chat processing stays on this device.</p>
+      <details class="local-model-details">
+        <summary>Model and download details</summary>
+        <p>Chrome manages its model download. WebGPU downloads Qwen 2.5 1.5B and its runtime from Hugging Face, esm.run and GitHub. Availability depends on your browser and device.</p>
+      </details>
       <p class="local-reading-note">${esc(availability)} ${!caps && !state.localChecking ? '<button type="button" class="btn-xs" data-local-check>Check availability</button>' : ''}</p>
       ${state.localReadingStatus ? `<p id="local-reading-status" role="status" class="local-reading-status">${esc(state.localReadingStatus)}</p>` : '<p id="local-reading-status" role="status" class="local-reading-status"></p>'}
       <progress id="local-reading-progress" max="1" value="${state.localReadingProgress}" ${busy ? '' : 'hidden'}></progress>
     ` : '<p class="local-reading-note">Import the original chat to write new readings. Saved summaries remain available.</p>'}
-  </section>`;
+    </div>
+  </details>`;
 }
 
 function localDayButton(day) {
-  if (!state.parsed?.messages?.length) return '';
+  if (!state.parsed?.messages?.length || !isLocalProviderReady()) return '';
   return state.localReadingBusy && state.localReadingDate === day.date
     ? '<button type="button" class="btn-xs" data-local-stop>Stop writing</button>'
     : `<button type="button" class="btn-xs" data-local-day="${esc(day.date)}" ${state.localReadingBusy || !isLocalProviderReady() ? 'disabled' : ''}>${day.synthesis?.source === 'local-model' ? 'Rewrite reading' : 'Try a personal reading'}</button>`;
+}
+
+function renderMobileReadingProgress() {
+  if (!state.localReadingBusy) return '';
+  return `<aside class="mobile-reading-progress" aria-label="Personal reading progress">
+    <div class="mobile-reading-progress-copy">
+      <span id="mobile-reading-status" role="status">${esc(state.localReadingStatus)}</span>
+      <progress id="mobile-reading-progress" max="1" value="${state.localReadingProgress}" aria-label="Reading progress"></progress>
+    </div>
+    <button type="button" data-local-stop>Stop</button>
+  </aside>`;
 }
 
 function isLocalProviderReady() {
@@ -2538,6 +2558,10 @@ async function startLocalReading(selection) {
         const bar = document.getElementById('local-reading-progress');
         if (label) label.textContent = state.localReadingStatus;
         if (bar) bar.value = state.localReadingProgress;
+        const mobileLabel = document.getElementById('mobile-reading-status');
+        const mobileBar = document.getElementById('mobile-reading-progress');
+        if (mobileLabel) mobileLabel.textContent = state.localReadingStatus;
+        if (mobileBar) mobileBar.value = state.localReadingProgress;
       },
       onDay(updated) {
         if (state.skeleton !== target || controller.signal.aborted) return;
@@ -2636,7 +2660,7 @@ function renderTimeline() {
               <span class="mood-big-emoji" aria-hidden="true">${mm.emoji}</span>
               <span><strong>${esc(mm.title)}</strong> — ${esc(mm.desc)}</span>
             </div>
-            <div class="mode-strip">
+            <div class="mode-strip desktop-timeline-modes">
               ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
             </div>
           </div>
@@ -2645,6 +2669,21 @@ function renderTimeline() {
               <span class="ripcord-ring">↻</span>
               <span class="ripcord-lbl">Surprise day</span>
             </button>
+          </div>
+        </div>
+        <div class="mobile-timeline-tools">
+          <div class="mobile-timeline-actions">
+            ${s.days[0] ? `<button type="button" class="mobile-read-days" data-jump="${esc(s.days[0].date)}">Read first day ↓</button>` : ''}
+            <button type="button" class="mobile-surprise" data-mobile-surprise>↻ Surprise</button>
+          </div>
+          <div class="mobile-timeline-secondary">
+            <details class="mobile-mode-picker">
+              <summary>Chat type · ${esc(modes.find(([id]) => id === activeMode)?.[1] || 'Auto')}</summary>
+              <div class="mode-strip">
+                ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+              </div>
+            </details>
+            <button type="button" class="mobile-ask-muse" data-mobile-ask-muse>✦ Ask Muse</button>
           </div>
         </div>
         <p class="card-sub" style="margin-top:12px;color:var(--text);opacity:.9;max-width:740px">Read the moments as they unfolded. Open any quote to see the surrounding conversation.</p>
@@ -2929,6 +2968,7 @@ function renderVerdict() {
             <span class="verdict-kicker" style="opacity:.82">${esc(v.themeLabel)} vibe</span>
           </div>
           <div class="row-gap">
+            <button type="button" class="mobile-ask-muse mobile-inline-muse" data-mobile-ask-muse>✦ Ask Muse</button>
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
               : `<button type="button" class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
@@ -3003,6 +3043,7 @@ function renderQuiz() {
     <header class="quiz-page-head">
       <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · Just for Fun</div>
       <h1 class="wrapped-title" style="font-size:clamp(28px,3.8vw,40px)">Chat Quiz &amp; Check-In</h1>
+      <button type="button" class="mobile-ask-muse mobile-inline-muse" data-mobile-ask-muse>✦ Ask Muse</button>
     </header>
 
     <div class="quiz-layout">
@@ -3137,6 +3178,10 @@ function bindDashboardEvents() {
     });
   }
   if (state.tab === 'timeline' && !state.localCapabilities && !state.localChecking) checkLocalCapabilities();
+  const localPanel = appEl.querySelector('.local-reading-panel');
+  if (localPanel) localPanel.ontoggle = () => {
+    if (localPanel.isConnected) state.localPanelOpen = localPanel.open;
+  };
   appEl.querySelectorAll('[data-local-run]').forEach(btn => { btn.onclick = () => startLocalReading(btn.dataset.localRun); });
   appEl.querySelectorAll('[data-local-day]').forEach(btn => { btn.onclick = () => startLocalReading(btn.dataset.localDay); });
   appEl.querySelectorAll('[data-local-stop]').forEach(btn => { btn.onclick = () => state.localReadingAbort?.abort(); });
@@ -3200,6 +3245,8 @@ function bindDashboardEvents() {
     });
   }
 
+  appEl.querySelector('[data-mobile-surprise]')?.addEventListener('click', () => document.getElementById('ripcord-btn')?.click());
+  appEl.querySelectorAll('[data-mobile-ask-muse]').forEach(btn => btn.addEventListener('click', () => museFab?.click()));
   document.getElementById('ripcord-btn')?.addEventListener('click', () => {
     const days = state.skeleton?.days || [];
     if (!days.length) return;
@@ -3391,6 +3438,11 @@ function bindDashboardEvents() {
 
   // Quote & Moment drawers
   appEl.querySelectorAll('.q-chip').forEach((btn) => {
+    const drawerId = `qctx-${btn.dataset.qdate}`;
+    if (document.getElementById(drawerId)) {
+      btn.setAttribute('aria-controls', drawerId);
+      btn.setAttribute('aria-expanded', 'false');
+    }
     btn.onclick = () => {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.qdate);
       const drawer = document.getElementById(`qctx-${btn.dataset.qdate}`);
@@ -3400,18 +3452,35 @@ function bindDashboardEvents() {
       if (!msgs.length) return;
       if (drawer.dataset.openKey === key && !drawer.classList.contains('hidden')) {
         drawer.classList.add('hidden');
+        appEl.querySelectorAll(`.q-chip[aria-controls="${drawerId}"]`).forEach(el => el.setAttribute('aria-expanded', 'false'));
         return;
       }
+      appEl.querySelectorAll(`.q-chip[aria-controls="${drawerId}"]`).forEach(el => el.setAttribute('aria-expanded', 'false'));
       drawer.dataset.openKey = key;
       const youName = state.skeleton?.meta?.youName || 'You';
-      drawer.innerHTML = msgs.map((m) => `
+      drawer.innerHTML = `<div class="ctx-toolbar"><strong>Conversation context</strong><button type="button" class="ctx-close">Close</button></div>` + msgs.map((m) => `
         <div class="ctx-bubble ${m.sender === youName || m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
           <div class="ctx-meta">${esc(m.sender)} · ${esc(m.time)}</div>
           <div>${esc(m.text)}</div>
         </div>
       `).join('');
+      const phone = window.matchMedia('(max-width: 640px)').matches;
+      if (phone) {
+        const anchor = btn.closest('p, .scene-quotes, .scene-person, .scene-item');
+        if (anchor && !anchor.contains(drawer)) anchor.after(drawer);
+      }
+      drawer.querySelector('.ctx-close').onclick = () => {
+        drawer.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.focus({ preventScroll: true });
+      };
       drawer.classList.remove('hidden');
-      drawer.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      btn.setAttribute('aria-expanded', 'true');
+      if (phone) {
+        const hit = drawer.querySelector('.ctx-bubble.hit');
+        if (hit) drawer.scrollTop += hit.getBoundingClientRect().top - drawer.getBoundingClientRect().top - 48;
+      }
+      drawer.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
     };
   });
 
@@ -3661,7 +3730,7 @@ function render() {
   else if (state.tab === 'quiz') viewHtml = renderQuiz();
   else viewHtml = renderOracle();
 
-  appEl.innerHTML = `<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>`;
+  appEl.innerHTML = `<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>${state.tab === 'timeline' ? renderMobileReadingProgress() : ''}`;
 
   if (state.tab === 'timeline') {
     buildDayLineGraph(document.getElementById('day-line-graph'), s.days);

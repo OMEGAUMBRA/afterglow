@@ -1,5 +1,5 @@
-import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=136';
-import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=136';
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=140';
+import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=140';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
   buildArchivePsychology,
@@ -10,7 +10,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=136';
+} from './psych-engine.js?v=140';
 
 const STOP = STOP_WORDS;
 

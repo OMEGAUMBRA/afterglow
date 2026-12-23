@@ -1,5 +1,5 @@
 // An explicitly labeled, hand-written illustration for the fictional story sample.
-import { buildReadingPacket, validateReadingSynthesis, applyReadingSynthesis } from './reading-synthesis.js?v=136';
+import { buildReadingPacket, validateReadingSynthesis, applyReadingSynthesis } from './reading-synthesis.js?v=140';
 
 export function addIllustrativeStoryReading(skeleton, messages) {
   const day = skeleton?.days?.find(d => d.date === '2026-05-02');
