@@ -1,9 +1,9 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=149';
-import { buildDailySceneReading } from './reader.js?v=149';
-import { recoverInstagramNames } from './instagram-names.js';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=152';
+import { buildDailySceneReading } from './reader.js?v=152';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=152';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
   parseUploadedFiles,
@@ -17,7 +17,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=151';
+} from './parser.js?v=152';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
@@ -1021,6 +1021,19 @@ async function handleFiles(fileList) {
 }
 
 async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
+  if (state.parsed?.messages?.length && (isInstagramPlaceholder(youName) || isInstagramPlaceholder(partnerName))) {
+    const recovery = recoverInstagramNames(state.parsed.messages);
+    if (recovery.suggestions.length) {
+      const lookup = (name) => {
+        const key = String(name || '').normalize('NFKC').trim().toLocaleLowerCase();
+        return recovery.suggestions.find((x) => String(x.original || '').normalize('NFKC').trim().toLocaleLowerCase() === key)?.name || name;
+      };
+      state.parsed.messages = recovery.messages;
+      youName = lookup(youName);
+      partnerName = lookup(partnerName);
+      state.participants = detectParticipants(state.parsed.messages);
+    }
+  }
   state.modeOverride = 'auto';
   state.partnerFilter = 'all';
   state.timelineLimit = 25;
@@ -1646,16 +1659,23 @@ function renderLanding() {
     e.stopPropagation();
     if (!state.savedArchive?.skeleton) return;
     let rawMsgs = state.savedArchive.messages || [];
+    const oldMeta = state.savedArchive.skeleton.meta || {};
+    const hasPlaceholder = isInstagramPlaceholder(oldMeta.youName) || isInstagramPlaceholder(oldMeta.partnerName);
+    if (!rawMsgs.length && hasPlaceholder && state.savedArchive.ensureAllLoaded) {
+      try { rawMsgs = await state.savedArchive.ensureAllLoaded(); } catch { rawMsgs = []; }
+    }
     let namesRecovered = false;
     const recovery = recoverInstagramNames(rawMsgs);
     if (recovery.suggestions.length) {
-      const old = state.savedArchive.skeleton.meta;
-      const lookup = name => recovery.suggestions.find(x => x.original === name)?.name || name;
+      const lookup = (name) => {
+        const key = String(name || '').normalize('NFKC').trim().toLocaleLowerCase();
+        return recovery.suggestions.find((x) => String(x.original || '').normalize('NFKC').trim().toLocaleLowerCase() === key)?.name || name;
+      };
       try {
         const rebuilt = await runWorkerBuild({ messages: recovery.messages,
-          youName: lookup(old.youName), partnerName: lookup(old.partnerName),
-          modeOverride: old.modeOverride || 'auto', partnerFilter: 'all',
-          phraseOverrides: old.phraseOverrides || {} });
+          youName: lookup(oldMeta.youName), partnerName: lookup(oldMeta.partnerName),
+          modeOverride: oldMeta.modeOverride || 'auto', partnerFilter: 'all',
+          phraseOverrides: oldMeta.phraseOverrides || {} });
         rawMsgs = recovery.messages;
         state.savedArchive.skeleton = rebuilt;
         state.savedArchive.messages = rawMsgs;
@@ -2595,8 +2615,9 @@ function renderGroundedReading(day) {
   }
   return `<section class="scene-reading" aria-label="Source-linked conversation reading">
     <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Source-linked · tap a quote</span></div>
-    <div class="grounded-passages">${(r.takeaways || []).map(t => `<p>${inline(t.text)} ${references(t.evidenceIds)}</p>`).join('')}</div>
-    <details class="scene-perspectives"><summary>Read by person</summary>
+    ${r.summary ? `<p class="scene-summary">${inline(r.summary)}</p>` : ''}
+    ${(r.takeaways?.length > 1) ? `<div class="grounded-passages">${r.takeaways.map(t => `<p>${inline(t.text)} ${references(t.evidenceIds)}</p>`).join('')}</div>` : ''}
+    <details class="scene-perspectives" open><summary>Read by person</summary>
       ${(r.perspectives || []).map(p => `<div class="scene-person"><strong>${esc(p.sender)}</strong><p>${inline(p.text)}</p></div>`).join('')}
     </details>
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>

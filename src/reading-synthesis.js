@@ -1,8 +1,8 @@
 // Local narrative synthesis. Model output is accepted only with resolvable evidence IDs.
 // Evidence is drawn from the source messages and never authored by the model.
-import { buildDailyScenes } from './daily-scenes.js';
+import { buildDailyScenes, isMetaNoiseText, scoreMessageSubstance, FILLER_RE } from './daily-scenes.js';
 
-export const SYNTHESIS_VERSION = 1;
+export const SYNTHESIS_VERSION = 2;
 const MAX_EVIDENCE = 16;
 const MAX_TEXT = 260;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -13,7 +13,7 @@ const textPart = s => {
   const cut = head.lastIndexOf(' ');
   return cut > MAX_TEXT * .7 ? head.slice(0, cut) : head;
 };
-const isText = m => m && !m.isMediaOnly && typeof m.sender === 'string' && m.sender.trim() && clean(m.text).length >= 3;
+const isText = m => m && !m.isMediaOnly && typeof m.sender === 'string' && m.sender.trim() && !isMetaNoiseText(m.text) && clean(m.text).length >= 3;
 const mins = s => { const [h, m] = String(s || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const shortTopic = s => clean(s).slice(0, 70);
 
@@ -52,12 +52,27 @@ export function buildReadingPacket(day = {}, messages = [], { youName = '', part
       if (n >= 0 && n < rows.length && Math.abs(mins(rows[n].message.time) - mins(rows[i].message.time)) <= 30) add(n);
     }
   }
-  // Spread remaining evidence over the day, including sparse days in full.
+  // Spread remaining evidence over the day, preferring substantive messages over 1-word filler.
   if (rows.length <= MAX_EVIDENCE) for (let i = 0; i < rows.length; i++) add(i);
   else {
-    const slots = MAX_EVIDENCE - chosen.size;
-    for (let n = 0; n < slots; n++) add(Math.round(n * (rows.length - 1) / Math.max(1, slots - 1)));
-    for (let i = 0; chosen.size < MAX_EVIDENCE && i < rows.length; i++) add(i);
+    const scored = rows.map((r, i) => ({ i, sender: r.message.sender, s: scoreMessageSubstance(r.message.text) }));
+    const speakers = [...new Set(rows.map(r => r.message.sender))];
+    // Guarantee each speaker up to 3 highest-substance lines across the day first
+    for (const sp of speakers) {
+      const own = scored.filter(x => x.sender === sp && !chosen.has(x.i)).sort((a, b) => b.s - a.s || a.i - b.i);
+      for (const pick of own.slice(0, 3)) add(pick.i);
+    }
+    // Fill remaining slots with the strongest messages spread across opening/middle/late thirds
+    for (let t = 0; t < 3 && chosen.size < MAX_EVIDENCE; t++) {
+      const lo = Math.floor((t * rows.length) / 3);
+      const hi = Math.floor(((t + 1) * rows.length) / 3);
+      const slice = scored.slice(lo, hi).filter(x => !chosen.has(x.i)).sort((a, b) => b.s - a.s || a.i - b.i);
+      for (const pick of slice.slice(0, 2)) add(pick.i);
+    }
+    for (const pick of scored.slice().sort((a, b) => b.s - a.s || a.i - b.i)) {
+      if (chosen.size >= MAX_EVIDENCE) break;
+      add(pick.i);
+    }
   }
   const sorted = [...chosen].sort((a, b) => a - b);
   const idByIndex = new Map(sorted.map((i, n) => [i, `E${n + 1}`]));
@@ -265,20 +280,102 @@ function describeEvent(event, byId) {
   return lead + refs.map(describe).join(' ');
 }
 
+function dayPeriodLabel(hhmm) {
+  const h = Number(String(hhmm || '00:00').split(':')[0]) || 0;
+  if (h < 5) return 'late night';
+  if (h < 12) return 'the morning';
+  if (h < 17) return 'the afternoon';
+  if (h < 21) return 'the evening';
+  return 'night';
+}
+
+function toneCue(text) {
+  if (/\b(?:sorry|my bad|maaf|didn'?t mean)\b/i.test(text)) return 'trying to clear the air';
+  if (/\b(?:exhausted|tired|drained|burnt?\s*out|rough day|thak\w*|neend|sleepy)\b/i.test(text)) return 'sharing how drained they felt';
+  if (/\b(?:didn'?t even call|call me back|missed call|phone utha)\b/i.test(text)) return 'bringing up a missed call';
+  if (/\b(?:hurt|upset|ignored|annoying|angry|gussa|naraz|bura)\b/i.test(text)) return 'reacting with frustration or support';
+  if (/\b(?:love|miss|proud|cute|sweet|pyaar|yaad|thank|grateful|appreciate)\b/i.test(text)) return 'bringing warmth';
+  if (/\b(?:meet|plan|weekend|tomorrow|ticket|watch|go|dinner|lunch|order|kal)\b/i.test(text)) return 'checking on plans';
+  if (/[?？]\s*$/.test(text)) return 'checking in with a question';
+  if (/[😂🤣💀]|\b(?:haha|lol|lmao|joke|funny)\b/i.test(text)) return 'keeping things playful';
+  return 'sharing an update';
+}
+
+function pickSubstantive(list, limit = 3) {
+  const nonFiller = list.filter(e => !isMetaNoiseText(e.text) && !FILLER_RE.test(clean(e.text)));
+  const pool = nonFiller.length ? nonFiller : list.filter(e => !isMetaNoiseText(e.text));
+  if (pool.length <= limit) return pool;
+  const ranked = pool.slice().sort((a, b) => scoreMessageSubstance(b.text) - scoreMessageSubstance(a.text) || a.dayIndex - b.dayIndex);
+  return ranked.slice(0, limit).sort((a, b) => a.dayIndex - b.dayIndex);
+}
+
 export function buildFallbackReading(packet) {
   const byId = new Map(packet.evidence.map(e => [e.id, e]));
+  const allEv = packet.evidence.filter(e => !isMetaNoiseText(e.text));
   const events = packet.events.filter(e => e.evidenceIds.length).slice(0, 5);
-  if (!events.length && packet.evidence.length) events.push({ kind: 'snapshot', topic: '', evidenceIds: [packet.evidence[0].id] });
+  if (!events.length && allEv.length) {
+    const lead = pickSubstantive(allEv, 2);
+    events.push({ kind: 'snapshot', topic: '', evidenceIds: lead.map(e => e.id) });
+  }
   const takeaways = events.map(e => ({ text: describeEvent(e, byId), evidenceIds: e.evidenceIds })).filter(t => t.text);
-  const summary = takeaways.slice(0, 3).map(t => t.text).join(' ') || 'There were no text messages available to read for this day.';
-  const summaryEvidenceIds = [...new Set(takeaways.slice(0, 3).flatMap(t => t.evidenceIds))];
+
+  // Elaborated, chronological story summary (never just repeated "X wrote at HH:MM"!)
+  let summary = '';
+  if (!allEv.length) {
+    summary = 'There were no readable text messages on this day (only media or system notices).';
+  } else {
+    const first = allEv[0];
+    const last = allEv[allEv.length - 1];
+    const qCount = allEv.filter(e => /[?？]/.test(e.text)).length;
+    const span = first.time && last.time && first.time !== last.time
+      ? `from ${first.time} into ${last.time} (${dayPeriodLabel(first.time)} through ${dayPeriodLabel(last.time)})`
+      : `around ${first.time} (${dayPeriodLabel(first.time)})`;
+    const opener = `${packet.participants.length > 1 ? packet.participants.join(' and ') : first.sender} traded messages ${span}.`;
+    const arcBeats = takeaways.slice(0, 3).map((t, i) => {
+      if (i === 0) return t.text;
+      return i === 1 ? `As the thread moved on, ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}` : `Later, ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}`;
+    }).join(' ');
+    const closingLine = qCount >= 2
+      ? ` The back-and-forth stayed conversational, with ${qCount} questions keeping the energy moving.`
+      : first.time !== last.time && Number(String(last.time).split(':')[0]) >= 22
+        ? ` The conversation carried late into the night, wrapping up around ${last.time}.`
+        : '';
+    summary = `${opener} ${arcBeats}${closingLine}`.trim();
+  }
+  const summaryEvidenceIds = [...new Set([...takeaways.slice(0, 3).flatMap(t => t.evidenceIds), ...(allEv[0] ? [allEv[0].id] : [])])].slice(0, 6);
+
+  // Elaborated per-person mini-narratives using substantive, filler-free quotes + nearby turns
   const perspectives = packet.participants.map(sender => {
-    const own = packet.evidence.filter(e => e.sender === sender).slice(0, 3);
-    if (!own.length) return null;
-    const text = own.map(e => `${sender} ${/[?？]\s*$/.test(e.text) ? 'asked' : 'wrote'} at ${e.time}, “${e.text.replace(/[“”]/g, '"')}”${/[.!?？]$/.test(e.text) ? '' : '.'}`).join(' ');
-    return { sender, text, evidenceIds: own.map(e => e.id) };
+    const ownAll = allEv.filter(e => e.sender === sender);
+    if (!ownAll.length) return null;
+    const own = pickSubstantive(ownAll, 3);
+    const quoteLine = (e) => `“${e.text.replace(/[“”]/g, '"')}”`;
+    const first = own[0];
+    const qCnt = ownAll.filter(e => /[?？]/.test(e.text)).length;
+    const sentences = [];
+    sentences.push(
+      `${sender} stepped in around ${first.time} (${dayPeriodLabel(first.time)}), ${toneCue(first.text)} with ${quoteLine(first)}${/[.!?？]$/.test(first.text) ? '' : '.'}`
+    );
+    if (own[1]) {
+      const m1 = own[1];
+      const connector = own.length === 2 ? 'Later in the thread' : 'Midway through';
+      sentences.push(
+        `${connector} at ${m1.time}, ${sender} followed up by ${toneCue(m1.text)} — ${quoteLine(m1)}${/[.!?？]$/.test(m1.text) ? '' : '.'}`
+      );
+    }
+    if (own[2]) {
+      const m2 = own[2];
+      sentences.push(
+        `By ${m2.time}, ${sender} rounded out their side with ${quoteLine(m2)}${/[.!?？]$/.test(m2) ? '' : '.'}`
+      );
+    }
+    if (qCnt >= 1) {
+      sentences.push(`Across these moments, ${sender} kept checking in with ${qCnt === 1 ? 'a question' : `${qCnt} questions`}.`);
+    }
+    return { sender, text: sentences.join(' '), evidenceIds: own.map(e => e.id) };
   }).filter(Boolean);
-  const moments = [...new Set(takeaways.flatMap(t => t.evidenceIds))].slice(0, 8).map(id => ({ id }));
+
+  const moments = [...new Set([...takeaways.flatMap(t => t.evidenceIds), ...pickSubstantive(allEv, 4).map(e => e.id)])].slice(0, 8).map(id => ({ id }));
   return attached(packet, { summary, summaryEvidenceIds, perspectives, takeaways, moments }, 'local-rules');
 }
 

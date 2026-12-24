@@ -1,12 +1,34 @@
 // Evidence-linked daily scenes. Every quotation points to an original message index.
 import { stripUrls } from './url-utils.js';
-export const SCENE_VERSION = 2;
+export const SCENE_VERSION = 3;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const short = s => {
   const t = clean(s);
-  return t.length <= 120 ? t : t.slice(0, 117).replace(/\s+\S*$/, '') + '…';
+  return t.length <= 140 ? t : t.slice(0, 137).replace(/\s+\S*$/, '') + '…';
 };
-const usable = m => m && !m.isMediaOnly && stripUrls(m.text).length >= 5 && m.sender;
+export const META_NOISE_RE = /^(?:.+?\s+sent an attachment\.?|you sent an attachment\.?|liked a message|reacted\s+.+?\s+to your message|unsent a message|this message was deleted|you deleted this message|messages and calls are end-to-end encrypted\.?|missed (?:a )?(?:voice|video|audio) call|started a (?:voice|video|audio) call|(?:voice|video|audio) call|audio call ended|video call ended|call ended|\[?(?:sticker|media|image|video|audio|voice note)\s*(?:omitted)?\]?|<media omitted>|null)$/i;
+export const FILLER_RE = /^(?:yeah?|yep|yup|nope|no+|nah+|ok(?:ay)?|k+|kk+|hm+|hmm+|ha+|haa+n?|accha|acha|theek|thik|very|same|cmon|come on|lol+|lmao+|bro|dude|bruh|fr+|tbh|omg|damn|oof|wow|nice|cool|good|great|true|fair|idk|ikr|brb|gtg|gn|gm|bye|pls|plz|ty|tnx|thanks|np|in existing|maybe|sure|right|wait|oh+|ah+|ugh+)\W*$/i;
+export function isMetaNoiseText(text) {
+  const t = clean(text);
+  return !t || META_NOISE_RE.test(t) || /\bsent an attachment\.?$/i.test(t) || /^reacted\b.+\bto your message$/i.test(t);
+}
+export function scoreMessageSubstance(text) {
+  const t = stripUrls(clean(text));
+  if (isMetaNoiseText(t) || t.length < 4) return -10;
+  const words = t.split(/\s+/).filter(Boolean);
+  if (FILLER_RE.test(t)) return -2;
+  let score = 0;
+  if (t.length >= 28 && t.length <= 200) score += 4;
+  else if (t.length >= 16) score += 2.2;
+  else if (t.length >= 10) score += 0.8;
+  else score -= 0.5;
+  score += Math.min(3, Math.max(0, words.length - 2) * 0.45);
+  if (/[?？]/.test(t)) score += 1.6;
+  if (/[!！]/.test(t)) score += 0.6;
+  if (/\b(?:love|miss|sorry|hurt|upset|happy|excited|proud|scared|tired|exhausted|remember|call|meet|plan|movie|song|food|dinner|lunch|chai|coffee|exam|work|home|sleep|night|tomorrow|today|weekend|please|always|never|feel|felt|wish|promise|trust|angry|mad|annoying|funny|laugh|crazy|wait|yaar|pyaar|bura|gussa|thak|neend|khana|ghar|padhai|kal|abhi|baat|samajh|dil|kya|kyun|kab|kaun)\b/i.test(t)) score += 1.8;
+  return score;
+}
+const usable = m => m && !m.isMediaOnly && !isMetaNoiseText(m.text) && stripUrls(m.text).length >= 5 && m.sender;
 const minutes = t => { const [h, m] = String(t || '').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
 const named = [
   ['Chainsaw Man', /\b(?:chainsaw\s+man|csm)\b/i],
@@ -54,7 +76,7 @@ const rules = [
     re: /\b(?:when i was (?:\d+|a kid|younger|in (?:school|class))|i used to|my (?:ex|sister|brother|mom|dad|family|friend) (?:was|is|said|told|called)|i(?:'ve| have) (?:been|never)|i was (?:\d+|in (?:school|class)))\b/i,
     lead: 'shared something about their own experience' },
   { kind: 'identity', title: 'Names take shape', score: 6,
-    re: /\b(?:my name is|call me|your name is|your name (?:sounds|is) (?:cute|nicer|better)|(?:name|nickname) (?:you|me)|save (?:my|your) name)\b/i,
+    re: /\b(?:my name is|call me (?!back\b|when\b|later\b|if\b|at\b|on\b|right\b|soon\b|tonight\b|tomorrow\b|today\b|again\b|please\b|pls\b|once\b)|your name is|your name (?:sounds|is) (?:cute|nicer|better)|(?:name|nickname) (?:you|me)|save (?:my|your) name)\b/i,
     lead: 'talked about names or nicknames' },
   { kind: 'plan', title: 'A plan enters the chat', score: 4,
     re: /\b(?:let'?s (?:meet|go|watch|grab)|(?:want to|wanna) (?:meet|go|watch)|meet (?:at|tomorrow|on)|kal mil\w*|chalo (?:mil|chalte)|book (?:the )?tickets)\b/i,

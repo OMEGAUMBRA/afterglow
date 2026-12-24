@@ -1,7 +1,7 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=149';
+import { SCENE_VERSION } from './daily-scenes.js?v=152';
 import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 export { URL_RE, stripUrls, isLinkOnlyText };
-import { recoverInstagramNames } from './instagram-names.js';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=152';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
 import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=149';
@@ -322,6 +322,7 @@ export function parseInstagramJson(jsonItems) {
   rawMsgs.sort((a, b) => a.ts - b.ts);
   const messages = rawMsgs.map(({ ts, ...rest }) => rest);
   const metadata = list.filter(Boolean).map(data => ({
+    title: data.title ? decodeMetaText(data.title) : '',
     participants: Array.isArray(data.participants)
       ? data.participants.map(p => ({ name: decodeMetaText(typeof p === 'string' ? p : p?.name || '') }))
       : []
@@ -761,6 +762,19 @@ function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
 }
 
 export function buildSkeleton(allMessages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {}) {
+  if (isInstagramPlaceholder(youName) || isInstagramPlaceholder(partnerName) || allMessages.some((m) => isInstagramPlaceholder(m?.sender))) {
+    const recovery = recoverInstagramNames(allMessages);
+    if (recovery.suggestions.length) {
+      allMessages = recovery.messages;
+      const lookup = (name) => {
+        const key = String(name || '').normalize('NFKC').trim().toLocaleLowerCase();
+        return recovery.suggestions.find((x) => String(x.original || '').normalize('NFKC').trim().toLocaleLowerCase() === key)?.name || name;
+      };
+      youName = lookup(youName);
+      partnerName = lookup(partnerName);
+      if (partnerFilter && partnerFilter !== 'all') partnerFilter = lookup(partnerFilter);
+    }
+  }
   const speakers = detectParticipants(allMessages).map((p) => ({
     name: p.name,
     count: p.count,
@@ -999,7 +1013,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
   if (typeof globalThis.Worker !== 'function') return fallback();
   return new Promise((resolve, reject) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=151', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=152', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
@@ -1028,7 +1042,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=151', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=152', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
