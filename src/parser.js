@@ -1,7 +1,7 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=152';
+import { SCENE_VERSION } from './daily-scenes.js?v=153';
 import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 export { URL_RE, stripUrls, isLinkOnlyText };
-import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=152';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=153';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
 import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=149';
@@ -472,8 +472,167 @@ export function createLazyMediaIndex(zipEntries = {}, allowedPrefix = '') {
 }
 
 const MAX_UPLOAD_BYTES = 120 * 1024 * 1024;
+const MAX_LARGE_ZIP_BYTES = 2 * 1024 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 5000;
 const MAX_ZIP_UNCOMPRESSED_BYTES = 150 * 1024 * 1024;
+
+function zipMimeType(name) {
+  const lower = String(name || '').toLowerCase();
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg';
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.mp4')) return 'video/mp4';
+  if (lower.endsWith('.mov')) return 'video/quicktime';
+  if (lower.endsWith('.json')) return 'application/json';
+  if (lower.endsWith('.txt')) return 'text/plain';
+  return 'application/octet-stream';
+}
+
+async function inflateRawStream(stream) {
+  if (typeof DecompressionStream === 'undefined') {
+    throw new Error('This browser cannot stream-decompress large .zip files. Export without media.');
+  }
+  return stream.pipeThrough(new DecompressionStream('deflate-raw'));
+}
+
+export async function readZipDirectory(file) {
+  if (!file || typeof file.slice !== 'function') {
+    throw new Error('Streaming .zip reading is unavailable for this file.');
+  }
+  const size = file.size;
+  if (size < 22) throw new Error(`"${file.name}" is not a valid .zip archive.`);
+  const tailLen = Math.min(size, 65557);
+  const tailBuf = new Uint8Array(await file.slice(size - tailLen, size).arrayBuffer());
+  const tailView = new DataView(tailBuf.buffer, tailBuf.byteOffset, tailBuf.byteLength);
+
+  let eocdPos = -1;
+  for (let i = tailBuf.length - 22; i >= 0; i--) {
+    if (tailView.getUint32(i, true) === 0x06054b50) {
+      const commentLen = tailView.getUint16(i + 20, true);
+      if (i + 22 + commentLen === tailBuf.length) {
+        eocdPos = i;
+        break;
+      }
+    }
+  }
+  if (eocdPos < 0) throw new Error(`"${file.name}" is not a valid .zip archive (missing central directory).`);
+
+  const totalEntries = tailView.getUint16(eocdPos + 10, true);
+  const cdSize = tailView.getUint32(eocdPos + 12, true);
+  const cdOffset = tailView.getUint32(eocdPos + 16, true);
+  if (totalEntries === 0xffff || cdSize === 0xffffffff || cdOffset === 0xffffffff) {
+    throw new Error('ZIP64 archives are not supported yet. Export the chat without media.');
+  }
+  if (totalEntries > MAX_ZIP_ENTRIES) {
+    throw new Error(`Archive contains too many files (${totalEntries} > ${MAX_ZIP_ENTRIES}). Export without media.`);
+  }
+  if (cdOffset + cdSize > size) {
+    throw new Error(`"${file.name}" appears truncated or corrupted.`);
+  }
+
+  const cdBuf = new Uint8Array(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer());
+  const cdView = new DataView(cdBuf.buffer, cdBuf.byteOffset, cdBuf.byteLength);
+  const decoder = new TextDecoder('utf-8');
+  const files = {};
+  let pos = 0;
+
+  for (let i = 0; i < totalEntries && pos + 46 <= cdBuf.length; i++) {
+    if (cdView.getUint32(pos, true) !== 0x02014b50) break;
+    const method = cdView.getUint16(pos + 10, true);
+    const compSize = cdView.getUint32(pos + 20, true);
+    const uncompSize = cdView.getUint32(pos + 24, true);
+    const nameLen = cdView.getUint16(pos + 28, true);
+    const extraLen = cdView.getUint16(pos + 30, true);
+    const commentLen = cdView.getUint16(pos + 32, true);
+    const localHeaderOffset = cdView.getUint32(pos + 42, true);
+    const name = decoder.decode(cdBuf.subarray(pos + 46, pos + 46 + nameLen));
+    pos += 46 + nameLen + extraLen + commentLen;
+    if (!name) continue;
+    const dir = name.endsWith('/');
+
+    const getDataRange = async () => {
+      const hdr = new Uint8Array(await file.slice(localHeaderOffset, localHeaderOffset + 30).arrayBuffer());
+      const hv = new DataView(hdr.buffer, hdr.byteOffset, hdr.byteLength);
+      if (hdr.length < 30 || hv.getUint32(0, true) !== 0x04034b50) {
+        throw new Error(`Corrupted .zip entry: ${name}`);
+      }
+      const lNameLen = hv.getUint16(26, true);
+      const lExtraLen = hv.getUint16(28, true);
+      const start = localHeaderOffset + 30 + lNameLen + lExtraLen;
+      return { start, end: start + compSize };
+    };
+
+    const makeStream = async () => {
+      const { start, end } = await getDataRange();
+      const rawSlice = file.slice(start, end);
+      if (method === 0) return rawSlice.stream();
+      if (method === 8) return inflateRawStream(rawSlice.stream());
+      throw new Error(`Unsupported compression method (${method}) for ${name}.`);
+    };
+
+    const readBytes = async () => {
+      const { start, end } = await getDataRange();
+      const rawSlice = file.slice(start, end);
+      if (method === 0) return new Uint8Array(await rawSlice.arrayBuffer());
+      if (method === 8) {
+        const inflated = await inflateRawStream(rawSlice.stream());
+        return new Uint8Array(await new Response(inflated).arrayBuffer());
+      }
+      throw new Error(`Unsupported compression method (${method}) for ${name}.`);
+    };
+
+    files[name] = {
+      dir,
+      _data: { uncompressedSize: uncompSize },
+      async async(type) {
+        if (type === 'blob') {
+          const mime = zipMimeType(name);
+          if (method === 0) {
+            const { start, end } = await getDataRange();
+            return file.slice(start, end, mime);
+          }
+          const bytes = await readBytes();
+          return new Blob([bytes], { type: mime });
+        }
+        const bytes = await readBytes();
+        if (type === 'string') return decoder.decode(bytes);
+        return bytes;
+      },
+      internalStream() {
+        const listeners = { data: [], error: [], end: [] };
+        let started = false;
+        const api = {
+          on(evt, fn) {
+            if (listeners[evt]) listeners[evt].push(fn);
+            return api;
+          },
+          resume() {
+            if (started) return api;
+            started = true;
+            (async () => {
+              try {
+                const stream = await makeStream();
+                const reader = stream.getReader();
+                while (true) {
+                  const { value, done } = await reader.read();
+                  if (done) break;
+                  if (value) for (const fn of listeners.data) fn(value);
+                }
+                for (const fn of listeners.end) fn();
+              } catch (err) {
+                for (const fn of listeners.error) fn(err);
+              }
+            })();
+            return api;
+          },
+        };
+        return api;
+      },
+    };
+  }
+  return { files, streaming: true };
+}
 
 export async function parseFromUrl(url, JSZipLib) {
   const clean = String(url || '').trim();
@@ -497,13 +656,17 @@ export async function parseFromUrl(url, JSZipLib) {
   return parseUploadedFiles([file], JSZipLib);
 }
 
-export async function validateUploadFile(file, { allowLargeTxt = false } = {}) {
+export async function validateUploadFile(file, { allowLargeTxt = false, allowLargeZip = false } = {}) {
   if (!file) return;
   const name = String(file.name || 'file');
   const lower = name.toLowerCase();
-  const skipSizeCap = allowLargeTxt && lower.endsWith('.txt');
-  if (!skipSizeCap && typeof file.size === 'number' && file.size > MAX_UPLOAD_BYTES) {
+  const skipSizeCap = (allowLargeTxt && lower.endsWith('.txt')) || (allowLargeZip && lower.endsWith('.zip'));
+  const maxBytes = skipSizeCap && lower.endsWith('.zip') ? MAX_LARGE_ZIP_BYTES : MAX_UPLOAD_BYTES;
+  if (!skipSizeCap && typeof file.size === 'number' && file.size > maxBytes) {
     throw new Error(`"${name}" is over 120 MB. Export the chat without media or split it into smaller files.`);
+  }
+  if (skipSizeCap && lower.endsWith('.zip') && typeof file.size === 'number' && file.size > MAX_LARGE_ZIP_BYTES) {
+    throw new Error(`"${name}" is over 2 GB. Export the chat without media or split it into smaller files.`);
   }
   if (typeof file.slice !== 'function') return;
   const headBuf = new Uint8Array(await file.slice(0, 512).arrayBuffer());
@@ -527,19 +690,22 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   const files = Array.from(fileList || []);
   if (!files.length) throw new Error('Select a WhatsApp or Instagram export file.');
   for (const f of files) {
-    await validateUploadFile(f, { allowLargeTxt: true });
+    await validateUploadFile(f, { allowLargeTxt: true, allowLargeZip: typeof f.slice === 'function' });
   }
 
   const zipFile = files.find((f) => f.name.toLowerCase().endsWith('.zip'));
   if (zipFile) {
-    if (!JSZipLib) throw new Error('JSZip is required to read .zip archives.');
-    const zip = await JSZipLib.loadAsync(zipFile);
+    const useStreamingZip = typeof zipFile.slice === 'function' && (zipFile.size > MAX_UPLOAD_BYTES || !JSZipLib);
+    if (!useStreamingZip && !JSZipLib) throw new Error('JSZip is required to read .zip archives.');
+    const zip = useStreamingZip ? await readZipDirectory(zipFile) : await JSZipLib.loadAsync(zipFile);
     const zipNames = Object.keys(zip.files || {});
     if (zipNames.length > MAX_ZIP_ENTRIES) {
       throw new Error(`Archive contains too many files (${zipNames.length} > ${MAX_ZIP_ENTRIES}). Export without media.`);
     }
     let declaredBytes = 0;
+    const isChatTextEntry = (p) => /\.(json|txt|html?)$/i.test(p);
     for (const p of zipNames) {
+      if (zip.streaming && !isChatTextEntry(p)) continue;
       const sz = Number(zip.files[p]?._data?.uncompressedSize || 0);
       if (sz > 0) declaredBytes += sz;
       if (declaredBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
@@ -1013,7 +1179,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
   if (typeof globalThis.Worker !== 'function') return fallback();
   return new Promise((resolve, reject) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=152', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=153', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
@@ -1042,7 +1208,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=152', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=153', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

@@ -4,6 +4,8 @@ import {
   createWhatsAppLineParser,
   parseWhatsAppText,
   parseWhatsAppStream,
+  readZipDirectory,
+  parseUploadedFiles,
 } from '../src/parser.js';
 import {
   groupMessagesByMonth,
@@ -110,4 +112,73 @@ test('normalizeLoadedArchive supports version 3 sharded archives with lazy hooks
   assert.equal(typeof v3.loadMonth, 'function');
   assert.equal(typeof v3.iterMonths, 'function');
   assert.equal(typeof v3.ensureAllLoaded, 'function');
+});
+
+function buildStoreZip(entries) {
+  const enc = new TextEncoder();
+  const chunks = [];
+  const cdChunks = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const nb = enc.encode(name);
+    const db = typeof data === 'string' ? enc.encode(data) : data;
+    const lfh = new Uint8Array(30 + nb.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint32(18, db.length, true);
+    lv.setUint32(22, db.length, true);
+    lv.setUint16(26, nb.length, true);
+    lfh.set(nb, 30);
+    chunks.push(lfh, db);
+
+    const cd = new Uint8Array(46 + nb.length);
+    const cv = new DataView(cd.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint32(20, db.length, true);
+    cv.setUint32(24, db.length, true);
+    cv.setUint16(28, nb.length, true);
+    cv.setUint32(42, offset, true);
+    cd.set(nb, 46);
+    cdChunks.push(cd);
+    offset += lfh.length + db.length;
+  }
+  const cdSize = cdChunks.reduce((a, b) => a + b.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, offset, true);
+  const all = [...chunks, ...cdChunks, eocd];
+  const total = all.reduce((a, b) => a + b.length, 0);
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const c of all) { out.set(c, pos); pos += c.length; }
+  return new File([out], 'large-ig.zip', { type: 'application/zip' });
+}
+
+test('readZipDirectory and parseUploadedFiles parse Instagram zips lazily without JSZip', async () => {
+  const igJson = JSON.stringify({
+    title: 'Alex & Sam',
+    participants: [{ name: 'Alex' }, { name: 'Sam' }],
+    messages: [
+      { sender_name: 'Sam', timestamp_ms: Date.UTC(2026, 2, 12, 10, 16), content: 'hey!' },
+      { sender_name: 'Alex', timestamp_ms: Date.UTC(2026, 2, 12, 10, 15), content: 'hello' },
+    ],
+  });
+  const zip = buildStoreZip([
+    { name: 'your_instagram_activity/messages/inbox/sam_1/message_1.json', data: igJson },
+    { name: 'your_instagram_activity/messages/inbox/sam_1/photos/a.jpg', data: new Uint8Array([0xff, 0xd8, 0xff]) },
+  ]);
+  const dir = await readZipDirectory(zip);
+  assert.equal(dir.streaming, true);
+  const parsed = await parseUploadedFiles([zip], null);
+  assert.equal(parsed.source, 'instagram');
+  assert.equal(parsed.messages.length, 2);
+  assert.equal(parsed.mediaIndex.count, 1);
+  assert.equal(parsed.mediaIndex.has('photos/a.jpg'), true);
 });

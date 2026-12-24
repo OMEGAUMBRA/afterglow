@@ -1,9 +1,9 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=152';
-import { buildDailySceneReading } from './reader.js?v=152';
-import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=152';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=153';
+import { buildDailySceneReading } from './reader.js?v=153';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=153';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
   parseUploadedFiles,
@@ -17,7 +17,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=152';
+} from './parser.js?v=153';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
