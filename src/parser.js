@@ -105,28 +105,30 @@ export function detectWaDateAmbiguity(text) {
   return { ambiguous: false, inferred: 'DMY', samples: [] };
 }
 
-export function parseWhatsAppText(text, dateOrder = 'auto') {
-  const lines = text.replace(/\r\n/g, '\n').replace(/[\u200e\u200f\u202a-\u202e]/g, '').split('\n');
-  const resolvedOrder = dateOrder === 'auto' ? detectWaDateAmbiguity(text).inferred : dateOrder;
-  // Supports iOS "[DD/MM/YY, HH:MM:SS AM] Name: msg" and Android "DD/MM/YYYY, HH:MM am - Name: msg"
-  const iosRe = /^\[(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\]\s+([^:]+):\s*(.*)$/;
-  const andRe = /^(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\s+-\s+([^:]+):\s*(.*)$/;
+const WA_IOS_RE = /^\[(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\]\s+([^:]+):\s*(.*)$/;
+const WA_AND_RE = /^(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\s+-\s+([^:]+):\s*(.*)$/;
+const WA_BIDI_RE = /[\u200e\u200f\u202a-\u202e]/g;
 
+export function createWhatsAppLineParser(dateOrder = 'auto') {
+  let resolvedOrder = dateOrder === 'auto' ? null : dateOrder;
+  let pending = dateOrder === 'auto' ? [] : null;
   const messages = [];
-  for (const raw of lines) {
-    const m = iosRe.exec(raw) || andRe.exec(raw);
+
+  const consumeLine = (rawLine) => {
+    const raw = String(rawLine || '').replace(/\r$/, '').replace(WA_BIDI_RE, '');
+    const m = WA_IOS_RE.exec(raw) || WA_AND_RE.exec(raw);
     if (m) {
-      const date = parseWaDate(m[1], resolvedOrder);
-      if (!date) continue;
+      const date = parseWaDate(m[1], resolvedOrder || 'DMY');
+      if (!date) return;
       const { h, hhmm } = parseTime12or24(m[2], m[3]);
       const sender = m[4].trim();
       const body = m[5].trim();
-      if (SYSTEM_RE.test(body)) continue;
+      if (SYSTEM_RE.test(body)) return;
       if (OMITTED_MEDIA_RE.test(body)) {
         const low = body.toLowerCase();
         const mediaKind = low.includes('audio') ? 'audio' : low.includes('sticker') ? 'sticker' : low.includes('video') ? 'video' : 'omitted';
         messages.push({ date, hour: h, time: hhmm, sender, text: body, mediaFile: null, mediaKind, isMediaOnly: true });
-        continue;
+        return;
       }
       const att = MEDIA_ATTACH_RE.exec(body);
       const mediaFile = att ? (att[1] || att[2]).trim() : null;
@@ -135,8 +137,144 @@ export function parseWhatsAppText(text, dateOrder = 'auto') {
       const prev = messages[messages.length - 1];
       if (!prev.isMediaOnly) prev.text = `${prev.text}\n${raw.trim()}`;
     }
+  };
+
+  const flushPending = () => {
+    if (!pending) return;
+    const head = pending;
+    pending = null;
+    if (!resolvedOrder) resolvedOrder = detectWaDateAmbiguity(head.join('\n')).inferred;
+    for (const l of head) consumeLine(l);
+  };
+
+  return {
+    pushLine(line) {
+      if (pending) {
+        pending.push(line);
+        if (pending.length >= 600) flushPending();
+        return;
+      }
+      consumeLine(line);
+    },
+    finalize() {
+      flushPending();
+      return messages;
+    },
+    getMessages() {
+      return messages;
+    },
+  };
+}
+
+export function parseWhatsAppText(text, dateOrder = 'auto') {
+  const parser = createWhatsAppLineParser(dateOrder);
+  const lines = String(text || '').replace(/\r\n/g, '\n').split('\n');
+  for (const line of lines) parser.pushLine(line);
+  return parser.finalize();
+}
+
+export async function parseWhatsAppStream(readableStream, dateOrder = 'auto', onProgress = null) {
+  const reader = readableStream.getReader();
+  const parser = createWhatsAppLineParser(dateOrder);
+  let decoder = null;
+  let pendingFirstByte = null;
+  let carry = '';
+  let bytesRead = 0;
+  let linesRead = 0;
+  let lastProgressAt = 0;
+  const headLines = [];
+
+  const emitProgress = (force = false) => {
+    if (typeof onProgress !== 'function') return;
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!force && now - lastProgressAt < 80) return;
+    lastProgressAt = now;
+    onProgress({ bytesRead, linesRead, messagesRead: parser.getMessages().length });
+  };
+
+  const feedText = (chunkText) => {
+    if (!chunkText) return;
+    const combined = carry + chunkText;
+    const parts = combined.split('\n');
+    carry = parts.pop() || '';
+    for (let i = 0; i < parts.length; i++) {
+      const line = parts[i];
+      if (headLines.length < 600) headLines.push(line);
+      parser.pushLine(line);
+      linesRead++;
+    }
+    emitProgress(false);
+  };
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value || !value.byteLength) continue;
+      let bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+      bytesRead += bytes.byteLength;
+
+      if (!decoder) {
+        if (pendingFirstByte !== null) {
+          const merged = new Uint8Array(1 + bytes.byteLength);
+          merged[0] = pendingFirstByte;
+          merged.set(bytes, 1);
+          bytes = merged;
+          pendingFirstByte = null;
+        } else if (bytes.byteLength === 1 && (bytes[0] === 0xff || bytes[0] === 0xfe)) {
+          pendingFirstByte = bytes[0];
+          continue;
+        }
+        let encoding = 'utf-8';
+        if (bytes.byteLength >= 2) {
+          if (bytes[0] === 0xff && bytes[1] === 0xfe) encoding = 'utf-16le';
+          else if (bytes[0] === 0xfe && bytes[1] === 0xff) encoding = 'utf-16be';
+        }
+        decoder = new TextDecoder(encoding);
+      }
+
+      feedText(decoder.decode(bytes, { stream: true }));
+    }
+
+    if (pendingFirstByte !== null) {
+      if (!decoder) decoder = new TextDecoder('utf-8');
+      feedText(decoder.decode(new Uint8Array([pendingFirstByte]), { stream: true }));
+      pendingFirstByte = null;
+    }
+    if (decoder) {
+      feedText(decoder.decode());
+    }
+    if (carry) {
+      if (headLines.length < 600) headLines.push(carry);
+      parser.pushLine(carry);
+      linesRead++;
+      carry = '';
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
   }
-  return messages;
+
+  const messages = parser.finalize();
+  emitProgress(true);
+  const dateAmbiguity = dateOrder === 'auto'
+    ? detectWaDateAmbiguity(headLines.join('\n'))
+    : { ambiguous: false, inferred: dateOrder, samples: [] };
+  return { messages, dateAmbiguity };
+}
+
+export function zipEntryToStream(entry) {
+  return new ReadableStream({
+    start(controller) {
+      const stream = entry.internalStream('uint8array');
+      stream
+        .on('data', (chunk) => {
+          controller.enqueue(chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk));
+        })
+        .on('error', (err) => controller.error(err))
+        .on('end', () => controller.close())
+        .resume();
+    },
+  });
 }
 
 export function parseInstagramJson(jsonItems) {
@@ -358,11 +496,12 @@ export async function parseFromUrl(url, JSZipLib) {
   return parseUploadedFiles([file], JSZipLib);
 }
 
-async function validateUploadFile(file) {
+export async function validateUploadFile(file, { allowLargeTxt = false } = {}) {
   if (!file) return;
   const name = String(file.name || 'file');
   const lower = name.toLowerCase();
-  if (typeof file.size === 'number' && file.size > MAX_UPLOAD_BYTES) {
+  const skipSizeCap = allowLargeTxt && lower.endsWith('.txt');
+  if (!skipSizeCap && typeof file.size === 'number' && file.size > MAX_UPLOAD_BYTES) {
     throw new Error(`"${name}" is over 120 MB. Export the chat without media or split it into smaller files.`);
   }
   if (typeof file.slice !== 'function') return;
@@ -387,7 +526,7 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   const files = Array.from(fileList || []);
   if (!files.length) throw new Error('Select a WhatsApp or Instagram export file.');
   for (const f of files) {
-    await validateUploadFile(f);
+    await validateUploadFile(f, { allowLargeTxt: true });
   }
 
   const zipFile = files.find((f) => f.name.toLowerCase().endsWith('.zip'));
@@ -463,13 +602,23 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
     const txtEntry = Object.keys(zip.files).find((p) => p.toLowerCase().endsWith('.txt') && !zip.files[p].dir);
     if (!txtEntry) throw new Error('No chat .txt, message_*.json, chat_history.json, or result.json found inside the zip.');
     const waDir = txtEntry.includes('/') ? txtEntry.slice(0, txtEntry.lastIndexOf('/')) : '';
-    const text = await zip.files[txtEntry].async('string');
-    const dateAmbiguity = detectWaDateAmbiguity(text);
+    const entry = zip.files[txtEntry];
+    let parsedWa;
+    if (typeof entry.internalStream === 'function') {
+      parsedWa = await parseWhatsAppStream(zipEntryToStream(entry), 'auto');
+    } else {
+      const text = await entry.async('string');
+      parsedWa = {
+        messages: parseWhatsAppText(text, 'auto'),
+        dateAmbiguity: detectWaDateAmbiguity(text),
+      };
+    }
     return {
       source: 'whatsapp',
-      messages: parseWhatsAppText(text),
-      dateAmbiguity,
-      rawWaText: dateAmbiguity.ambiguous ? text : null,
+      messages: parsedWa.messages,
+      dateAmbiguity: parsedWa.dateAmbiguity,
+      rawWaText: null,
+      zipTxtEntry: parsedWa.dateAmbiguity.ambiguous ? entry : null,
       mediaIndex: createLazyMediaIndex(zip.files, waDir),
     };
   }
@@ -483,13 +632,15 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
 
   const txtFile = files.find((f) => f.name.toLowerCase().endsWith('.txt'));
   if (txtFile) {
-    const text = await txtFile.text();
-    const dateAmbiguity = detectWaDateAmbiguity(text);
+    const parsedWa = typeof txtFile.stream === 'function'
+      ? await parseWhatsAppStream(txtFile.stream(), 'auto')
+      : (() => { throw new Error('Streaming is unavailable for this file.'); })();
     return {
       source: 'whatsapp',
-      messages: parseWhatsAppText(text),
-      dateAmbiguity,
-      rawWaText: dateAmbiguity.ambiguous ? text : null,
+      messages: parsedWa.messages,
+      dateAmbiguity: parsedWa.dateAmbiguity,
+      rawWaText: null,
+      sourceFile: parsedWa.dateAmbiguity.ambiguous ? txtFile : null,
       mediaIndex: createLazyMediaIndex(),
     };
   }
@@ -843,13 +994,41 @@ export function reanalyzeSkeleton(messages, youName, partnerName = 'Partner', mo
 }
 
 let workerSeq = 0;
+export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = null }) {
+  const fallback = () => parseWhatsAppStream(file.stream(), dateOrder, onProgress);
+  if (typeof globalThis.Worker !== 'function') return fallback();
+  return new Promise((resolve, reject) => {
+    try {
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=151', import.meta.url), { type: 'module' });
+      const id = ++workerSeq;
+      w.onmessage = (e) => {
+        if (e.data?.id !== id) return;
+        if (e.data?.progress) {
+          onProgress?.(e.data.progress);
+          return;
+        }
+        w.terminate();
+        if (e.data?.ok && e.data?.result) resolve(e.data.result);
+        else fallback().then(resolve, reject);
+      };
+      w.onerror = () => {
+        w.terminate();
+        fallback().then(resolve, reject);
+      };
+      w.postMessage({ id, task: 'parse_wa_file', file, dateOrder });
+    } catch {
+      fallback().then(resolve, reject);
+    }
+  });
+}
+
 export function runWorkerBuild({ messages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {} }) {
   if (typeof globalThis.Worker !== 'function') {
     return Promise.resolve(buildSkeleton(messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides));
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=149', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=151', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

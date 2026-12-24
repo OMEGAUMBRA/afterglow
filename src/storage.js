@@ -1,18 +1,137 @@
 // IndexedDB persistence (skeleton + normalized raw messages + scoped media blobs) & portable HTML export.
 
 const DB_NAME = 'afterglow_web_db';
+const DB_VERSION = 2;
 const STORE = 'archives';
+const SHARD_STORE = 'msg_shards';
 const KEY = 'latest';
 const MAX_MEDIA_BYTES = 45 * 1024 * 1024; // 45 MB cap keeps mobile/browser quota safe
+const MAX_CACHED_SHARDS = 6;
+const shardCache = new Map();
 
 function openDb() {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) return reject(new Error('IndexedDB unavailable'));
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+      if (!db.objectStoreNames.contains(SHARD_STORE)) db.createObjectStore(SHARD_STORE);
+    };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
+}
+
+export function groupMessagesByMonth(messages = []) {
+  const groups = {};
+  for (const m of messages || []) {
+    const d = typeof m?.date === 'string' && /^\d{4}-\d{2}/.test(m.date) ? m.date.slice(0, 7) : 'unknown';
+    if (!groups[d]) groups[d] = [];
+    groups[d].push(m);
+  }
+  const sorted = {};
+  for (const k of Object.keys(groups).sort()) sorted[k] = groups[k];
+  return sorted;
+}
+
+export async function compressJson(obj) {
+  if (typeof globalThis.CompressionStream !== 'function') {
+    return { gz: false, data: obj };
+  }
+  try {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj));
+    const cs = new globalThis.CompressionStream('gzip');
+    const writer = cs.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const out = new Uint8Array(await new Response(cs.readable).arrayBuffer());
+    return { gz: true, data: out };
+  } catch {
+    return { gz: false, data: obj };
+  }
+}
+
+export async function decompressJson(record) {
+  if (record == null) return null;
+  if (record.gz === false) return record.data;
+  if (record.gz === true && record.data) {
+    if (typeof globalThis.DecompressionStream !== 'function') {
+      throw new Error('DecompressionStream unavailable');
+    }
+    const bytes = record.data instanceof Uint8Array ? record.data : new Uint8Array(record.data);
+    const ds = new globalThis.DecompressionStream('gzip');
+    const writer = ds.writable.getWriter();
+    writer.write(bytes);
+    writer.close();
+    const text = new TextDecoder().decode(await new Response(ds.readable).arrayBuffer());
+    return JSON.parse(text);
+  }
+  return record;
+}
+
+function cacheShard(ym, messages) {
+  if (shardCache.has(ym)) shardCache.delete(ym);
+  else if (shardCache.size >= MAX_CACHED_SHARDS) {
+    shardCache.delete(shardCache.keys().next().value);
+  }
+  shardCache.set(ym, messages);
+}
+
+export async function loadMonthShard(ym) {
+  if (!ym) return [];
+  if (shardCache.has(ym)) {
+    const cached = shardCache.get(ym);
+    shardCache.delete(ym);
+    shardCache.set(ym, cached);
+    return cached;
+  }
+  try {
+    const db = await openDb();
+    const raw = await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARD_STORE, 'readonly');
+      const req = tx.objectStore(SHARD_STORE).get(ym);
+      req.onsuccess = () => resolve(req.result ?? null);
+      req.onerror = () => reject(req.error);
+    });
+    const decoded = raw ? await decompressJson(raw) : [];
+    const msgs = Array.isArray(decoded) ? decoded : [];
+    cacheShard(ym, msgs);
+    return msgs;
+  } catch {
+    return [];
+  }
+}
+
+export async function loadAllMonthShards(monthKeys = null) {
+  let keys = Array.isArray(monthKeys) ? monthKeys : null;
+  if (!keys) {
+    try {
+      const db = await openDb();
+      const raw = await new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, 'readonly');
+        const req = tx.objectStore(STORE).get(KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+      });
+      keys = Array.isArray(raw?.months) ? raw.months : [];
+    } catch {
+      keys = [];
+    }
+  }
+  const all = [];
+  for (const ym of keys) {
+    const chunk = await loadMonthShard(ym);
+    if (chunk.length) all.push(...chunk);
+  }
+  return all;
+}
+
+export async function* iterArchiveMonths(monthKeys = []) {
+  for (const ym of monthKeys) {
+    const messages = await loadMonthShard(ym);
+    yield { ym, messages };
+  }
 }
 
 export function createBlobMediaIndex(items = []) {
@@ -91,10 +210,53 @@ async function putRecord(payload) {
   });
 }
 
+async function putShard(db, ym, record) {
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(SHARD_STORE, 'readwrite');
+    tx.objectStore(SHARD_STORE).put(record, ym);
+    tx.oncomplete = resolve;
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function pruneStaleShards(db, validKeysSet) {
+  try {
+    const existingKeys = await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARD_STORE, 'readonly');
+      const req = tx.objectStore(SHARD_STORE).getAllKeys();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => reject(req.error);
+    });
+    const stale = existingKeys.filter((k) => !validKeysSet.has(String(k)));
+    if (!stale.length) return;
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(SHARD_STORE, 'readwrite');
+      const store = tx.objectStore(SHARD_STORE);
+      for (const k of stale) store.delete(k);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {}
+}
+
 export function normalizeLoadedArchive(raw) {
   if (!raw) return null;
+  if (raw.version === 3 && raw.skeleton?.days?.length) {
+    const months = Array.isArray(raw.months) ? raw.months : [];
+    return {
+      version: 3,
+      skeleton: raw.skeleton,
+      months,
+      messages: [],
+      mediaIndex: createBlobMediaIndex(raw.mediaBlobs || []),
+      loadMonth: loadMonthShard,
+      iterMonths: () => iterArchiveMonths(months),
+      ensureAllLoaded: () => loadAllMonthShards(months),
+    };
+  }
   if (raw.version === 2 && raw.skeleton?.days?.length) {
     return {
+      version: 2,
       skeleton: raw.skeleton,
       messages: Array.isArray(raw.messages) ? raw.messages : [],
       mediaIndex: createBlobMediaIndex(raw.mediaBlobs || []),
@@ -102,6 +264,7 @@ export function normalizeLoadedArchive(raw) {
   }
   if (raw.days?.length) {
     return {
+      version: 1,
       skeleton: raw,
       messages: [],
       mediaIndex: createBlobMediaIndex([]),
@@ -116,22 +279,65 @@ export async function saveArchive(skeleton, messages = [], mediaIndex = null) {
   } catch {}
 
   const mediaBlobs = await collectMediaBlobs(mediaIndex);
+  const grouped = groupMessagesByMonth(messages);
+  const monthKeys = Object.keys(grouped);
+  shardCache.clear();
+
+  let db;
   try {
-    await putRecord({ version: 2, skeleton, messages, mediaBlobs });
-    return { saved: true, tier: mediaBlobs.length ? 'full' : 'messages' };
+    db = await openDb();
   } catch {
+    return { saved: false, tier: 'none' };
+  }
+
+  let keptMedia = mediaBlobs;
+  let archiveSaved = false;
+  try {
+    await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: keptMedia });
+    archiveSaved = true;
+  } catch {
+    keptMedia = [];
     try {
-      await putRecord({ version: 2, skeleton, messages, mediaBlobs: [] });
-      return { saved: true, tier: 'messages' };
+      await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: [] });
+      archiveSaved = true;
     } catch {
       try {
-        await putRecord({ version: 2, skeleton, messages: [], mediaBlobs: [] });
+        await putRecord({ version: 3, skeleton, months: [], mediaBlobs: [] });
         return { saved: true, tier: 'summary' };
       } catch {
         return { saved: false, tier: 'none' };
       }
     }
   }
+
+  if (!archiveSaved) return { saved: false, tier: 'none' };
+
+  const validSet = new Set(monthKeys);
+  await pruneStaleShards(db, validSet);
+
+  const savedMonths = [];
+  let quotaHit = false;
+  for (const ym of monthKeys) {
+    if (quotaHit) break;
+    try {
+      const record = await compressJson(grouped[ym]);
+      await putShard(db, ym, record);
+      savedMonths.push(ym);
+    } catch {
+      quotaHit = true;
+    }
+  }
+
+  if (savedMonths.length !== monthKeys.length) {
+    try {
+      await putRecord({ version: 3, skeleton, months: savedMonths, mediaBlobs: keptMedia });
+    } catch {}
+  }
+
+  if (savedMonths.length === 0 && monthKeys.length > 0) {
+    return { saved: true, tier: 'summary' };
+  }
+  return { saved: true, tier: keptMedia.length ? 'full' : 'messages' };
 }
 
 export async function loadArchive() {
@@ -150,11 +356,16 @@ export async function loadArchive() {
 }
 
 export async function clearArchive() {
+  shardCache.clear();
   try {
     const db = await openDb();
     await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readwrite');
+      const stores = db.objectStoreNames.contains(SHARD_STORE) ? [STORE, SHARD_STORE] : [STORE];
+      const tx = db.transaction(stores, 'readwrite');
       tx.objectStore(STORE).delete(KEY);
+      if (db.objectStoreNames.contains(SHARD_STORE)) {
+        tx.objectStore(SHARD_STORE).clear();
+      }
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
     });

@@ -9,11 +9,15 @@ import {
   parseUploadedFiles,
   parseFromUrl,
   parseWhatsAppText,
+  parseWhatsAppStream,
+  zipEntryToStream,
+  validateUploadFile,
   detectParticipants,
   runWorkerBuild,
+  runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=149';
+} from './parser.js?v=151';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
@@ -24,7 +28,7 @@ import {
   validateWorkerUrl,
 } from './ai-engine.js?v=144';
 import { askOracle } from './oracle.js?v=140';
-import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=144';
+import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 
@@ -945,10 +949,49 @@ function buildDayLineGraph(container, allDays) {
 }
 
 /* ---------- File Import & Parse Pipeline ---------- */
+async function ensureMessagesLoaded() {
+  if (state.parsed?.messages?.length) return state.parsed.messages;
+  const loader = state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded;
+  if (typeof loader === 'function') {
+    const msgs = await loader();
+    if (state.parsed) state.parsed.messages = Array.isArray(msgs) ? msgs : [];
+    return Array.isArray(msgs) ? msgs : [];
+  }
+  return state.parsed?.messages || state.savedArchive?.messages || [];
+}
+
 async function handleFiles(fileList) {
   try {
     state.parsed?.mediaIndex?.revokeAll?.();
-    state.parsed = await parseUploadedFiles(fileList, globalThis.JSZip);
+    const files = Array.from(fileList || []);
+    const hasZip = files.some((f) => f.name.toLowerCase().endsWith('.zip'));
+    const hasJson = files.some((f) => f.name.toLowerCase().endsWith('.json'));
+    const singleTxt = !hasZip && !hasJson ? files.find((f) => f.name.toLowerCase().endsWith('.txt')) : null;
+    if (singleTxt && typeof singleTxt.stream === 'function') {
+      await validateUploadFile(singleTxt, { allowLargeTxt: true });
+      window.__afterglowIntro?.showProcessing?.(0);
+      try {
+        const parsedWa = await runWorkerParseStream({
+          file: singleTxt,
+          dateOrder: 'auto',
+          onProgress: (p) => {
+            if (p?.messagesRead) window.__afterglowIntro?.showProcessing?.(p.messagesRead);
+          },
+        });
+        state.parsed = {
+          source: 'whatsapp',
+          messages: parsedWa.messages,
+          dateAmbiguity: parsedWa.dateAmbiguity,
+          rawWaText: null,
+          sourceFile: parsedWa.dateAmbiguity.ambiguous ? singleTxt : null,
+          mediaIndex: createLazyMediaIndex(),
+        };
+      } finally {
+        window.__afterglowIntro?.hideProcessing?.();
+      }
+    } else {
+      state.parsed = await parseUploadedFiles(fileList, globalThis.JSZip);
+    }
     if (state.parsed.importedSkeleton) {
       state.skeleton = hydrateArchive(state.parsed.importedSkeleton);
       state.oracleLog = [];
@@ -962,6 +1005,10 @@ async function handleFiles(fileList) {
       return;
     }
     if (!state.parsed.messages.length) throw new Error('No messages detected in that export.');
+    if (state.parsed.dateAmbiguity?.ambiguous) {
+      render();
+      return;
+    }
     state.participants = detectParticipants(state.parsed.messages);
     if (state.participants.length <= 2) {
       finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
@@ -1041,11 +1088,12 @@ async function executeOracleQuery(q, engineOverride = null) {
   renderMuseDrawer();
   if (state.tab === 'oracle') render();
   try {
+    const messages = await ensureMessagesLoaded();
     const reply = await askOracle({
       query: q,
       persona: state.oraclePersona,
       skeleton: state.skeleton,
-      messages: state.parsed?.messages || [],
+      messages,
       engine: engineOverride || state.engine,
       workerUrl: state.workerUrl,
       geminiKey: state.geminiKey,
@@ -1249,16 +1297,32 @@ function renderLanding() {
       </div>
     `;
     appEl.querySelectorAll('.pick-date-fmt').forEach((btn) => {
-      btn.onclick = () => {
+      btn.onclick = async () => {
         const fmt = btn.dataset.fmt;
-        state.parsed.messages = parseWhatsAppText(state.parsed.rawWaText, fmt);
-        state.parsed.rawWaText = null;
-        state.parsed.dateAmbiguity = { ambiguous: false, inferred: fmt, samples: [] };
-        state.participants = detectParticipants(state.parsed.messages);
-        if (state.participants.length <= 2) {
-          finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
-        } else {
-          render();
+        btn.disabled = true;
+        try {
+          if (state.parsed.sourceFile && typeof state.parsed.sourceFile.stream === 'function') {
+            const reparsed = await runWorkerParseStream({ file: state.parsed.sourceFile, dateOrder: fmt });
+            state.parsed.messages = reparsed.messages;
+          } else if (state.parsed.zipTxtEntry && typeof state.parsed.zipTxtEntry.internalStream === 'function') {
+            const reparsed = await parseWhatsAppStream(zipEntryToStream(state.parsed.zipTxtEntry), fmt);
+            state.parsed.messages = reparsed.messages;
+          } else if (state.parsed.rawWaText) {
+            state.parsed.messages = parseWhatsAppText(state.parsed.rawWaText, fmt);
+          }
+          state.parsed.sourceFile = null;
+          state.parsed.zipTxtEntry = null;
+          state.parsed.rawWaText = null;
+          state.parsed.dateAmbiguity = { ambiguous: false, inferred: fmt, samples: [] };
+          state.participants = detectParticipants(state.parsed.messages);
+          if (state.participants.length <= 2) {
+            finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
+          } else {
+            render();
+          }
+        } catch (err) {
+          btn.disabled = false;
+          alert(err?.message || 'Could not re-parse that file.');
         }
       };
     });
@@ -1607,6 +1671,10 @@ function renderLanding() {
     state.partnerFilter = state.skeleton.meta?.partnerFilter || 'all';
     state.parsed = {
       messages: rawMsgs,
+      months: state.savedArchive.months || [],
+      loadMonth: state.savedArchive.loadMonth,
+      iterMonths: state.savedArchive.iterMonths,
+      ensureAllLoaded: state.savedArchive.ensureAllLoaded,
       mediaIndex: state.savedArchive.mediaIndex || createLazyMediaIndex(),
     };
     if (namesRecovered || beforeCat !== state.skeleton.verdict?.category || beforeVer !== state.skeleton.verdict?.version) {
@@ -2004,7 +2072,7 @@ function renderStory() {
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
-            ${state.parsed?.messages?.length && s.meta.youName !== s.meta.partnerName ? '<button type="button" class="btn-ghost" data-edit-names>Edit chat names</button>' : ''}
+            ${(state.parsed?.messages?.length || state.parsed?.months?.length) && s.meta.youName !== s.meta.partnerName ? '<button type="button" class="btn-ghost" data-edit-names>Edit chat names</button>' : ''}
           </div>
         </div>
         <div class="wrapped-emoji-hero die-cut" aria-hidden="true">${verdict3dHtml(s.verdict?.id || 'locked', mm.emoji, 'verdict-3d-emoji verdict-3d-lg')}</div>
@@ -2563,7 +2631,7 @@ function renderSynthesizedReading(day) {
 async function startLocalReading(selection) {
   if (state.localReadingBusy || !isLocalProviderReady()) return;
   const target = state.skeleton;
-  const messages = state.parsed?.messages;
+  const messages = await ensureMessagesLoaded();
   if (!target || !messages?.length) return;
   const days = selection === 'first' ? target.days.filter(d => d.total > 0 && d.synthesis?.source !== 'local-model').slice(0, 1)
     : selection === 'all' ? target.days.filter(d => d.synthesis?.source !== 'local-model')
@@ -3333,9 +3401,11 @@ function bindDashboardEvents() {
       return;
     }
 
-    if (state.parsed?.messages?.length) {
+    const rawMessages = await ensureMessagesLoaded();
+    if (seq !== state._reanalyzeSeq) return;
+    if (rawMessages.length) {
       const next = await runWorkerBuild({
-        messages: state.parsed.messages,
+        messages: rawMessages,
         youName: meta.youName,
         partnerName: meta.partnerName,
         modeOverride: mode,
@@ -3836,7 +3906,7 @@ nameDialog.innerHTML = `
   </form>`;
 document.body.appendChild(nameDialog);
 document.addEventListener('click', e => {
-  if (!e.target.closest('[data-edit-names]') || !state.skeleton || !state.parsed?.messages?.length) return;
+  if (!e.target.closest('[data-edit-names]') || !state.skeleton || !(state.parsed?.messages?.length || state.parsed?.months?.length)) return;
   const form = nameDialog.querySelector('form');
   form.elements.you.value = state.skeleton.meta.youName;
   form.elements.partner.value = state.skeleton.meta.partnerName;
@@ -3849,14 +3919,19 @@ nameDialog.querySelector('form').onsubmit = async e => {
   const form = e.currentTarget, error = nameDialog.querySelector('.name-edit-error');
   const you = form.elements.you.value.trim(), partner = form.elements.partner.value.trim();
   const old = state.skeleton.meta;
-  const otherNames = new Set(state.parsed.messages.map(m => m.sender)
+  const loadedMsgs = await ensureMessagesLoaded();
+  if (!loadedMsgs.length) {
+    error.textContent = 'Full chat messages are unavailable for this archive.';
+    return;
+  }
+  const otherNames = new Set(loadedMsgs.map(m => m.sender)
     .filter(n => n !== old.youName && n !== old.partnerName));
   if (!you || !partner || you.toLocaleLowerCase() === partner.toLocaleLowerCase() ||
       [...otherNames].some(n => [you, partner].some(v => v.toLocaleLowerCase() === n.toLocaleLowerCase()))) {
     error.textContent = 'Use two distinct names that do not match another participant.';
     return;
   }
-  const messages = state.parsed.messages.map(m => {
+  const messages = loadedMsgs.map(m => {
     const sender = m.sender === old.youName ? you : m.sender === old.partnerName ? partner : m.sender;
     if (sender === m.sender) return m;
     const { nameRecoveryReason, ...rest } = m;
