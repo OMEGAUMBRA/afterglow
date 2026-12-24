@@ -60,7 +60,7 @@ async function callGemini(prompt, apiKey, model = 'gemini-2.5-flash-lite') {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      generationConfig: { temperature: 0.45, maxOutputTokens: 8192 },
     }),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}`);
@@ -78,8 +78,8 @@ async function callOpenAICompat(url, apiKey, model, prompt, provider) {
     body: JSON.stringify({
       model,
       messages: [{ role: 'user', content: prompt }],
-      temperature: 0.4,
-      max_tokens: 4096,
+      temperature: 0.45,
+      max_tokens: 8192,
     }),
   });
   if (!res.ok) throw new Error(`${provider} ${res.status}`);

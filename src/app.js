@@ -26,7 +26,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=144';
+} from './ai-engine.js?v=153';
 import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
@@ -1755,7 +1755,7 @@ function renderAiPanel() {
         <button type="button" class="btn-ghost" id="btn-ai-cfg" style="padding:5px 11px;font-size:12px">AI &amp; privacy</button>
         ${state.aiBusy
           ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>`
-          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">Refresh with AI</button>`}
+          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">✦ Upgrade with AI (₹0)</button>`}
       </div>
       ${state.aiBusy || state.aiPct > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
       ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
@@ -1763,15 +1763,16 @@ function renderAiPanel() {
         <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:12px">
           <div class="row-gap">
             <label class="mono" style="min-width:110px">AI option</label>
-            <select class="select" id="sel-engine" style="max-width:320px">
+            <select class="select" id="sel-engine" style="max-width:340px">
               <option value="local" ${state.engine === 'local' ? 'selected' : ''}>On this device only (default · private)</option>
-              <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Built-in Chrome AI (if available)</option>
-              <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini (shares chat lines)</option>
-              <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Your own server link</option>
+              <option value="auto" ${state.engine === 'auto' ? 'selected' : ''}>Auto free tier (Worker → Gemini → Chrome AI)</option>
+              <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini 2.5 Flash-Lite (free key)</option>
+              <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Built-in Chrome AI (on-device · private)</option>
+              <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Your Cloudflare Worker (Gemini + Groq + OR)</option>
               <option value="puter" ${state.engine === 'puter' ? 'selected' : ''}>Puter AI (external service)</option>
             </select>
           </div>
-          <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)}</div>
+          <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-weight:700;margin-left:4px">Get a free Gemini key (no card) ↗</a></div>
           <div class="card-sub" style="font-size:11.5px;opacity:.82">No analytics, heatmaps, or session replay. If you are under 18, please use external AI providers only with parent or guardian consent.</div>
           <div style="display:grid;gap:6px">
             <div class="row-gap">

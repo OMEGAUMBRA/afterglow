@@ -100,7 +100,7 @@ async function callDirectGemini(prompt, apiKey, signal) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.4, maxOutputTokens: 4096 },
+      generationConfig: { temperature: 0.45, maxOutputTokens: 8192 },
     }),
   }, signal, 'Gemini API');
   const data = await res.json().catch(() => ({}));
@@ -214,10 +214,14 @@ export async function runPrompt(prompt, { engine = 'local', workerUrl = '', gemi
 function buildBatchPrompt(batchDays, youName, partnerName) {
   const digests = batchDays.map((d) => d.digest).join('\n\n');
   return [
-    `Analyze these chat day digests between "${youName}" (You) and "${partnerName}".`,
-    'Ground every claim strictly in the provided digests. Never invent dates, events, or quotes.',
-    'Return ONLY a JSON array with one object per date:',
-    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"short 4-7 word tone","you_text":"2-3 concise sentences about You","partner_text":"2-3 concise sentences about Partner","reading":"2-3 sentence synthesis","takeaways":["bullet 1","bullet 2"],"topics":["tag1","tag2"]}]',
+    `Write rich, personal, magazine-quality daily chat stories for "${youName}" (You) and "${partnerName}".`,
+    'Rules:',
+    '- Understand English and Hinglish (Hindi typed in Latin script) natively — never mistake family, mom/dad, UPI/money, college, or friend banter for romance.',
+    '- Ground EVERY detail strictly in the provided digests. Never invent dates, events, or quotes, and ignore attachment/reaction metadata.',
+    '- Write like a perceptive, warm storyteller who genuinely takes the reader back to that exact day — NOT robotic "X wrote at HH:MM" lists.',
+    '- Keep each person\'s section vivid and distinct (opening energy, turning point, real tone/humor/care, how they closed the night).',
+    '- Return ONLY a valid JSON array with one object per date:',
+    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"evocative 4-7 word title","you_text":"3-5 vivid, specific sentences about You with 1-2 brief quoted anchors","partner_text":"3-5 vivid, specific sentences about Partner with 1-2 brief quoted anchors","reading":"3-4 flowing storytelling sentences capturing the day\'s full arc and dynamic","takeaways":["specific observation 1","specific observation 2"],"topics":["tag1","tag2"]}]',
     '',
     digests,
   ].join('\n');
@@ -248,7 +252,7 @@ export function applyAiDayReadings(skeleton, readings) {
 }
 
 export async function generateAfterglowAI(skeleton, { engine = 'auto', workerUrl = '', geminiKey = '', signal, onProgress, onCheckpoint } = {}) {
-  const batchSize = 15;
+  const batchSize = 10;
   const batches = [];
   for (let i = 0; i < skeleton.days.length; i += batchSize) {
     const slice = skeleton.days.slice(i, i + batchSize);
