@@ -1,4 +1,4 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=154';
+import { SCENE_VERSION } from './daily-scenes.js?v=157';
 import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 export { URL_RE, stripUrls, isLinkOnlyText };
 import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';

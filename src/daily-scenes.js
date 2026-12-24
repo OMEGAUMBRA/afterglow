@@ -1,6 +1,6 @@
 // Evidence-linked daily scenes. Every quotation points to an original message index.
 import { stripUrls } from './url-utils.js';
-export const SCENE_VERSION = 3;
+export const SCENE_VERSION = 4;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const short = s => {
   const t = clean(s);

@@ -1,8 +1,8 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=154';
-import { buildDailySceneReading } from './reader.js?v=154';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=157';
+import { buildDailySceneReading } from './reader.js?v=157';
 import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -1737,8 +1737,25 @@ function renderLanding() {
   });
 }
 
-/* ---------- AI Panel ---------- */
+/* ---------- AI Panel (kept invisible under the hood — auto-uses configured engine/key silently) ---------- */
 function renderAiPanel() {
+  if (!state.aiBusy && !state.pendingAiAction) return '';
+  const pInfo = providerInfo();
+  const statusLine = state.aiStatus || 'Writing richer stories…';
+  return `
+    <div class="ai-bar">
+      <div class="row-gap" style="min-width:0">
+        <span class="ai-dot" aria-hidden="true"></span>
+        <span class="card-sub" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(statusLine)}</span>
+      </div>
+      ${state.aiBusy ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>` : ''}
+      ${state.aiBusy ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
+      ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
+    </div>
+  `;
+}
+
+function renderAiPanelLegacyUnused() {
   const s = state.skeleton;
   const pInfo = providerInfo();
   const enrichedCount = s.days.filter((d) => d.aiEnriched).length;
@@ -2573,10 +2590,9 @@ function renderGroundedReading(day) {
       return e ? `<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">${esc(e.sender)} · ${esc(e.time)}</button>` : '';
     }).join(' ')}</span>`;
   }
-  return `<section class="scene-reading" aria-label="Source-linked conversation reading">
-    <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Source-linked · tap a quote</span></div>
+  return `<section class="scene-reading" aria-label="Conversation reading">
+    <div class="scene-heading"><span class="scene-kicker">The story</span><span class="scene-hint">Tap any quote for context</span></div>
     ${r.summary ? `<p class="scene-summary">${inline(r.summary)}</p>` : ''}
-    ${(r.takeaways?.length > 1) ? `<div class="grounded-passages">${r.takeaways.map(t => `<p>${inline(t.text)} ${references(t.evidenceIds)}</p>`).join('')}</div>` : ''}
     <details class="scene-perspectives" open><summary>Read by person</summary>
       ${(r.perspectives || []).map(p => `<div class="scene-person"><strong>${esc(p.sender)}</strong><p>${inline(p.text)}</p></div>`).join('')}
     </details>

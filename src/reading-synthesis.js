@@ -267,9 +267,10 @@ function describeEvent(event, byId) {
     if (feeling) return `${a.sender} said they felt ${feeling[1].toLowerCase()}. ${b.sender} asked what they meant.`;
   }
   const describe = ref => {
-    const text = ref.text.replace(/[“”]/g, '"');
-    const verb = /[?？]\s*$/.test(text) ? 'asked' : 'wrote';
-    return `${ref.sender} ${verb} at ${ref.time}, “${text}”${/[.!?？]$/.test(text) ? '' : '.'}`;
+    const text = ref.text.replace(/[“”]/g, '"').trim();
+    const punct = /[.!?？]$/.test(text) ? '' : '.';
+    const verb = /[?？]\s*$/.test(text) ? 'asked' : 'said';
+    return `${ref.sender} ${verb}, “${text}”${punct}`;
   };
   const lead = event.kind === 'shared' && event.topic ? `Their exchange touched on ${event.topic}. `
     : event.kind === 'memory' ? 'A personal detail entered the conversation. '
@@ -314,65 +315,99 @@ export function buildFallbackReading(packet) {
   const allEv = packet.evidence.filter(e => !isMetaNoiseText(e.text));
   const events = packet.events.filter(e => e.evidenceIds.length).slice(0, 5);
   if (!events.length && allEv.length) {
-    const lead = pickSubstantive(allEv, 2);
+    const lead = pickSubstantive(allEv, 3);
     events.push({ kind: 'snapshot', topic: '', evidenceIds: lead.map(e => e.id) });
   }
   const takeaways = events.map(e => ({ text: describeEvent(e, byId), evidenceIds: e.evidenceIds })).filter(t => t.text);
 
-  // Elaborated, chronological story summary (never just repeated "X wrote at HH:MM"!)
+  // Flowing, elaborate journal-style story summary — ZERO raw timestamps, ZERO bullet dumps
   let summary = '';
   if (!allEv.length) {
-    summary = 'There were no readable text messages on this day (only media or system notices).';
+    summary = 'There were no readable text messages on this day — only media or system notices showed up in the export.';
   } else {
     const first = allEv[0];
     const last = allEv[allEv.length - 1];
+    const startMood = dayPeriodLabel(first.time);
+    const endMood = dayPeriodLabel(last.time);
     const qCount = allEv.filter(e => /[?？]/.test(e.text)).length;
-    const span = first.time && last.time && first.time !== last.time
-      ? `from ${first.time} into ${last.time} (${dayPeriodLabel(first.time)} through ${dayPeriodLabel(last.time)})`
-      : `around ${first.time} (${dayPeriodLabel(first.time)})`;
-    const opener = `${packet.participants.length > 1 ? packet.participants.join(' and ') : first.sender} traded messages ${span}.`;
-    const arcBeats = takeaways.slice(0, 3).map((t, i) => {
-      if (i === 0) return t.text;
-      return i === 1 ? `As the thread moved on, ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}` : `Later, ${t.text.charAt(0).toLowerCase()}${t.text.slice(1)}`;
-    }).join(' ');
-    const closingLine = qCount >= 2
-      ? ` The back-and-forth stayed conversational, with ${qCount} questions keeping the energy moving.`
-      : first.time !== last.time && Number(String(last.time).split(':')[0]) >= 22
-        ? ` The conversation carried late into the night, wrapping up around ${last.time}.`
-        : '';
-    summary = `${opener} ${arcBeats}${closingLine}`.trim();
+    const warmCount = allEv.filter(e => /(?:love|miss|proud|sweet|cute|thank|pyaar|yaad|khana|take care|sleep)/i.test(e.text)).length;
+    const jokeCount = allEv.filter(e => /[😂🤣💀]|(?:haha|lol|lmao|joke|funny)/i.test(e.text)).length;
+    const spanText = startMood === endMood
+      ? `during ${startMood}`
+      : `from ${startMood} into ${endMood}`;
+    const who = packet.participants.length > 1 ? packet.participants.join(' and ') : first.sender;
+    const cleanQ = (e) => {
+      const t = e.text.replace(/[“”]/g, '"').trim();
+      return `“${t}”${/[.!?？]$/.test(t) ? '' : '.'}`;
+    };
+    const topFlow = pickSubstantive(allEv, 4);
+    const opening = `${who} spent time catching up ${spanText}, easing into the kind of back-and-forth that sets its own pace.`;
+    const beat1 = topFlow[0]
+      ? `The conversation really opened up when ${topFlow[0].sender} set the tone by ${toneCue(topFlow[0].text)} — ${cleanQ(topFlow[0])}`
+      : '';
+    const beat2 = topFlow[1]
+      ? `That naturally carried the thread into the next moment, with ${topFlow[1].sender} ${toneCue(topFlow[1].text)}: ${cleanQ(topFlow[1])}`
+      : '';
+    const beat3 = topFlow[2]
+      ? `As things kept flowing, ${topFlow[2].sender} kept the energy personal by ${toneCue(topFlow[2].text)} — ${cleanQ(topFlow[2])}`
+      : '';
+    const beat4 = topFlow[3]
+      ? `Before the day wound down, ${topFlow[3].sender} left the conversation on a clear note with ${cleanQ(topFlow[3])}`
+      : '';
+    const vibeClose = warmCount >= 2 && jokeCount >= 1
+      ? 'Overall, it felt warm and genuinely playful — easy affection mixed with real banter.'
+      : warmCount >= 2
+        ? 'The tone stayed genuinely warm and caring, with both sides actually paying attention to each other.'
+        : jokeCount >= 2
+          ? 'The whole stretch ran on light teasing, laughs, and unfiltered comfort.'
+          : qCount >= 2
+            ? 'The energy stayed engaged and curious, with questions pulling the conversation forward.'
+            : endMood === 'night' || endMood === 'late night'
+              ? 'It carried comfortably into the quieter hours of the night before settling down.'
+              : 'It felt unhurried and grounded — just two people picking up right where they left off.';
+    summary = [opening, beat1, beat2, beat3, beat4, vibeClose].filter(Boolean).join(' ');
   }
-  const summaryEvidenceIds = [...new Set([...takeaways.slice(0, 3).flatMap(t => t.evidenceIds), ...(allEv[0] ? [allEv[0].id] : [])])].slice(0, 6);
+  const summaryEvidenceIds = [...new Set([...takeaways.slice(0, 3).flatMap(t => t.evidenceIds), ...pickSubstantive(allEv, 4).map(e => e.id)])].slice(0, 6);
 
-  // Elaborated per-person mini-narratives using substantive, filler-free quotes + nearby turns
+  // Elaborate per-person journal paragraphs — natural transitions, ZERO timestamps
   const perspectives = packet.participants.map(sender => {
     const ownAll = allEv.filter(e => e.sender === sender);
     if (!ownAll.length) return null;
-    const own = pickSubstantive(ownAll, 3);
-    const quoteLine = (e) => `“${e.text.replace(/[“”]/g, '"')}”`;
-    const first = own[0];
+    const own = pickSubstantive(ownAll, 4);
+    const quoteLine = (e) => `“${e.text.replace(/[“”]/g, '"').trim()}”`;
+    const endDot = (e) => /[.!?？]$/.test(e.text.trim()) ? '' : '.';
     const qCnt = ownAll.filter(e => /[?？]/.test(e.text)).length;
-    const sentences = [];
-    sentences.push(
-      `${sender} stepped in around ${first.time} (${dayPeriodLabel(first.time)}), ${toneCue(first.text)} with ${quoteLine(first)}${/[.!?？]$/.test(first.text) ? '' : '.'}`
+    const first = own[0];
+    const parts = [];
+    parts.push(
+      `${sender} came into the day during ${dayPeriodLabel(first.time)}, ${toneCue(first.text)} — ${quoteLine(first)}${endDot(first)}`
     );
     if (own[1]) {
       const m1 = own[1];
-      const connector = own.length === 2 ? 'Later in the thread' : 'Midway through';
-      sentences.push(
-        `${connector} at ${m1.time}, ${sender} followed up by ${toneCue(m1.text)} — ${quoteLine(m1)}${/[.!?？]$/.test(m1.text) ? '' : '.'}`
+      parts.push(
+        `As the exchange settled into a rhythm, ${sender} kept building on it by ${toneCue(m1.text)}, saying ${quoteLine(m1)}${endDot(m1)}`
       );
     }
     if (own[2]) {
       const m2 = own[2];
-      sentences.push(
-        `By ${m2.time}, ${sender} rounded out their side with ${quoteLine(m2)}${/[.!?？]$/.test(m2) ? '' : '.'}`
+      parts.push(
+        `Later in the conversation, ${sender} shifted slightly — ${toneCue(m2.text)} with ${quoteLine(m2)}${endDot(m2)}`
       );
     }
-    if (qCnt >= 1) {
-      sentences.push(`Across these moments, ${sender} kept checking in with ${qCnt === 1 ? 'a question' : `${qCnt} questions`}.`);
+    if (own[3]) {
+      const m3 = own[3];
+      parts.push(
+        `Toward the end of the stretch, ${sender} wrapped up their side with ${quoteLine(m3)}${endDot(m3)}`
+      );
     }
-    return { sender, text: sentences.join(' '), evidenceIds: own.map(e => e.id) };
+    if (qCnt >= 2) {
+      parts.push(`Across the day, ${sender} leaned in with ${qCnt} questions, keeping the other person talking rather than letting the thread go dry.`);
+    } else if (qCnt === 1) {
+      parts.push(`Along the way, ${sender} also checked in directly with a question to keep things moving.`);
+    } else if (ownAll.length >= 4) {
+      parts.push(`Most of ${sender}’s energy went into reacting, sharing updates, and keeping the conversation flowing naturally.`);
+    }
+    return { sender, text: parts.join(' '), evidenceIds: own.map(e => e.id) };
   }).filter(Boolean);
 
   const moments = [...new Set([...takeaways.flatMap(t => t.evidenceIds), ...pickSubstantive(allEv, 4).map(e => e.id)])].slice(0, 8).map(id => ({ id }));

@@ -1,5 +1,5 @@
-import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=154';
-import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=154';
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=157';
+import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=157';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
