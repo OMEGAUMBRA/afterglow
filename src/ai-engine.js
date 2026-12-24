@@ -211,17 +211,61 @@ export async function runPrompt(prompt, { engine = 'local', workerUrl = '', gemi
   throw new Error(errs.join(' · ') || 'No zero-login AI engine configured yet. Add a Worker URL, free Gemini key, or use Copy-Paste.');
 }
 
+function isPlaceholderName(name) {
+  return /^(?:instagram[\s_]+user|facebook[\s_]+user|deleted[\s_]+user|unknown|partner)(?:\s*\d+)?$/i.test(String(name || '').trim());
+}
+
+export async function inferMissingNamesWithAI(skeleton, messages = [], { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+  const youPlaceholder = isPlaceholderName(skeleton?.meta?.youName);
+  const partnerPlaceholder = isPlaceholderName(skeleton?.meta?.partnerName);
+  if (!youPlaceholder && !partnerPlaceholder) return null;
+  const targetRole = partnerPlaceholder ? 'partner' : 'you';
+  const targetLabel = partnerPlaceholder ? skeleton.meta.partnerName : skeleton.meta.youName;
+  const otherLabel = partnerPlaceholder ? skeleton.meta.youName : skeleton.meta.partnerName;
+  const nonMeta = (messages || []).filter((m) => m && !m.isMediaOnly && m.text && m.text.length >= 4 && !/sent an attachment|liked a message|reacted\s+.+\s+to your message/i.test(m.text));
+  if (!nonMeta.length) return null;
+  const vocativeRe = /\b(?:hey|hi|hii|hello|yo|bye|gm|gn|sorry|thanks|thank\s+you|happy\s+birthday|listen|sun|suno|oye|call\s+me|my\s+name\s+is|i'?m|i\s+am|naam|bhej|beta|beti|bhai|didi|yaar)\b/i;
+  const priority = nonMeta.filter((m) => vocativeRe.test(m.text)).slice(0, 45);
+  const sample = [...priority, ...nonMeta.slice(0, 15)].slice(0, 55);
+  const lines = sample.map((m) => `[${m.date || ''} ${m.time || ''}] ${m.sender}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 140)}`).join('\n');
+  const prompt = [
+    `Identify the real first name or nickname of "${targetLabel}" (${targetRole} in this 2-person chat with "${otherLabel}").`,
+    'Rules:',
+    '- Return ONLY a real person name directly supported by how the speakers address each other or introduce themselves in the lines below.',
+    '- Understand English and Hinglish (e.g. "sun Priya", "happy birthday Rohan", "mera naam Aman hai").',
+    '- NEVER return generic words (bro, babe, baby, jaan, yaar, dear, ghost, user, instagram, guy, dude) or guess names not present in the lines.',
+    '- If no real name appears with clear evidence, return {"name":null,"confidence":"none","evidence":""}.',
+    'Return ONLY JSON: {"name":"FirstName or null","confidence":"high|medium|low|none","evidence":"short exact quote"}',
+    '',
+    lines,
+  ].join('\n');
+  try {
+    const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal });
+    const parsed = extractJson(raw);
+    const name = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
+    const conf = String(parsed?.confidence || '').toLowerCase();
+    if (!name || !/^(high|medium)$/i.test(conf) || isPlaceholderName(name) || name.length < 2 || name.length > 26) return null;
+    if (name.toLowerCase() === String(otherLabel || '').toLowerCase()) return null;
+    return { role: targetRole, oldName: targetLabel, newName: name, confidence: conf, evidence: String(parsed?.evidence || '') };
+  } catch (e) {
+    if (e?.name === 'AbortError') throw e;
+    return null;
+  }
+}
+
 function buildBatchPrompt(batchDays, youName, partnerName) {
   const digests = batchDays.map((d) => d.digest).join('\n\n');
   return [
-    `Write rich, personal, magazine-quality daily chat stories for "${youName}" (You) and "${partnerName}".`,
-    'Rules:',
-    '- Understand English and Hinglish (Hindi typed in Latin script) natively — never mistake family, mom/dad, UPI/money, college, or friend banter for romance.',
-    '- Ground EVERY detail strictly in the provided digests. Never invent dates, events, or quotes, and ignore attachment/reaction metadata.',
-    '- Write like a perceptive, warm storyteller who genuinely takes the reader back to that exact day — NOT robotic "X wrote at HH:MM" lists.',
-    '- Keep each person\'s section vivid and distinct (opening energy, turning point, real tone/humor/care, how they closed the night).',
+    `Write rich, deeply personal, magazine-quality daily stories for "${youName}" (You) and "${partnerName}".`,
+    'Craft target (match the warmth and depth of a private memory journal):',
+    '- Target length: you_text ~420-520 characters (4-6 vivid sentences), partner_text ~420-520 characters (4-6 vivid sentences), reading ~380-480 characters (3-5 flowing storytelling sentences).',
+    '- Tell a STORY, not a timestamp log. Do NOT spam timestamps like "at 20:08... at 22:13... at 22:32". Use natural time cues ("early on", "later that evening", "by late night") and mention a time at most once if it genuinely matters.',
+    '- Understand English and Hinglish (Hindi in Latin script) natively. Never mistake family, mom/dad, UPI/money, college, or friend banter for romance.',
+    '- In "reading", explain the day\'s real arc, energy shift, humor/warmth/tension, and WHY this day earned its rating (score out of 10).',
+    '- Weave 1-2 short memorable verbatim quotes naturally inside prose. Ignore attachment/reaction metadata and 1-word filler ("yea", "ok", "very", "cmon").',
+    '- Ground EVERY detail strictly in the provided digests — never invent facts, events, or quotes.',
     '- Return ONLY a valid JSON array with one object per date:',
-    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"evocative 4-7 word title","you_text":"3-5 vivid, specific sentences about You with 1-2 brief quoted anchors","partner_text":"3-5 vivid, specific sentences about Partner with 1-2 brief quoted anchors","reading":"3-4 flowing storytelling sentences capturing the day\'s full arc and dynamic","takeaways":["specific observation 1","specific observation 2"],"topics":["tag1","tag2"]}]',
+    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"evocative 4-7 word title","you_text":"4-6 rich storytelling sentences about You","partner_text":"4-6 rich storytelling sentences about Partner","reading":"3-5 flowing sentences capturing the full arc and rating rationale","takeaways":["sharp observation 1","sharp observation 2","sharp observation 3"],"topics":["tag1","tag2"]}]',
     '',
     digests,
   ].join('\n');
@@ -252,7 +296,7 @@ export function applyAiDayReadings(skeleton, readings) {
 }
 
 export async function generateAfterglowAI(skeleton, { engine = 'auto', workerUrl = '', geminiKey = '', signal, onProgress, onCheckpoint } = {}) {
-  const batchSize = 10;
+  const batchSize = 8;
   const batches = [];
   for (let i = 0; i < skeleton.days.length; i += batchSize) {
     const slice = skeleton.days.slice(i, i + batchSize);

@@ -21,12 +21,13 @@ import {
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
+  inferMissingNamesWithAI,
   buildClipboardPacket,
   applyAiDayReadings,
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=153';
+} from './ai-engine.js?v=156';
 import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
@@ -2683,6 +2684,7 @@ async function startLocalReading(selection) {
 }
 
 function renderDailyReading(day) {
+  if (day.aiEnriched) return null;
   if (day.synthesis?.source === 'local-rules') return renderGroundedReading(day);
   if (day.synthesis) return renderSynthesizedReading(day);
   if (!day.scenes?.length) return null;
@@ -3528,13 +3530,47 @@ function bindDashboardEvents() {
     state.aiStatus = 'Sending batch summaries...';
     render();
     try {
+      const rawMsgs = await ensureMessagesLoaded();
+      if (isInstagramPlaceholder(state.skeleton?.meta?.partnerName) || isInstagramPlaceholder(state.skeleton?.meta?.youName)) {
+        state.aiStatus = 'Finding the real name behind "Instagram user"…';
+        state.aiPct = 4;
+        render();
+        const found = await inferMissingNamesWithAI(state.skeleton, rawMsgs, {
+          engine: state.engine,
+          workerUrl: state.workerUrl,
+          geminiKey: state.geminiKey,
+          signal: state.aiAbort.signal,
+        });
+        if (found?.newName) {
+          const oldName = found.oldName;
+          const newName = found.newName;
+          if (found.role === 'partner') state.skeleton.meta.partnerName = newName;
+          else state.skeleton.meta.youName = newName;
+          for (const m of rawMsgs) {
+            if (m && m.sender === oldName) m.sender = newName;
+          }
+          for (const d of state.skeleton.days || []) {
+            if (typeof d.digest === 'string') d.digest = d.digest.replaceAll(oldName, newName);
+            if (typeof d.reading === 'string') d.reading = d.reading.replaceAll(oldName, newName);
+            if (typeof d.you_text === 'string') d.you_text = d.you_text.replaceAll(oldName, newName);
+            if (typeof d.partner_text === 'string') d.partner_text = d.partner_text.replaceAll(oldName, newName);
+          }
+          if (Array.isArray(state.skeleton.story?.speakers)) {
+            for (const sp of state.skeleton.story.speakers) {
+              if (sp.name === oldName) sp.name = newName;
+            }
+          }
+          await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+          showToast(`Found real name: "${oldName}" → ${newName}`);
+        }
+      }
       await generateAfterglowAI(state.skeleton, {
         engine: state.engine,
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
         signal: state.aiAbort.signal,
         onProgress: (msg, pct) => { state.aiStatus = msg; state.aiPct = pct; render(); },
-        onCheckpoint: (skel) => saveArchive(skel, state.parsed?.messages || [], state.parsed?.mediaIndex),
+        onCheckpoint: (skel) => saveArchive(skel, rawMsgs, state.parsed?.mediaIndex),
       });
       state.aiStatus = 'AI summaries ready.';
     } catch (err) {
