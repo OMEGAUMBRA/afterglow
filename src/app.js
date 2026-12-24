@@ -1,9 +1,9 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
 import { runLocalReadings } from './local-reading-runner.js?v=140';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=153';
-import { buildDailySceneReading } from './reader.js?v=153';
-import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=153';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=154';
+import { buildDailySceneReading } from './reader.js?v=154';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
   parseUploadedFiles,
@@ -17,7 +17,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=153';
+} from './parser.js?v=154';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
 import {
   generateAfterglowAI,
@@ -1680,8 +1680,8 @@ function renderLanding() {
         state.savedArchive.skeleton = rebuilt;
         state.savedArchive.messages = rawMsgs;
         namesRecovered = true;
-      } catch {
-        // The saved reading remains available if rebuilding fails.
+      } catch (err) {
+        console.warn('Could not rebuild archive after name recovery:', err);
       }
     }
     const beforeCat = state.savedArchive.skeleton?.verdict?.category;
@@ -4065,6 +4065,7 @@ async function performNewChatReset() {
   state.quizSubmitted = false;
   state.oracleLog = [];
   state.museOpen = false;
+  state._modeCache?.clear?.();
   if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
   await clearArchive();
   render();

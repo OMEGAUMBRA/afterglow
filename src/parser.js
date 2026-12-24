@@ -1,10 +1,10 @@
-import { SCENE_VERSION } from './daily-scenes.js?v=153';
+import { SCENE_VERSION } from './daily-scenes.js?v=154';
 import { URL_RE, stripUrls, isLinkOnlyText } from './url-utils.js';
 export { URL_RE, stripUrls, isLinkOnlyText };
-import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=153';
+import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
-import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=149';
+import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=154';
 
 const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
@@ -288,7 +288,8 @@ export function parseInstagramJson(jsonItems) {
       const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
       const hour = d.getHours();
       const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
-      const sender = decodeMetaText(item.sender_name);
+      const sender = decodeMetaText(item.sender_name).replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '').trim();
+      if (!sender) continue;
       const text = decodeMetaText(item.content || '');
       let mediaFile = null;
       let mediaKind = null;
@@ -928,17 +929,28 @@ function pickMomentsAndContexts(dayMsgs, youName, partnerName) {
 }
 
 export function buildSkeleton(allMessages, youName, partnerName = 'Partner', modeOverride = 'auto', partnerFilter = 'all', phraseOverrides = {}) {
-  if (isInstagramPlaceholder(youName) || isInstagramPlaceholder(partnerName) || allMessages.some((m) => isInstagramPlaceholder(m?.sender))) {
-    const recovery = recoverInstagramNames(allMessages);
+  const activeFilter = partnerFilter && partnerFilter !== 'all' ? partnerFilter : null;
+  let scopedMessages = activeFilter
+    ? allMessages.filter((m) => m.sender === youName || m.sender === activeFilter)
+    : allMessages;
+  if (isInstagramPlaceholder(youName) || isInstagramPlaceholder(partnerName) || scopedMessages.some((m) => isInstagramPlaceholder(m?.sender))) {
+    const recovery = recoverInstagramNames(scopedMessages);
     if (recovery.suggestions.length) {
-      allMessages = recovery.messages;
       const lookup = (name) => {
-        const key = String(name || '').normalize('NFKC').trim().toLocaleLowerCase();
-        return recovery.suggestions.find((x) => String(x.original || '').normalize('NFKC').trim().toLocaleLowerCase() === key)?.name || name;
+        const key = String(name || '').normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '').trim().toLocaleLowerCase();
+        return recovery.suggestions.find((x) => String(x.original || '').normalize('NFKC').replace(/[\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFEFF]/g, '').trim().toLocaleLowerCase() === key)?.name || name;
       };
+      if (activeFilter) {
+        scopedMessages = recovery.messages;
+        allMessages = allMessages.map((m) => (m.sender === youName || m.sender === activeFilter) && isInstagramPlaceholder(m?.sender)
+          ? { ...m, originalSender: m.sender, sender: lookup(m.sender) }
+          : m);
+        partnerFilter = lookup(partnerFilter);
+      } else {
+        allMessages = recovery.messages;
+      }
       youName = lookup(youName);
       partnerName = lookup(partnerName);
-      if (partnerFilter && partnerFilter !== 'all') partnerFilter = lookup(partnerFilter);
     }
   }
   const speakers = detectParticipants(allMessages).map((p) => ({
@@ -1179,7 +1191,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
   if (typeof globalThis.Worker !== 'function') return fallback();
   return new Promise((resolve, reject) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=153', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=154', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
@@ -1208,7 +1220,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=153', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=154', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
