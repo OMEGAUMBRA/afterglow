@@ -1419,7 +1419,6 @@ function renderLanding() {
           <div class="hero-actions">
             <button type="button" class="btn-primary" id="btn-choose">Choose file</button>
             <button type="button" class="btn-secondary" id="btn-sample">Try sample chat</button>
-            <button type="button" class="btn-ghost" id="btn-story-sample">Try a story example</button>
             ${state.savedArchive?.skeleton ? `<button type="button" class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d)</button>` : ''}
           </div>
           <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
@@ -1769,7 +1768,6 @@ function renderAiPanel() {
               <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini 2.5 Flash-Lite (free key)</option>
               <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Built-in Chrome AI (on-device · private)</option>
               <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Your Cloudflare Worker (Gemini + Groq + OR)</option>
-              <option value="puter" ${state.engine === 'puter' ? 'selected' : ''}>Puter AI (external service)</option>
             </select>
           </div>
           <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-weight:700;margin-left:4px">Get a free Gemini key (no card) ↗</a></div>
@@ -2507,51 +2505,11 @@ function renderStory() {
 
 /* ---------- VIEW 2: TIMELINE (Mood-Reactive Banner + Journal Feed) ---------- */
 function renderLocalReadingControls() {
-  const caps = state.localCapabilities;
-  const hasMessages = Boolean(state.parsed?.messages?.length);
-  const missing = (state.skeleton?.days || []).filter(d => d.synthesis?.source !== 'local-model').length;
-  const ready = caps && (state.localReadingProvider === 'chrome'
-    ? caps.chrome !== 'unavailable' : caps.webllm);
-  const busy = state.localReadingBusy;
-  const availability = state.localChecking ? 'Checking this browser…' : !caps ? ''
-    : `Chrome model · ${caps.chrome}. Browser model · ${caps.webllm ? 'WebGPU detected' : 'WebGPU unavailable'}.`;
-  return `<details class="local-reading-panel" ${state.localPanelOpen ? 'open' : ''}>
-    <summary class="local-reading-heading">
-      <span><span class="scene-kicker">Personal readings</span><span class="local-reading-title">Write the story on this device</span></span>
-      <span class="local-reading-chevron" aria-hidden="true"></span>
-    </summary>
-    <div class="local-reading-content">
-    <p>Generate a closer reading of the moments and each person’s perspective. Quotes stay linked to the original chat.</p>
-    ${hasMessages ? `
-      <div class="local-reading-actions">
-        <label>Local model
-          <select id="local-reading-provider" ${busy || !caps ? 'disabled' : ''}>
-            <option value="chrome" ${state.localReadingProvider === 'chrome' ? 'selected' : ''} ${caps?.chrome === 'unavailable' ? 'disabled' : ''}>Chrome built-in AI</option>
-            <option value="webllm" ${state.localReadingProvider === 'webllm' ? 'selected' : ''} ${caps && !caps.webllm ? 'disabled' : ''}>Browser model · WebGPU</option>
-          </select>
-        </label>
-        ${busy ? '<button type="button" class="btn-secondary" data-local-stop>Stop</button>' : `
-          <button type="button" class="btn-primary" data-local-run="first" ${!ready ? 'disabled' : ''}>Try one day</button>
-          <button type="button" class="btn-secondary" data-local-run="all" ${!ready || !missing ? 'disabled' : ''}>Write remaining days (${missing})</button>`}
-      </div>
-      <p class="local-reading-note">WebGPU needs roughly 1 GB or more on first use. Chat processing stays on this device.</p>
-      <details class="local-model-details">
-        <summary>Model and download details</summary>
-        <p>Chrome manages its model download. WebGPU downloads Qwen 2.5 1.5B and its runtime from Hugging Face, esm.run and GitHub. Availability depends on your browser and device.</p>
-      </details>
-      <p class="local-reading-note">${esc(availability)} ${!caps && !state.localChecking ? '<button type="button" class="btn-xs" data-local-check>Check availability</button>' : ''}</p>
-      ${state.localReadingStatus ? `<p id="local-reading-status" role="status" class="local-reading-status">${esc(state.localReadingStatus)}</p>` : '<p id="local-reading-status" role="status" class="local-reading-status"></p>'}
-      <progress id="local-reading-progress" max="1" value="${state.localReadingProgress}" ${busy ? '' : 'hidden'}></progress>
-    ` : '<p class="local-reading-note">Import the original chat to write new readings. Saved summaries remain available.</p>'}
-    </div>
-  </details>`;
+  return '';
 }
 
-function localDayButton(day) {
-  if (!state.parsed?.messages?.length || !isLocalProviderReady()) return '';
-  return state.localReadingBusy && state.localReadingDate === day.date
-    ? '<button type="button" class="btn-xs" data-local-stop>Stop writing</button>'
-    : `<button type="button" class="btn-xs" data-local-day="${esc(day.date)}" ${state.localReadingBusy || !isLocalProviderReady() ? 'disabled' : ''}>${day.synthesis?.source === 'local-model' ? 'Rewrite reading' : 'Try a personal reading'}</button>`;
+function localDayButton() {
+  return '';
 }
 
 function renderMobileReadingProgress() {
