@@ -26,6 +26,7 @@ import {
 import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=144';
 import { initOneko } from './oneko.js?v=119';
+import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1384,7 +1385,7 @@ function renderLanding() {
               <div class="mono">2026-08-10 · 412 msgs · peak 23:00</div>
               <div class="card-title" style="margin-top:2px">Late-night catch-up</div>
             </div>
-            ${scoreRingHtml(8.8)}
+            <div style="display:flex;align-items:center;gap:8px">${liquidHeartHtml('hero-preview', false)}${scoreRingHtml(8.8)}</div>
           </div>
           <div class="bubble-pair">
             <div class="bubble partner">cant sleep, still laughing about today</div>
@@ -3955,9 +3956,9 @@ museForm?.addEventListener('submit', (e) => {
   submitOracle(q);
 });
 
-// Save HTML & New chat
+// Save HTML & New chat (protected by 750ms Hold-to-Confirm micro-interaction)
 btnExport?.addEventListener('click', () => state.skeleton && exportPortableHtml(state.skeleton));
-btnNew?.addEventListener('click', async () => {
+async function performNewChatReset() {
   state.localReadingAbort?.abort();
   state.parsed?.mediaIndex?.revokeAll?.();
   state.parsed = null;
@@ -3971,7 +3972,8 @@ btnNew?.addEventListener('click', async () => {
   if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
   await clearArchive();
   render();
-});
+  showToast('Archive cleared. Ready for a new chat.');
+}
 
 // Lightbox
 lightbox?.addEventListener('click', () => lightbox.classList.add('hidden'));
@@ -4075,9 +4077,34 @@ window.addEventListener('unhandledrejection', (e) => {
   reportGlobalError(e?.reason?.message || String(e?.reason || 'Unexpected background error.'));
 });
 
+/* ---------- Micro-Interactions (v150) ---------- */
+let lastMiTab = null;
+const microUi = bindMicroInteractions({
+  appEl,
+  dockNav,
+  btnNew,
+  onHoldNewChat: performNewChatReset,
+  onShortNewChatHint: () => showToast('Hold "New chat" briefly to clear this archive.'),
+  onQuickSearch: (q) => {
+    if (!state.skeleton) return;
+    state.tab = 'oracle';
+    render();
+    submitOracle(q);
+  },
+});
+
+const syncMicro = () => {
+  const tabChanged = Boolean(state.skeleton) && lastMiTab !== null && lastMiTab !== state.tab;
+  lastMiTab = state.skeleton ? state.tab : null;
+  microUi.refresh({ hasArchive: Boolean(state.skeleton), parsingBusy: state.parsingBusy, tabChanged });
+};
+new MutationObserver(() => requestAnimationFrame(syncMicro)).observe(appEl, { childList: true });
+dockNav?.addEventListener('click', () => requestAnimationFrame(() => microUi.syncTabGlide(dockNav)));
+
 /* ---------- Boot ---------- */
 setTheme(state.theme);
 render();
+syncMicro();
 loadArchive().then((saved) => {
   if (saved?.skeleton?.days?.length && !state.skeleton) {
     state.savedArchive = saved;
