@@ -129,7 +129,14 @@ export function buildEditorialChapters(messages = [], days = [], meta = {}) {
     prev = m;
   }
 
-  const palette = ['#5099f9', '#fb5c99', '#5bc663', '#fc9f30', '#9e71fd'];
+  const rawPalette = ['var(--accent)', 'var(--accent-2)', 'var(--accent-3)', 'var(--green)', 'var(--photo-ring, var(--accent-3))'];
+  const youName = meta?.youName || '';
+  const partnerName = meta?.partnerName || '';
+  const colorFor = (name, idx) => {
+    if (youName && name === youName) return 'var(--accent)';
+    if (partnerName && name === partnerName) return 'var(--accent-2)';
+    return rawPalette[idx % rawPalette.length];
+  };
   const rawSpeakers = [...countMap.entries()]
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
@@ -144,7 +151,7 @@ export function buildEditorialChapters(messages = [], days = [], meta = {}) {
     name,
     count,
     pct: floored[idx],
-    color: palette[idx % palette.length],
+    color: colorFor(name, idx),
   }));
 
   const totalStarts = [...startMap.values()].reduce((a, b) => a + b, 0) || 1;

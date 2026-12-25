@@ -32,7 +32,7 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=158';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=159';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1377,7 +1377,7 @@ function renderLanding() {
             <span class="ed-scan-orb" aria-hidden="true"><span></span></span>
             <div>
               <div class="ed-scan-title">Afterglow is reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages</div>
-              <div class="ed-scan-sub">Building your chapters inside a local browser worker. Zero uploads.</div>
+              <div class="ed-scan-sub">Processed locally in your browser. Nothing leaves this device.</div>
             </div>
             <span class="ed-signal-pill ed-sig-${sigTone}"><span class="ed-sig-dot" aria-hidden="true"></span>${sigText}</span>
           </div>
@@ -1394,8 +1394,8 @@ function renderLanding() {
           </div>
           <div class="ed-scan-progress"><i class="ed-scan-bar"></i></div>
           <div class="ed-scan-foot">
-            <span>🔒 100% on-device</span>
-            <span>₹0 · no account needed</span>
+            <span>On-device only</span>
+            <span>Local browser worker</span>
           </div>
         </section>
       `;
@@ -2141,7 +2141,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           <div class="ed-chapter-head">
             <span class="ed-kicker">Chapter 01</span>
             <h2 class="ed-title">Who talks, <span class="ed-mark">who starts</span></h2>
-            <p class="card-sub">Share of readable messages and who breaks the ice after 4+ hours of quiet.</p>
+            <p class="card-sub">Message share and who starts conversations after 4+ hours quiet.</p>
           </div>
           <div class="ed-voice-stack" role="img" aria-label="Share of voice bar">
             ${ed.speakers.map((sp) => `<span style="width:${Math.max(2, sp.pct)}%;background:${sp.color}" title="${esc(sp.name)}: ${sp.pct}%"></span>`).join('')}
@@ -2186,13 +2186,13 @@ function renderEditorialBlock(ed, s, rawCount) {
             </div>
           `).join('')}
           <div class="ed-stat-chip ed-chip-night">
-            <span aria-hidden="true">🌙</span>
+            <span class="ed-swatch" style="background:var(--accent-2)" aria-hidden="true"></span>
             <span class="ed-chip-lbl">After 10pm</span>
             <strong>${ed.after10Pct}%</strong>
           </div>
           ${ed.recordDay ? `
             <button type="button" class="ed-stat-chip ed-chip-btn" data-jump="${esc(ed.recordDay.date)}">
-              <span aria-hidden="true">🔥</span>
+              <span class="ed-swatch" style="background:var(--accent)" aria-hidden="true"></span>
               <span class="ed-chip-lbl">Record day (${esc(ed.recordDay.date)})</span>
               <strong>${ed.recordDay.total.toLocaleString()} msgs ↗</strong>
             </button>
@@ -2212,7 +2212,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           <div class="ed-chapter-head">
             <span class="ed-kicker">Chapter 03</span>
             <h2 class="ed-title">The <span class="ed-mark">longest message</span></h2>
-            <p class="card-sub">Each person’s single biggest text — links, media captions, and filler skipped.</p>
+            <p class="card-sub">Longest text per speaker, excluding links, captions, and filler.</p>
           </div>
           <div class="ed-rail ed-longest-grid">
             ${ed.longestBySpeaker.map((item) => `
@@ -2240,7 +2240,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           <div class="ed-ends-grid">
             <div class="ed-chat-card">
               <div class="ed-chat-head">
-                <strong>It all started here</strong>
+                <strong>Opening exchange</strong>
                 ${ed.firstExchange[0]?.date ? `<button type="button" class="date-chip" data-jump="${esc(ed.firstExchange[0].date)}">${esc(ed.firstExchange[0].date)}</button>` : ''}
               </div>
               <div class="ed-chat-list">
@@ -2254,7 +2254,7 @@ function renderEditorialBlock(ed, s, rawCount) {
             </div>
             <div class="ed-chat-card">
               <div class="ed-chat-head">
-                <strong>And for now, it ends here</strong>
+                <strong>Latest exchange</strong>
                 ${ed.lastExchange[ed.lastExchange.length - 1]?.date ? `<button type="button" class="date-chip" data-jump="${esc(ed.lastExchange[ed.lastExchange.length - 1].date)}">${esc(ed.lastExchange[ed.lastExchange.length - 1].date)}</button>` : ''}
               </div>
               <div class="ed-chat-list">
@@ -2275,7 +2275,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           <div class="ed-chapter-head">
             <span class="ed-kicker">Chapter 05</span>
             <h2 class="ed-title">Your <span class="ed-mark">words</span></h2>
-            <p class="card-sub">Most repeated words (excluding common filler) and go-to emojis across the whole archive.</p>
+            <p class="card-sub">Most repeated words and emojis across the archive.</p>
           </div>
           ${ed.topWords?.length ? `
             <div class="ed-word-cloud">
