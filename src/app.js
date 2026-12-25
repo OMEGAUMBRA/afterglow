@@ -32,6 +32,7 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=158';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -334,6 +335,7 @@ const state = {
   threadSearch: '',
   zipThreadBusy: false,
   parsingBusy: false,
+  edMessagesLoading: false,
 };
 
 /* ---------- Utilities ---------- */
@@ -1041,7 +1043,6 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
   state.monthFilter = 'all';
   state.parsingBusy = true;
   const startedAt = performance.now();
-  window.__afterglowIntro?.showProcessing?.(state.parsed?.messages?.length || 0);
   render();
   try {
     state.skeleton = await runWorkerBuild({
@@ -1055,10 +1056,9 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
     state.oracleLog = [];
     if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
     const elapsed = performance.now() - startedAt;
-    if (elapsed < 1050) await new Promise((r) => setTimeout(r, 1050 - elapsed));
+    if (elapsed < 1150) await new Promise((r) => setTimeout(r, 1150 - elapsed));
   } finally {
     state.parsingBusy = false;
-    window.__afterglowIntro?.hideProcessing?.();
     render();
   }
 }
@@ -1346,12 +1346,58 @@ function renderLanding() {
   // Parsing spinner / Participant picker
   if (state.parsed && !state.skeleton) {
     if (state.parsingBusy) {
+      const msgs = state.parsed.messages || [];
+      const previews = [];
+      for (const m of msgs) {
+        if (m.isMediaOnly || !m.text) continue;
+        const clean = String(m.text).replace(/\s+/g, ' ').trim();
+        if (clean.length < 4) continue;
+        previews.push({
+          sender: m.sender || 'Speaker',
+          text: clean.length > 76 ? `${clean.slice(0, 73)}…` : clean,
+          side: previews.length % 2 === 0 ? 'a' : 'b',
+        });
+        if (previews.length >= 12) break;
+      }
+      const loopRows = previews.length
+        ? [...previews, ...previews]
+        : [
+            { sender: 'System', text: 'Checking dates and message order…', side: 'a' },
+            { sender: 'System', text: 'Counting streaks, reply rhythms, and peak hours…', side: 'b' },
+            { sender: 'System', text: 'Finding your longest messages and opening lines…', side: 'a' },
+            { sender: 'System', text: 'Everything stays on this device — zero uploads.', side: 'b' },
+          ];
+      const msgTotal = msgs.length;
+      const daySetSize = new Set(msgs.map((m) => m.date).filter(Boolean)).size;
+      const sigTone = msgTotal >= 800 && daySetSize >= 14 ? 'high' : msgTotal >= 120 && daySetSize >= 4 ? 'mid' : 'low';
+      const sigText = sigTone === 'high' ? 'Excellent signal' : sigTone === 'mid' ? 'Strong signal' : 'Light sample';
       appEl.innerHTML = `
-        <div class="panel" style="text-align:center;padding:38px 24px">
-          <div class="spotlight-icon">✨</div>
-          <div class="card-title" style="font-size:22px">Building your scrapbook locally...</div>
-          <p class="card-sub" style="margin-top:8px">Processing ${state.parsed.messages.length.toLocaleString()} messages inside a background Web Worker. Nothing leaves your browser.</p>
-        </div>
+        <section class="ed-scan-card" role="status" aria-live="polite">
+          <div class="ed-scan-head">
+            <span class="ed-scan-orb" aria-hidden="true"><span></span></span>
+            <div>
+              <div class="ed-scan-title">Afterglow is reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages</div>
+              <div class="ed-scan-sub">Building your chapters inside a local browser worker. Zero uploads.</div>
+            </div>
+            <span class="ed-signal-pill ed-sig-${sigTone}"><span class="ed-sig-dot" aria-hidden="true"></span>${sigText}</span>
+          </div>
+          <div class="ed-scan-viewport" aria-hidden="true">
+            <div class="ed-scan-marquee">
+              ${loopRows.map((row) => `
+                <div class="ed-scan-bubble ed-side-${row.side}">
+                  <span class="ed-scan-who">${esc(row.sender)}</span>
+                  <span class="ed-scan-txt">${esc(row.text)}</span>
+                </div>
+              `).join('')}
+            </div>
+            <div class="ed-scan-line"></div>
+          </div>
+          <div class="ed-scan-progress"><i class="ed-scan-bar"></i></div>
+          <div class="ed-scan-foot">
+            <span>🔒 100% on-device</span>
+            <span>₹0 · no account needed</span>
+          </div>
+        </section>
       `;
       return;
     }
@@ -2068,9 +2114,203 @@ function renderConversationChapters(chapters = []) {
   </section>`;
 }
 
-/* ---------- VIEW 1: STORY (Wrapped × Magazine Spread) ---------- */
+/* ---------- VIEW 1: STORY (Wrapped × Magazine Spread + Editorial Chapters) ---------- */
+function renderEditorialBlock(ed, s, rawCount) {
+  const maxHr = Math.max(1, ...(ed.hourly || [0]));
+  const peakHLabel = `${String(ed.peakHour || 0).padStart(2, '0')}:00`;
+  if (!rawCount) {
+    return `
+      <section class="ed-block reveal-card" aria-label="Editorial chapters status">
+        <div class="ed-chapter-head">
+          <span class="ed-kicker">Editorial Report</span>
+          <h2 class="ed-title">Loading full message chapters…</h2>
+          <p class="card-sub">${state.edMessagesLoading ? 'Unpacking your saved on-device shards so we can compute starters, longest messages, and exact words.' : 'Upload or resume your chat archive to unlock full speaker, rhythm, opening-line, and word chapters.'}</p>
+        </div>
+      </section>
+    `;
+  }
+  const hasStart = ed.starters?.length > 0;
+  const hasLongest = ed.longestBySpeaker?.length > 0;
+  const hasEnds = ed.firstExchange?.length || ed.lastExchange?.length;
+  const hasWords = ed.topWords?.length || ed.topEmojis?.length;
+
+  return `
+    <div class="ed-chapters">
+      ${ed.speakers?.length ? `
+        <section class="ed-block reveal-card" aria-label="Who talks and who starts">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Chapter 01</span>
+            <h2 class="ed-title">Who talks, <span class="ed-mark">who starts</span></h2>
+            <p class="card-sub">Share of readable messages and who breaks the ice after 4+ hours of quiet.</p>
+          </div>
+          <div class="ed-voice-stack" role="img" aria-label="Share of voice bar">
+            ${ed.speakers.map((sp) => `<span style="width:${Math.max(2, sp.pct)}%;background:${sp.color}" title="${esc(sp.name)}: ${sp.pct}%"></span>`).join('')}
+          </div>
+          <div class="ed-legend-grid">
+            ${ed.speakers.map((sp) => `
+              <div class="ed-legend-pill">
+                <span class="ed-swatch" style="background:${sp.color}"></span>
+                <span class="ed-leg-name">${esc(sp.name)}</span>
+                <strong class="ed-leg-val">${sp.pct}%</strong>
+                <span class="ed-leg-sub">${sp.count.toLocaleString()}</span>
+              </div>
+            `).join('')}
+          </div>
+          ${hasStart ? `
+            <div class="ed-subhead">Conversation starters <span class="ed-sub-note">(after 4h+ silence)</span></div>
+            <div class="ed-bars">
+              ${ed.starters.map((st) => `
+                <div class="ed-bar-row">
+                  <span class="ed-bar-lbl">${esc(st.name)}</span>
+                  <span class="ed-bar-track">${st.pct > 0 ? `<i style="width:${st.pct}%;background:${st.color}"></i>` : ''}</span>
+                  <strong class="ed-bar-val">${st.pct}%</strong>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      ` : ''}
+
+      <section class="ed-block reveal-card" aria-label="Your rhythm">
+        <div class="ed-chapter-head">
+          <span class="ed-kicker">Chapter 02</span>
+          <h2 class="ed-title">Your <span class="ed-mark">rhythm</span></h2>
+          <p class="card-sub">Peak hour hits around <strong>${esc(peakHLabel)}</strong>, with <strong>${ed.after10Pct}%</strong> of messages sent late at night (10pm–4am).</p>
+        </div>
+        <div class="ed-rhythm-pills">
+          ${ed.medianReplies.map((r) => `
+            <div class="ed-stat-chip">
+              <span class="ed-swatch" style="background:${r.color}"></span>
+              <span class="ed-chip-lbl">${esc(r.name)} median reply</span>
+              <strong>${esc(r.label)}</strong>
+            </div>
+          `).join('')}
+          <div class="ed-stat-chip ed-chip-night">
+            <span aria-hidden="true">🌙</span>
+            <span class="ed-chip-lbl">After 10pm</span>
+            <strong>${ed.after10Pct}%</strong>
+          </div>
+          ${ed.recordDay ? `
+            <button type="button" class="ed-stat-chip ed-chip-btn" data-jump="${esc(ed.recordDay.date)}">
+              <span aria-hidden="true">🔥</span>
+              <span class="ed-chip-lbl">Record day (${esc(ed.recordDay.date)})</span>
+              <strong>${ed.recordDay.total.toLocaleString()} msgs ↗</strong>
+            </button>
+          ` : ''}
+        </div>
+        <div class="ed-hour-strip" role="img" aria-label="24-hour message activity">
+          ${ed.hourly.map((cnt, h) => {
+            const pct = cnt ? Math.max(8, Math.round((cnt / maxHr) * 100)) : 4;
+            const isPeak = h === ed.peakHour && cnt > 0;
+            return `<div class="ed-h-col${isPeak ? ' is-peak' : ''}" title="${String(h).padStart(2, '0')}:00 — ${cnt.toLocaleString()} msgs"><i style="height:${pct}%"></i><span>${h % 6 === 0 ? h : ''}</span></div>`;
+          }).join('')}
+        </div>
+      </section>
+
+      ${hasLongest ? `
+        <section class="ed-block reveal-card" aria-label="The longest message">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Chapter 03</span>
+            <h2 class="ed-title">The <span class="ed-mark">longest message</span></h2>
+            <p class="card-sub">Each person’s single biggest text — links, media captions, and filler skipped.</p>
+          </div>
+          <div class="ed-rail ed-longest-grid">
+            ${ed.longestBySpeaker.map((item) => `
+              <article class="ed-quote-card">
+                <div class="ed-quote-top">
+                  <strong>${esc(item.sender)}</strong>
+                  <span class="ed-wc-badge">${item.wordCount} words</span>
+                </div>
+                <blockquote class="ed-quote-body">“${esc(item.text)}”</blockquote>
+                <div class="ed-quote-foot">
+                  ${item.date ? `<button type="button" class="date-chip" data-jump="${esc(item.date)}">${esc(item.date)} ↗</button>` : '<span></span>'}
+                </div>
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${hasEnds ? `
+        <section class="ed-block reveal-card" aria-label="Opening and latest exchange">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Chapter 04</span>
+            <h2 class="ed-title">Where it <span class="ed-mark">started &amp; stands</span></h2>
+          </div>
+          <div class="ed-ends-grid">
+            <div class="ed-chat-card">
+              <div class="ed-chat-head">
+                <strong>It all started here</strong>
+                ${ed.firstExchange[0]?.date ? `<button type="button" class="date-chip" data-jump="${esc(ed.firstExchange[0].date)}">${esc(ed.firstExchange[0].date)}</button>` : ''}
+              </div>
+              <div class="ed-chat-list">
+                ${ed.firstExchange.map((m) => `
+                  <div class="ed-bubble ${m.sender === s.meta.youName ? 'is-you' : 'is-them'}">
+                    <span class="ed-bub-who">${esc(m.sender)}</span>
+                    <span class="ed-bub-txt">${esc(m.text)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            <div class="ed-chat-card">
+              <div class="ed-chat-head">
+                <strong>And for now, it ends here</strong>
+                ${ed.lastExchange[ed.lastExchange.length - 1]?.date ? `<button type="button" class="date-chip" data-jump="${esc(ed.lastExchange[ed.lastExchange.length - 1].date)}">${esc(ed.lastExchange[ed.lastExchange.length - 1].date)}</button>` : ''}
+              </div>
+              <div class="ed-chat-list">
+                ${ed.lastExchange.map((m) => `
+                  <div class="ed-bubble ${m.sender === s.meta.youName ? 'is-you' : 'is-them'}">
+                    <span class="ed-bub-who">${esc(m.sender)}</span>
+                    <span class="ed-bub-txt">${esc(m.text)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+      ` : ''}
+
+      ${hasWords ? `
+        <section class="ed-block reveal-card" aria-label="Your words and emojis">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Chapter 05</span>
+            <h2 class="ed-title">Your <span class="ed-mark">words</span></h2>
+            <p class="card-sub">Most repeated words (excluding common filler) and go-to emojis across the whole archive.</p>
+          </div>
+          ${ed.topWords?.length ? `
+            <div class="ed-word-cloud">
+              ${ed.topWords.map((w, i) => `
+                <span class="ed-word-pill ed-wp-${i % 5}">
+                  <span class="ed-wp-word">${esc(w.word)}</span>
+                  <strong class="ed-wp-cnt">${w.count.toLocaleString()}</strong>
+                </span>
+              `).join('')}
+            </div>
+          ` : ''}
+          ${ed.topEmojis?.length ? `
+            <div class="ed-emoji-strip">
+              ${ed.topEmojis.map((em) => `
+                <span class="ed-emo-chip"><span class="ed-emo-g" aria-hidden="true">${esc(em.emoji)}</span><strong>${em.count.toLocaleString()}</strong></span>
+              `).join('')}
+            </div>
+          ` : ''}
+        </section>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderStory() {
-  const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
+  const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+  if (!rawMsgs.length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded) && !state.edMessagesLoading) {
+    state.edMessagesLoading = true;
+    ensureMessagesLoaded().finally(() => {
+      state.edMessagesLoading = false;
+      if (state.tab === 'story') render();
+    });
+  }
+  const s = hydrateArchive(state.skeleton, rawMsgs);
+  const ed = buildEditorialChapters(rawMsgs, s.days, s.meta);
   const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
@@ -2096,12 +2336,22 @@ function renderStory() {
   const r = 44;
   const c = 2 * Math.PI * r;
   const youLen = (youPct / 100) * c;
+  const streakVal = rawMsgs.length ? ed.streakDays : (s.arc?.metrics?.longestStreak || 0);
+  const fallbackSignal = (s.meta.messageCount >= 800 && s.meta.dayCount >= 14)
+    ? { label: 'Excellent signal', tone: 'high', note: `${s.meta.messageCount.toLocaleString()} messages across ${s.meta.dayCount} days` }
+    : (s.meta.messageCount >= 120 && s.meta.dayCount >= 4)
+      ? { label: 'Strong signal', tone: 'mid', note: `${s.meta.messageCount.toLocaleString()} messages across ${s.meta.dayCount} days` }
+      : { label: 'Light sample', tone: 'low', note: `${s.meta.messageCount.toLocaleString()} messages` };
+  const sig = rawMsgs.length ? ed.signal : fallbackSignal;
 
   return `
     <section class="wrapped-poster">
       <div class="wrapped-top">
         <div style="min-width:0;flex:1">
-          <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</div>
+          <div class="ed-hero-meta">
+            <span class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</span>
+            <span class="ed-signal-pill ed-sig-${sig.tone}" title="${esc(sig.note)}"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(sig.label)}</span>
+          </div>
           <h1 class="wrapped-title"><span class="hl-a">${esc(s.meta.youName)}</span> &amp; <span class="hl-b">${esc(s.meta.partnerName)}</span> — Story</h1>
           <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(mm.title)} · ${esc(mm.desc)}</p>
           ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
@@ -2115,13 +2365,15 @@ function renderStory() {
         <div class="wrapped-emoji-hero die-cut" aria-hidden="true">${verdict3dHtml(s.verdict?.id || 'locked', mm.emoji, 'verdict-3d-emoji verdict-3d-lg')}</div>
       </div>
 
-      <div class="wrapped-stats-row">
-        <div class="wrapped-stat"><div class="ws-val hl-a" data-count-to="${s.meta.messageCount}">${s.meta.messageCount.toLocaleString()}</div><div class="ws-lbl">Total messages</div></div>
-        <div class="wrapped-stat"><div class="ws-val" data-count-to="${s.meta.dayCount}">${s.meta.dayCount}</div><div class="ws-lbl">Active days</div></div>
-        <div class="wrapped-stat"><div class="ws-val hl-b">${esc(peakHr.label)}</div><div class="ws-lbl">Peak hour (${peakHr.total})</div></div>
-        <div class="wrapped-stat"><div class="ws-val">${st.medianReplyMins ? `${st.medianReplyMins}m` : '—'}</div><div class="ws-lbl">Typical reply time</div></div>
+      <div class="ed-rail ed-odo-rail" aria-label="Headline stats">
+        ${odometerHtml(s.meta.messageCount.toLocaleString(), 'Total messages', `${s.meta.dayCount} active days`, 'navy')}
+        ${odometerHtml(s.meta.dayCount, 'Active days', `peak ${peakHr.label}`, 'lavender')}
+        ${odometerHtml(streakVal, 'Peak streak', 'days in a row', 'yellow')}
+        ${odometerHtml(rawMsgs.length ? ed.longestSilenceDays : '—', 'Longest silence', rawMsgs.length ? 'days quiet' : 'loading shards', 'peach')}
       </div>
     </section>
+
+    ${renderEditorialBlock(ed, s, rawMsgs.length)}
 
     ${renderConversationChapters(s.conversationChapters)}
 
