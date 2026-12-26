@@ -3923,10 +3923,17 @@ button.stat-card:focus-visible,
     from { opacity: 0; transform: translateY(22px) scale(0.985); }
     to   { opacity: 1; transform: translateY(0) scale(1); }
   }
-  .reveal-card:not(.ed-block) {
+  .reveal-card:not(.ed-block):not(.mr-section) {
     animation: agScrollReveal linear both;
     animation-timeline: view();
-    animation-range: entry 0% cover 26%;
+    animation-range: entry 0% cover 18%;
+  }
+  @media (max-width: 780px) {
+    .reveal-card:not(.ed-block) {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
+    }
   }
 }
 
@@ -8493,13 +8500,14 @@ body.ag-tab-hidden .ag-wiz-bub {
   padding: 28px 28px 24px;
   margin-top: 18px;
   border-radius: var(--radius-xl);
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(22px) saturate(135%);
-  -webkit-backdrop-filter: blur(22px) saturate(135%);
+  background: color-mix(in srgb, var(--surface-solid) 94%, transparent);
+  backdrop-filter: blur(14px) saturate(118%);
+  -webkit-backdrop-filter: blur(14px) saturate(118%);
   border: var(--card-border-style);
   box-shadow: var(--shadow-lg);
   position: relative;
   overflow: hidden;
+  opacity: 1 !important;
 }
 .mr-section::before {
   content: '';
@@ -12426,4 +12434,363 @@ body.ag-tab-hidden .ag-wiz-bub {
   .award-sticker:hover .award-3d-img,
   .stamp-pick:hover,
   .stamp-pick:active { transform: none !important; }
+}
+
+/* =========================================================================
+   v227 — Mobile-Only Editorial Reading & Context Theme (<= 640px ONLY)
+   Modeled after AfterglowApp's mobile reading UX while preserving every
+   afterglow-web theme palette. Desktop / MacBook (> 640px) stays untouched.
+   ========================================================================= */
+.hl-name,
+.mm-time,
+.mm-speaker {
+  font: inherit;
+  color: inherit;
+  font-weight: inherit;
+}
+.ctx-dot,
+.ag-m-colon,
+.ag-m-reading-lbl,
+.ag-m-br,
+.km-mob-lbl,
+.km-hint,
+.ctx-drawer.is-mobile-inline {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  /* Highlighted names — keep each theme's own palette with strong contrast */
+  .hl-name {
+    color: var(--accent-3, var(--accent));
+    font-weight: 650;
+  }
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .hl-name {
+    color: color-mix(in srgb, var(--amber, var(--accent)) 78%, var(--text));
+    font-weight: 650;
+  }
+
+  /* Sleek mobile card frame matching AfterglowApp density */
+  .view-shell[data-view="timeline"] .day-entry {
+    border-radius: 18px;
+    padding: 15px 14px;
+    border-width: 0.5px;
+    border-left-width: 3px;
+  }
+  .view-shell[data-view="timeline"] .day-head {
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .view-shell[data-view="timeline"] .day-tone {
+    font-size: 19px;
+    line-height: 1.22;
+  }
+
+  /* Seamless narrative reading flow — inline uppercase colored speaker labels */
+  .view-shell[data-view="timeline"] .perspective {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-top: 8px;
+    margin-bottom: 12px;
+  }
+  .view-shell[data-view="timeline"] .persp-col {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text);
+    opacity: 0.95;
+  }
+  .view-shell[data-view="timeline"] .persp-col .persp-lbl {
+    display: inline;
+    margin-right: 6px;
+    margin-bottom: 0;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .view-shell[data-view="timeline"] .persp-col.is-you .persp-lbl,
+  .scene-person.is-you > strong {
+    color: var(--you);
+  }
+  .view-shell[data-view="timeline"] .persp-col.is-partner .persp-lbl,
+  .scene-person.is-partner > strong {
+    color: var(--partner);
+  }
+  .view-shell[data-view="timeline"] .persp-body {
+    display: inline;
+  }
+  .ag-m-colon {
+    display: inline;
+  }
+  .ag-m-reading-lbl {
+    display: inline;
+    margin-right: 6px;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent-3, var(--accent));
+  }
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .ag-m-reading-lbl {
+    color: color-mix(in srgb, var(--amber, var(--accent)) 82%, var(--text));
+  }
+  .view-shell[data-view="timeline"] .reading-p {
+    margin: 12px 0 12px;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text);
+    opacity: 0.95;
+  }
+  .ag-m-br {
+    display: block;
+    height: 8px;
+  }
+
+  /* Grounded / synthesized mobile reading speaker flow */
+  .scene-person > strong {
+    display: inline;
+    margin-right: 6px;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .scene-person > p {
+    display: inline;
+    font-size: 14.5px;
+    line-height: 1.65;
+    color: var(--text);
+  }
+  .scene-person {
+    padding: 8px 0 2px;
+    font-size: 14.5px;
+    line-height: 1.65;
+  }
+
+  /* Signature inline quote pill chips (matches AfterglowApp .q-chip) */
+  .q-chip,
+  .q-chip.scene-inline-quote {
+    display: inline;
+    background: color-mix(in srgb, var(--surface-2) 78%, transparent);
+    color: var(--text);
+    border: none !important;
+    border-bottom: 1.5px solid var(--accent) !important;
+    box-shadow: none !important;
+    border-radius: 5px;
+    padding: 1px 5px;
+    margin: 0 1px;
+    min-height: 0;
+    font: inherit;
+    font-size: 13.8px;
+    font-style: normal;
+    line-height: 1.55;
+    text-decoration: none;
+    vertical-align: baseline;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .q-chip:hover,
+  .q-chip.open,
+  .q-chip[aria-expanded="true"],
+  .q-chip.scene-inline-quote:hover,
+  .q-chip.scene-inline-quote.open {
+    background: var(--accent-soft);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Key moments header + left-bordered cards + inline context bubble icon */
+  .day-moments-block {
+    margin-top: 12px;
+    padding-top: 10px;
+    border-top: 0.5px solid var(--border);
+  }
+  .day-moments-block > summary {
+    display: flex !important;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    list-style: none;
+    min-height: 28px;
+    margin-bottom: 4px;
+  }
+  .day-moments-block > summary::-webkit-details-marker { display: none; }
+  .km-desk-lbl { display: none; }
+  .km-mob-lbl {
+    display: inline;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    letter-spacing: 0.01em;
+  }
+  .km-hint {
+    display: inline;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--dim);
+  }
+  .view-shell[data-view="timeline"] .moments-list {
+    gap: 6px;
+    margin-top: 6px;
+  }
+  .view-shell[data-view="timeline"] .moment-btn {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+    border: none;
+    border-left: 2.5px solid var(--accent);
+    border-radius: 0 9px 9px 0;
+    padding: 7px 10px;
+    font-size: 12.8px;
+    line-height: 1.5;
+    color: var(--text);
+    opacity: 0.94;
+  }
+  .view-shell[data-view="timeline"] .moment-btn.open {
+    background: var(--accent-soft);
+  }
+  .mm-text {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  .mm-time {
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px;
+    font-weight: 500;
+  }
+  .mm-speaker {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    font-size: 12px;
+  }
+  .mm-you { color: var(--you); }
+  .mm-partner { color: var(--partner); }
+  .ctx-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    margin-top: 1px;
+    border-radius: 6px;
+    border: 0.5px solid var(--border-strong);
+    background: color-mix(in srgb, var(--accent-soft) 55%, transparent);
+    color: var(--accent);
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .moment-btn.open .ctx-dot {
+    background: var(--accent);
+    color: var(--accent-ink, #fff);
+  }
+
+  /* Inline expandable Surrounding Conversation drawer (Screenshots 1 & 3) */
+  .ctx-drawer.is-mobile-inline {
+    display: block;
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    background: var(--bg-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    max-height: min(52dvh, 380px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    font-size: 12.2px;
+    line-height: 1.5;
+  }
+  .m-ctx-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 10.5px;
+    font-weight: 750;
+    color: var(--accent);
+    margin-bottom: 7px;
+    padding-bottom: 5px;
+    border-bottom: 0.5px solid var(--border);
+  }
+  .m-ctx-msg {
+    padding: 3.5px 7px;
+    border-radius: 6px;
+    color: var(--muted);
+    margin-bottom: 2.5px;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .m-ctx-msg.hit {
+    background: var(--accent-soft);
+    color: var(--text);
+    border-left: 2.5px solid var(--accent);
+    padding: 5px 8px;
+    margin: 4px 0;
+    font-weight: 500;
+  }
+  .m-ctx-msg .cs-t {
+    color: var(--dim);
+    margin-right: 5px;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+  }
+  .m-ctx-msg .cs-you { color: var(--you); font-weight: 700; margin-right: 3px; }
+  .m-ctx-msg .cs-samah { color: var(--partner); font-weight: 700; margin-right: 3px; }
+  .m-ctx-expand {
+    display: inline-flex;
+    align-items: center;
+    margin-top: 8px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 0.5px solid var(--border-strong);
+    background: var(--surface-2);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* Refined floating bottom glass pill dock (matches AfterglowApp .tab-bar) */
+  .mobile-dock {
+    left: 12px;
+    right: 12px;
+    bottom: calc(env(safe-area-inset-bottom, 8px) + 8px);
+    min-height: 58px;
+    padding: 5px 6px;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--glass) 94%, transparent);
+    backdrop-filter: blur(22px) saturate(1.45);
+    -webkit-backdrop-filter: blur(22px) saturate(1.45);
+    border: 0.5px solid var(--border-strong);
+    box-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.52);
+  }
+  .mobile-dock .m-tab {
+    border-radius: 16px;
+    padding: 6px 2px;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+  .mobile-dock .m-tab.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  /* Crisp speech-bubble style for mobile toast notifications */
+  .ag-toast {
+    border-radius: 14px 14px 14px 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-solid);
+    font-size: 12.5px;
+    line-height: 1.45;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  }
 }

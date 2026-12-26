@@ -37,7 +37,7 @@ import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=211';
-import { buildContextModalController } from './context-viewer.js?v=169';
+import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
   buildMirrorEvidencePacket,
@@ -501,9 +501,83 @@ function formatOracleText(txt) {
     .replace(/\[\[(\d{4}-\d{2}-\d{2})\]\]/g, '<button type="button" class="date-chip" data-jump="$1">$1</button>');
 }
 
-function renderNarrativeWithQuotes(text, dateStr, contexts) {
+function isMobileViewport() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 640px)').matches);
+}
+
+function escapeRegExp(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function buildNameHighlightRegex(youName, partnerName) {
+  const candidates = new Set();
+  for (const raw of [youName, partnerName, 'Umbra']) {
+    const clean = String(raw || '').trim();
+    if (!clean || clean.length < 2) continue;
+    const lower = clean.toLowerCase();
+    if (lower === 'you' || lower === 'me' || lower === 'them' || lower === 'other' || lower === 'partner') continue;
+    candidates.add(clean);
+    const firstWord = clean.split(/\s+/)[0];
+    if (firstWord && firstWord.length >= 3 && !['the', 'and', 'you', 'chat', 'user'].includes(firstWord.toLowerCase())) {
+      candidates.add(firstWord);
+    }
+  }
+  if (!candidates.size) return null;
+  const alts = [...candidates]
+    .sort((a, b) => b.length - a.length)
+    .map((n) => escapeRegExp(esc(n)));
+  return new RegExp(`(?<![A-Za-z0-9_])(${alts.join('|')})(?![A-Za-z0-9_])`, 'gi');
+}
+
+function highlightMobileNames(escapedText, youName, partnerName) {
+  const re = buildNameHighlightRegex(youName, partnerName);
+  if (!re) return escapedText;
+  return escapedText.replace(re, '<span class="hl-name">$1</span>');
+}
+
+function formatMobileMomentHtml(rawMoment, youName, partnerName) {
+  const escaped = esc(rawMoment || '');
+  const youLower = String(youName || '').trim().toLowerCase();
+  const formatted = escaped.replace(
+    /(\[\d{1,2}:\d{2}(?::\d{2})?(?:\s*[APap][Mm])?\])?\s*([A-Za-z0-9_.'\s-]{1,28}):\s*/g,
+    (full, ts, speaker) => {
+      const spClean = String(speaker || '').trim();
+      const spLower = spClean.toLowerCase();
+      if (!ts && spClean.split(/\s+/).length > 2) return full;
+      const isYou = spLower === 'you' || (youLower && spLower === youLower);
+      const spCls = isYou ? 'mm-speaker mm-you' : 'mm-speaker mm-partner';
+      const tsHtml = ts ? `<span class="mm-time">${ts}</span> ` : '';
+      return `${tsHtml}<span class="${spCls}">${spClean}:</span> `;
+    }
+  );
+  // Highlight names only outside the tags we just injected.
+  const tagged = formatted.replace(/(<[^>]+>)|([^<]+)/g, (m, tag, txt) => (tag ? tag : highlightMobileNames(txt, youName, partnerName)));
+  return `<span class="mm-text">${tagged}</span><span class="ctx-dot" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>`;
+}
+
+function renderInlineCtxDrawerHtml(items, youName, partnerName) {
+  const youLower = String(youName || '').trim().toLowerCase();
+  const rows = items.map((x) => {
+    const sender = String(x.sender || x.s || '');
+    const time = String(x.time || x.t || '');
+    const text = String(x.text ?? x.m ?? '');
+    const isHit = Boolean(x.isHit ?? x.hit);
+    const spLower = sender.trim().toLowerCase();
+    const isYou = spLower === 'you' || (youLower && spLower === youLower);
+    const sc = isYou ? 'cs-you' : 'cs-samah';
+    const spLabel = isYou ? 'YOU' : sender.toUpperCase();
+    const tHtml = time ? `<span class="cs-t">[${esc(time)}]</span>` : '';
+    return `<div class="m-ctx-msg ${isHit ? 'hit' : ''}">${tHtml}<span class="${sc}">${esc(spLabel)}:</span> ${highlightMobileNames(esc(text), youName, partnerName)}</div>`;
+  }).join('');
+  return `<div class="m-ctx-head"><span>Surrounding conversation</span><span>${items.length} messages</span></div>${rows}<button type="button" class="m-ctx-expand">Open full conversation ↗</button>`;
+}
+
+function renderNarrativeWithQuotes(text, dateStr, contexts, opts = {}) {
   const safeDate = esc(dateStr || '');
-  const escaped = esc(text);
+  const { youName = '', partnerName = '', splitBeats = false } = opts;
+  const rawInput = String(text || '').replace(/\(\s*(['"“][^'"”]{7,140}['"”])\s*\)/g, '$1');
+  const escaped = esc(rawInput);
+  const hl = (s) => highlightMobileNames(s, youName, partnerName);
   const linkQuote = (delimOpen, delimClose, inner) => {
     const rawKey = inner
       .replace(/&quot;/g, '"')
@@ -515,13 +589,32 @@ function renderNarrativeWithQuotes(text, dateStr, contexts) {
     const hasCtx = contexts && Object.keys(contexts).some((k) => k === rawKey || k.includes(rawKey.slice(0, 24)));
     // Always link quotes >= 7 chars when raw messages exist (context viewer resolves by normalized text!)
     const canSearch = Boolean(hasCtx || (rawKey.length >= 7 && (state.parsed?.messages?.length || state.savedArchive?.messages?.length)));
-    if (!canSearch) return `${delimOpen}${inner}${delimClose}`;
-    return `<button type="button" class="q-chip" data-qdate="${safeDate}" data-qkey="${esc(rawKey)}">${delimOpen}${inner}${delimClose}</button>`;
+    if (!canSearch) return `${delimOpen}${hl(inner)}${delimClose}`;
+    return `<button type="button" class="q-chip" data-qdate="${safeDate}" data-qkey="${esc(rawKey)}">${delimOpen}${hl(inner)}${delimClose}</button>`;
   };
-  return escaped
-    .replace(/&quot;([^&"]{7,160}|(?:(?!&quot;).){7,160})&quot;/g, (_f, inner) => linkQuote('“', '”', inner))
-    .replace(/“([^“”]{7,160})”/g, (_f, inner) => linkQuote('“', '”', inner))
-    .replace(/&#39;((?:(?!&#39;).){7,140})&#39;/g, (_f, inner) => linkQuote("'", "'", inner));
+  const tokens = [];
+  const withTokens = escaped
+    .replace(/&quot;([^&"]{7,160}|(?:(?!&quot;).){7,160})&quot;/g, (_f, inner) => {
+      const idx = tokens.push(linkQuote('“', '”', inner)) - 1;
+      return `\u0000Q${idx}\u0000`;
+    })
+    .replace(/“([^“”]{7,160})”/g, (_f, inner) => {
+      const idx = tokens.push(linkQuote('“', '”', inner)) - 1;
+      return `\u0000Q${idx}\u0000`;
+    })
+    .replace(/&#39;((?:(?!&#39;).){7,140})&#39;/g, (_f, inner) => {
+      const idx = tokens.push(linkQuote("'", "'", inner)) - 1;
+      return `\u0000Q${idx}\u0000`;
+    });
+  const restore = (s) => hl(s).replace(/\u0000Q(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || '');
+  if (!splitBeats) return restore(withTokens);
+  const sentences = withTokens.match(/[^.!?]+[.!?]+(?:\s|$)/g) || [withTokens];
+  if (sentences.length <= 2) return restore(withTokens);
+  const beats = [];
+  for (let i = 0; i < sentences.length; i += 2) {
+    beats.push(restore(sentences.slice(i, i + 2).join('').trim()));
+  }
+  return beats.join(' <span class="ag-m-br" aria-hidden="true"></span>');
 }
 
 function scoreColor(s) {
@@ -4723,6 +4816,8 @@ async function checkLocalCapabilities() {
 function renderGroundedReading(day) {
   const r = day.synthesis;
   const evidence = r.evidence || [];
+  const youName = state.skeleton?.meta?.youName || '';
+  const partnerName = state.skeleton?.meta?.partnerName || '';
   function inline(text) {
     // Only source text can become a clickable quote.
     const tokens = evidence.map(e => ({ e, quote: `“${e.text.replace(/[“”]/g, '"')}”` }))
@@ -4735,9 +4830,9 @@ function renderGroundedReading(day) {
         const i = rest.indexOf(item.quote);
         if (i >= 0 && i < at) { match = item; at = i; }
       }
-      if (!match) { parts.push(esc(rest)); break; }
-      parts.push(esc(rest.slice(0, at)));
-      parts.push(`<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(match.e.text)}">${esc(match.quote)}</button>`);
+      if (!match) { parts.push(highlightMobileNames(esc(rest), youName, partnerName)); break; }
+      parts.push(highlightMobileNames(esc(rest.slice(0, at)), youName, partnerName));
+      parts.push(`<button type="button" class="q-chip scene-inline-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(match.e.text)}">${highlightMobileNames(esc(match.quote), youName, partnerName)}</button>`);
       rest = rest.slice(at + match.quote.length);
     }
     return parts.join('');
@@ -4752,7 +4847,10 @@ function renderGroundedReading(day) {
     <div class="scene-heading"><span class="scene-kicker">The story</span><span class="scene-hint">Tap any quote for context</span></div>
     ${r.summary ? `<p class="scene-summary">${inline(r.summary)}</p>` : ''}
     <details class="scene-perspectives" open><summary>Read by person</summary>
-      ${(r.perspectives || []).map(p => `<div class="scene-person"><strong>${esc(p.sender)}</strong><p>${inline(p.text)}</p></div>`).join('')}
+      ${(r.perspectives || []).map(p => {
+        const isYou = String(p.sender || '').trim().toLowerCase() === String(youName || 'you').trim().toLowerCase();
+        return `<div class="scene-person ${isYou ? 'is-you' : 'is-partner'}"><strong>${esc(p.sender)}<span class="ag-m-colon" aria-hidden="true">:</span></strong><p>${inline(p.text)}</p></div>`;
+      }).join('')}
     </details>
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
   </section>`;
@@ -4761,23 +4859,28 @@ function renderGroundedReading(day) {
 function renderSynthesizedReading(day) {
   const r = day.synthesis;
   if (!r?.summary) return null;
+  const youName = state.skeleton?.meta?.youName || '';
+  const partnerName = state.skeleton?.meta?.partnerName || '';
+  const hl = (t) => highlightMobileNames(esc(t), youName, partnerName);
   const byId = new Map((r.evidence || []).map(e => [e.id, e]));
   const refs = (ids, limit = 4) => `<div class="scene-quotes">${(ids || []).slice(0, limit).map(id => {
     const e = byId.get(id);
     return e ? `<button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(e.text)}">
-      <span>${esc(e.sender)} · ${esc(e.time)}</span><q>${esc(e.text)}</q></button>` : '';
+      <span>${esc(e.sender)} · ${esc(e.time)}</span><q>${hl(e.text)}</q></button>` : '';
   }).join('')}</div>`;
   return `<section class="scene-reading" aria-label="Personal conversation reading">
     <div class="scene-heading"><span class="scene-kicker">Personal reading</span><span class="scene-hint">${r.source === 'illustrative' ? 'Hand-written fictional example' : r.source === 'local-rules' ? 'Source-linked reading' : 'Model-assisted · written on this device'}</span></div>
     ${r.source === 'local-model'
       ? `<div class="grounded-passages">${(r.takeaways || []).slice(0, 3).map(t => `
-          <p>${esc(t.text)}</p>${refs(t.evidenceIds, 2)}`).join('')}</div>`
-      : `<p class="scene-summary">${esc(r.summary)}</p>${refs(r.summaryEvidenceIds)}`}
-    <div class="scene-perspectives">${(r.perspectives || []).map(p => `
-      <div class="scene-person"><strong>${esc(p.sender)}</strong><p>${esc(p.text)}</p>${refs(p.evidenceIds, 2)}</div>`).join('')}</div>
+          <p>${hl(t.text)}</p>${refs(t.evidenceIds, 2)}`).join('')}</div>`
+      : `<p class="scene-summary">${hl(r.summary)}</p>${refs(r.summaryEvidenceIds)}`}
+    <div class="scene-perspectives">${(r.perspectives || []).map(p => {
+      const isYou = String(p.sender || '').trim().toLowerCase() === String(youName || 'you').trim().toLowerCase();
+      return `<div class="scene-person ${isYou ? 'is-you' : 'is-partner'}"><strong>${esc(p.sender)}<span class="ag-m-colon" aria-hidden="true">:</span></strong><p>${hl(p.text)}</p>${refs(p.evidenceIds, 2)}</div>`;
+    }).join('')}</div>
     ${(r.source !== 'local-model' || r.takeaways?.length > 3) ? `
       <div class="scene-heading"><span class="scene-kicker">What stood out</span></div>
-      <ul class="synthesis-takeaways">${(r.source === 'local-model' ? r.takeaways.slice(3) : r.takeaways || []).map(t => `<li><p>${esc(t.text)}</p>${refs(t.evidenceIds, 2)}</li>`).join('')}</ul>` : ''}
+      <ul class="synthesis-takeaways">${(r.source === 'local-model' ? r.takeaways.slice(3) : r.takeaways || []).map(t => `<li><p>${hl(t.text)}</p>${refs(t.evidenceIds, 2)}</li>`).join('')}</ul>` : ''}
     <details class="scene-perspectives"><summary>Key moments in their words</summary>${refs((r.moments || []).map(m => m.id), 8)}</details>
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
   </section>`;
@@ -4862,28 +4965,33 @@ function renderDailyReading(day) {
   if (day.synthesis?.source === 'local-rules') return renderGroundedReading(day);
   if (day.synthesis) return renderSynthesizedReading(day);
   if (!day.scenes?.length) return null;
+  const youName = state.skeleton?.meta?.youName || '';
+  const partnerName = state.skeleton?.meta?.partnerName || '';
+  const hl = (t) => highlightMobileNames(esc(t), youName, partnerName);
   return `<section class="scene-reading" aria-label="Daily conversation reading">
     <div class="scene-heading"><span class="scene-kicker">Conversation reading</span><span class="scene-hint">Tap a quote for context</span></div>
-    <p class="scene-summary">${esc(day.sceneSummary)}</p>
+    <p class="scene-summary">${hl(day.sceneSummary)}</p>
     <ol class="scene-list">${day.scenes.map(scene => `
       <li class="scene-item">
-        <div class="scene-title"><span>${esc(scene.refs[0].time)}</span><strong>${esc(scene.title)}</strong></div>
-        <p>${esc(describeDailyScene(scene))}</p>
+        <div class="scene-title"><span>${esc(scene.refs[0].time)}</span><strong>${hl(scene.title)}</strong></div>
+        <p>${hl(describeDailyScene(scene))}</p>
         <div class="scene-quotes">${scene.refs.map(ref => `
           <button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qtime="${esc(ref.time)}" data-qsender="${esc(ref.sender)}" data-qkey="${esc(ref.text)}">
-            <span>${esc(ref.sender)} · ${esc(ref.time)}</span><q>${esc(ref.text)}</q>
+            <span>${esc(ref.sender)} · ${esc(ref.time)}</span><q>${hl(ref.text)}</q>
           </button>`).join('')}</div>
       </li>`).join('')}</ol>
     ${new Set(day.scenes.flatMap(scene => scene.refs.map(r => r.sender))).size > 1 ? `
       <details class="scene-perspectives"><summary>Read by person</summary>
-        ${[...new Set(day.scenes.flatMap(scene => scene.refs.map(r => r.sender)))].map(sender => `
-          <div class="scene-person"><strong>${esc(sender)}</strong>
+        ${[...new Set(day.scenes.flatMap(scene => scene.refs.map(r => r.sender)))].map(sender => {
+          const isYou = String(sender || '').trim().toLowerCase() === String(youName || 'you').trim().toLowerCase();
+          return `<div class="scene-person ${isYou ? 'is-you' : 'is-partner'}"><strong>${esc(sender)}<span class="ag-m-colon" aria-hidden="true">:</span></strong>
             ${day.scenes.filter(scene => scene.refs.some(r => r.sender === sender)).map(scene => {
               const ref = scene.refs.find(r => r.sender === sender);
-              return `<p>${esc(describePersonScene(scene, sender))}
-                <button type="button" class="q-chip" data-qdate="${esc(day.date)}" data-qtime="${esc(ref.time)}" data-qsender="${esc(ref.sender)}" data-qkey="${esc(ref.text)}">${esc(ref.text)}</button></p>`;
+              return `<p>${hl(describePersonScene(scene, sender))}
+                <button type="button" class="q-chip" data-qdate="${esc(day.date)}" data-qtime="${esc(ref.time)}" data-qsender="${esc(ref.sender)}" data-qkey="${esc(ref.text)}">${hl(ref.text)}</button></p>`;
             }).join('')}
-          </div>`).join('')}
+          </div>`;
+        }).join('')}
       </details>` : ''}
     <div class="ctx-drawer hidden" id="qctx-${esc(day.date)}"></div>
   </section>`;
@@ -5016,10 +5124,10 @@ function renderTimeline() {
               <p class="card-sub" style="margin:6px 0 4px">Media or attachments only — no written messages on this day.</p>
             ` : `
               <div class="perspective">
-                <div class="persp-col"><div class="persp-lbl">${esc(s.meta.youName)}</div>${renderNarrativeWithQuotes(d.you_text, d.date, d.contexts)}</div>
-                <div class="persp-col"><div class="persp-lbl">${esc(s.meta.partnerName)}</div>${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts)}</div>
+                <div class="persp-col is-you"><div class="persp-lbl">${esc(s.meta.youName)}<span class="ag-m-colon" aria-hidden="true">:</span></div><div class="persp-body">${renderNarrativeWithQuotes(d.you_text, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName, splitBeats: true })}</div></div>
+                <div class="persp-col is-partner"><div class="persp-lbl">${esc(s.meta.partnerName)}<span class="ag-m-colon" aria-hidden="true">:</span></div><div class="persp-body">${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName, splitBeats: true })}</div></div>
               </div>
-              <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
+              <p class="reading-p"><span class="ag-m-reading-lbl" aria-hidden="true">READING:</span>${renderNarrativeWithQuotes(d.reading, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName, splitBeats: true })}</p>
               <div class="ctx-drawer hidden" id="qctx-${esc(d.date)}"></div>
             `)}
             <details class="day-data"><summary>Day breakdown</summary>
@@ -5036,11 +5144,11 @@ function renderTimeline() {
             ` : ''}
             </details>
             ${d.moments.length ? `
-              <details class="day-data"><summary>Key messages</summary>
+              <details class="day-data day-moments-block"${isMobileViewport() ? ' open' : ''}><summary><span class="km-desk-lbl">Key messages</span><span class="km-mob-lbl">Key moments</span><span class="km-hint">Tap ● for context</span></summary>
               <div class="moments-list">
                 ${d.moments.map((m, idx) => `
                   <div>
-                    <button type="button" class="moment-btn" data-date="${d.date}" data-idx="${idx}">${esc(m)}</button>
+                    <button type="button" class="moment-btn" data-date="${d.date}" data-idx="${idx}">${formatMobileMomentHtml(m, s.meta.youName, s.meta.partnerName)}</button>
                     <div class="ctx-drawer hidden" id="ctx-${d.date}-${idx}"></div>
                   </div>
                 `).join('')}
@@ -6186,20 +6294,78 @@ function bindDashboardEvents() {
     });
   });
 
-  // Quote & Moment chips -> full scrollable context modal (fixes tiny 17-msg cramped drawer)
+  async function toggleInlineMobileContext(drawerEl, triggerBtn, opts, key) {
+    if (!drawerEl) { openFullContext(opts); return; }
+    const sameOpen = !drawerEl.classList.contains('hidden') && drawerEl.dataset.key === key;
+    if (sameOpen) {
+      drawerEl.classList.add('hidden');
+      drawerEl.innerHTML = '';
+      drawerEl.dataset.key = '';
+      triggerBtn.classList.remove('open');
+      triggerBtn.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const dayEntry = triggerBtn.closest('.day-entry');
+    if (dayEntry) {
+      dayEntry.querySelectorAll('.q-chip.open, .moment-btn.open').forEach((el) => {
+        el.classList.remove('open');
+        el.setAttribute('aria-expanded', 'false');
+      });
+      dayEntry.querySelectorAll('.ctx-drawer.is-mobile-inline').forEach((el) => {
+        if (el !== drawerEl) { el.classList.add('hidden'); el.innerHTML = ''; el.dataset.key = ''; }
+      });
+    }
+    if (!getLiveMessages().length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded)) {
+      try { await ensureMessagesLoaded(); } catch {}
+    }
+    const messages = getLiveMessages();
+    const youName = state.skeleton?.meta?.youName || '';
+    const partnerName = state.skeleton?.meta?.partnerName || '';
+    let items = [];
+    if (messages.length) {
+      const anchorIdx = findAnchorMessageIndex(messages, opts);
+      if (anchorIdx >= 0) {
+        items = sliceContextWindow(messages, anchorIdx, 8, 8).items;
+      }
+    }
+    if (!items.length && Array.isArray(opts.fallbackMsgs) && opts.fallbackMsgs.length) {
+      items = opts.fallbackMsgs;
+    }
+    if (!items.length) {
+      openFullContext(opts);
+      return;
+    }
+    drawerEl.classList.add('is-mobile-inline');
+    drawerEl.dataset.key = key;
+    drawerEl.innerHTML = renderInlineCtxDrawerHtml(items, youName, partnerName);
+    drawerEl.classList.remove('hidden');
+    triggerBtn.classList.add('open');
+    triggerBtn.setAttribute('aria-expanded', 'true');
+    const expandBtn = drawerEl.querySelector('.m-ctx-expand');
+    if (expandBtn) expandBtn.onclick = () => openFullContext(opts);
+    drawerEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  // Quote & Moment chips -> inline drawer on mobile (<= 640px), full scrollable context modal on desktop
   appEl.querySelectorAll('.q-chip').forEach((btn) => {
     btn.onclick = () => {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.qdate);
       const qkey = btn.dataset.qkey || '';
       const ctxKey = d ? Object.keys(d.contexts || {}).find((k) => k === qkey || k.includes(qkey.slice(0, 24))) : null;
       const fallbackMsgs = ctxKey ? (d.contexts[ctxKey] || []) : [];
-      openFullContext({
+      const opts = {
         date: btn.dataset.qdate || '',
         time: btn.dataset.qtime || '',
         sender: btn.dataset.qsender || '',
         text: qkey,
         fallbackMsgs,
-      });
+      };
+      if (isMobileViewport()) {
+        const drawerEl = btn.closest('.day-entry')?.querySelector(`#qctx-${CSS.escape(btn.dataset.qdate || '')}`);
+        toggleInlineMobileContext(drawerEl, btn, opts, `q:${qkey}`);
+      } else {
+        openFullContext(opts);
+      }
     };
   });
 
@@ -6208,11 +6374,17 @@ function bindDashboardEvents() {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.date);
       const label = d?.moments[Number(btn.dataset.idx)];
       if (!d || !label) return;
-      openFullContext({
+      const opts = {
         date: btn.dataset.date || '',
         label,
         fallbackMsgs: d.contexts[label] || [],
-      });
+      };
+      if (isMobileViewport()) {
+        const drawerEl = btn.parentElement?.querySelector(`#ctx-${CSS.escape(btn.dataset.date || '')}-${CSS.escape(btn.dataset.idx || '')}`);
+        toggleInlineMobileContext(drawerEl, btn, opts, `m:${btn.dataset.idx}`);
+      } else {
+        openFullContext(opts);
+      }
     };
   });
 
