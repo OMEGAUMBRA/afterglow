@@ -7,25 +7,25 @@
   <script src="src/theme-init.js?v=146"></script>
   <link rel="icon" type="image/png" href="assets/favicon.png" />
   <title>Afterglow — Your chat story, privately</title>
-  <meta name="description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports privately inside your browser — zero uploads by default." />
+  <meta name="description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports through timelines, daily readings, and real quotes." />
   <link rel="canonical" href="https://omegaumbra.github.io/afterglow/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Afterglow" />
   <meta property="og:title" content="Afterglow — Your chat story, privately" />
-  <meta property="og:description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports privately inside your browser — zero uploads by default." />
+  <meta property="og:description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports through timelines, daily readings, and real quotes." />
   <meta property="og:url" content="https://omegaumbra.github.io/afterglow/" />
   <meta property="og:image" content="https://omegaumbra.github.io/afterglow/assets/pop-hero.webp" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Afterglow — Your chat story, privately" />
-  <meta name="twitter:description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports privately inside your browser — zero uploads by default." />
+  <meta name="twitter:description" content="Every conversation leaves a story. Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports through timelines, daily readings, and real quotes." />
   <meta name="twitter:image" content="https://omegaumbra.github.io/afterglow/assets/pop-hero.webp" />
   <meta name="referrer" content="no-referrer" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://esm.run; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://cdn.jsdelivr.net https://fonts.gstatic.com; connect-src 'self' data: blob: http://127.0.0.1:* http://localhost:* https://raw.githubusercontent.com https://gist.githubusercontent.com https://cdn.jsdelivr.net https://esm.run https://generativelanguage.googleapis.com https://api.groq.com https://openrouter.ai https://huggingface.co https://*.hf.co https://*.huggingface.co https://*.workers.dev; worker-src 'self' blob:; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests;" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Afterglow","url":"https://omegaumbra.github.io/afterglow/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","description":"Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports privately inside your browser — zero uploads by default.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Afterglow","url":"https://omegaumbra.github.io/afterglow/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","description":"Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports through timelines, daily readings, and real quotes.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="preload" as="image" href="assets/bg-bubblegum.webp?v=228" />
   <link rel="preload" as="image" href="assets/pop-hero.webp" />
-  <link rel="modulepreload" href="src/app.js?v=235" />
-  <link rel="modulepreload" href="src/story-walkthrough.js?v=235" />
+  <link rel="modulepreload" href="src/app.js?v=237" />
+  <link rel="modulepreload" href="src/story-walkthrough.js?v=236" />
   <link rel="modulepreload" href="src/parser.js?v=183" />
   <link rel="modulepreload" href="src/psych-engine.js?v=183" />
   <link rel="modulepreload" href="src/reader.js?v=183" />
@@ -40,7 +40,7 @@
   <link rel="modulepreload" href="src/ai-amplifier.js?v=222" />
   <link rel="modulepreload" href="src/storage.js?v=151" />
   <link rel="modulepreload" href="src/micro-interactions.js?v=150" />
-  <link rel="modulepreload" href="src/oneko.js?v=171" />
+  <link rel="modulepreload" href="src/oneko.js?v=237" />
   <link rel="modulepreload" href="src/url-utils.js" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -345,9 +345,9 @@
       html:has(.ag-veil) { overflow: auto; }
     }
   </style>
-  <link rel="stylesheet" href="styles.css?v=235" />
+  <link rel="stylesheet" href="styles.css?v=237" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script type="module" src="src/app.js?v=235"></script>
+  <script type="module" src="src/app.js?v=237"></script>
 </head>
 <body>
   <a href="#app" class="skip-link">Skip to content</a>
@@ -476,39 +476,6 @@
     </nav>
   </div>
 
-  <!-- Instagram-Muse-Style Floating Quick-Ask Bubble + Slide-Up Glass Drawer -->
-  <button type="button" class="muse-fab hidden" id="muse-fab" aria-label="Ask Muse quick chat" aria-expanded="false" aria-controls="muse-drawer">
-    <span class="muse-fab-pulse" aria-hidden="true"></span>
-    <span class="muse-fab-icon" aria-hidden="true">✦</span>
-    <span>Ask Muse</span>
-  </button>
-
-  <section class="muse-drawer hidden" id="muse-drawer" role="dialog" aria-label="Ask Muse quick chat">
-    <div class="muse-head">
-      <div class="muse-head-left">
-        <span class="muse-badge">✦ Muse</span>
-        <span class="muse-sub" id="muse-privacy-badge">Local only</span>
-      </div>
-      <div class="muse-head-actions">
-        <button type="button" class="muse-expand-btn" id="btn-muse-expand" title="Expand to full Oracle">Expand ↗</button>
-        <button type="button" class="icon-close" id="btn-muse-close" aria-label="Close Muse">×</button>
-      </div>
-    </div>
-    <div class="muse-persona-bar" id="muse-persona-bar" role="group" aria-label="Muse voice">
-      <button type="button" class="muse-p-btn active" data-muse-persona="oracle">Oracle</button>
-      <button type="button" class="muse-p-btn" data-muse-persona="coach">Reflection Coach</button>
-      <button type="button" class="muse-p-btn" data-muse-persona="friend">Friend</button>
-      <button type="button" class="muse-p-btn" data-muse-persona="analyst">Analyst</button>
-    </div>
-    <div class="muse-chips" id="muse-chips"></div>
-    <div class="muse-log" id="muse-log"></div>
-    <div class="muse-consent hidden" id="muse-consent"></div>
-    <form class="muse-form" id="muse-form">
-      <input type="text" class="input muse-input" id="muse-input" placeholder="Ask about a date, vibe, or habit..." autocomplete="off" />
-      <button type="submit" class="btn-primary muse-send" id="muse-send">Send</button>
-    </form>
-  </section>
-
   <!-- Theme Popover (mounted at body root so backdrop-filter headers never clip it!) -->
   <div class="theme-popover hidden" id="theme-popover" role="dialog" aria-label="Theme gallery">
     <div class="tp-head">
@@ -531,8 +498,8 @@
     <div style="max-width:640px;margin:64px auto;padding:28px 24px;border-radius:16px;background:#fffaf4;color:#1d1624;border:1px solid rgba(29,22,36,0.14);font-family:system-ui,-apple-system,sans-serif;line-height:1.6;">
       <h1 style="margin:0 0 8px;font-size:26px;letter-spacing:-0.02em;">Afterglow</h1>
       <p style="margin:0 0 12px;font-weight:600;">Every conversation leaves a story.</p>
-      <p style="margin:0 0 12px;">Afterglow turns exported WhatsApp, Instagram, Telegram, and Snapchat chats into interactive timelines, daily summaries, quizzes, and grounded Q&amp;A — processed privately inside your browser with zero uploads by default.</p>
-      <p style="margin:0;color:#655373;font-size:14px;">JavaScript is required to parse chat exports locally on your device. Please enable JavaScript and reload this page to use Afterglow.</p>
+      <p style="margin:0 0 12px;">Afterglow turns exported WhatsApp, Instagram, Telegram, and Snapchat chats into interactive timelines, daily summaries, quizzes, and real quote highlights.</p>
+      <p style="margin:0;color:#655373;font-size:14px;">JavaScript is required to open chat exports. Please enable JavaScript and reload this page to use Afterglow.</p>
     </div>
   </noscript>
   <footer class="ag-attrib" style="text-align:center;font-size:11px;opacity:.48;padding:10px 16px 26px;pointer-events:none">Animated emojis: Google Fonts Noto Emoji Animation (CC BY 4.0)</footer>
