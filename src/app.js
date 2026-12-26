@@ -1230,6 +1230,159 @@ function renderMuseDrawer() {
   }
 }
 
+const CHAT_TYPE_CARDS = [
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', alt: 'Split memory of a happy couple and someone alone scrolling at night' },
+  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', bg: '#8fa284', alt: 'Family gathered around a dinner table laughing at a phone' },
+  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', bg: '#f6bfa0', alt: 'Two people at separate café tables blushing over their phones' },
+  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', bg: '#2f3f58', alt: 'Two people in separate beds under a giant question mark texting' },
+  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', bg: '#95dfad', alt: 'Two best friends in pajamas laughing hard under fairy lights' },
+  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', bg: '#6f91a6', alt: 'Day and night split bedrooms connected by a paper airplane' },
+  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', bg: '#bcc6c9', alt: 'Three coworkers peeking anxiously at a phone across desks' },
+];
+
+function renderChatTryCarousel() {
+  return `
+    <section class="chat-try-section" id="chat-types" aria-label="Not sure which chat to try?">
+      <h2 class="sec-h2 chat-try-heading">Not sure which chat to try?</h2>
+      <div class="chat-try-stage">
+        <div class="chat-try-viewport" id="chat-try-viewport" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Chat type ideas">
+          <div class="chat-try-track" id="chat-try-track">
+            ${CHAT_TYPE_CARDS.map((c) => `
+              <button type="button" class="chat-try-card" data-chat-type="${c.id}" style="--card-bg:${c.bg}" aria-label="${esc(c.label)} — upload this chat">
+                <img src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
+                <span class="chat-try-pill"><span aria-hidden="true">${c.emoji}</span><span>${esc(c.label)}</span></span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="chat-try-nav">
+          <button type="button" class="chat-try-arrow" id="chat-try-prev" aria-label="Previous chat types" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <button type="button" class="chat-try-arrow" id="chat-try-next" aria-label="Next chat types">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function initChatTryCarousel() {
+  const viewport = document.getElementById('chat-try-viewport');
+  const track = document.getElementById('chat-try-track');
+  const prevBtn = document.getElementById('chat-try-prev');
+  const nextBtn = document.getElementById('chat-try-next');
+  if (!viewport || !track || !prevBtn || !nextBtn) return;
+
+  const cards = [...track.querySelectorAll('.chat-try-card')];
+  let idx = 0;
+
+  const metrics = () => {
+    const first = cards[0];
+    if (!first) return { step: 0, maxOffset: 0, visible: 1 };
+    const gap = parseFloat(getComputedStyle(track).gap) || 22;
+    const step = first.getBoundingClientRect().width + gap;
+    const maxOffset = Math.max(0, track.scrollWidth - viewport.clientWidth);
+    const visible = Math.max(1, Math.floor((viewport.clientWidth + gap) / step));
+    return { step, maxOffset, visible };
+  };
+
+  let slideTimer = 0;
+  const flashSliding = () => {
+    viewport.classList.add('is-sliding');
+    clearTimeout(slideTimer);
+    slideTimer = setTimeout(() => viewport.classList.remove('is-sliding'), 660);
+  };
+
+  const apply = (animate = true) => {
+    const { step, maxOffset } = metrics();
+    const raw = Math.min(maxOffset, Math.max(0, idx * step));
+    if (step > 0 && raw >= maxOffset - 2) idx = Math.ceil(maxOffset / step);
+    if (animate) flashSliding();
+    track.style.transition = animate ? '' : 'none';
+    track.style.transform = `translate3d(${-raw}px, 0, 0)`;
+    const atStart = raw <= 2;
+    const atEnd = raw >= maxOffset - 2;
+    prevBtn.disabled = atStart;
+    nextBtn.disabled = atEnd;
+    viewport.classList.toggle('fade-left', !atStart);
+    viewport.classList.toggle('fade-right', !atEnd);
+  };
+
+  const move = (dir) => {
+    const { step, maxOffset, visible } = metrics();
+    if (!step) return;
+    const jump = visible >= 2 ? 2 : 1;
+    const maxIdx = Math.max(0, Math.ceil(maxOffset / step));
+    idx = Math.max(0, Math.min(maxIdx, idx + dir * jump));
+    apply(true);
+  };
+
+  prevBtn.addEventListener('click', () => move(-1));
+  nextBtn.addEventListener('click', () => move(1));
+  viewport.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
+  });
+
+  // Smooth touch/pointer swipe with drag tracking and click suppression after drag
+  let dragX = null;
+  let dragStartOffset = 0;
+  let dragged = false;
+  viewport.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    dragX = e.clientX;
+    dragged = false;
+    const { step, maxOffset } = metrics();
+    dragStartOffset = Math.min(maxOffset, Math.max(0, idx * step));
+    track.classList.add('is-dragging');
+  });
+  viewport.addEventListener('pointermove', (e) => {
+    if (dragX === null) return;
+    const dx = e.clientX - dragX;
+    if (Math.abs(dx) > 6) dragged = true;
+    if (!dragged) return;
+    const { maxOffset } = metrics();
+    const next = Math.max(-42, Math.min(maxOffset + 42, dragStartOffset - dx));
+    track.style.transform = `translate3d(${-next}px, 0, 0)`;
+  });
+  const endDrag = (e) => {
+    if (dragX === null) return;
+    const dx = e.clientX - dragX;
+    dragX = null;
+    track.classList.remove('is-dragging');
+    if (dragged) {
+      if (dx <= -55) move(1);
+      else if (dx >= 55) move(-1);
+      else apply(true);
+      setTimeout(() => { dragged = false; }, 0);
+    }
+  };
+  viewport.addEventListener('pointerup', endDrag);
+  viewport.addEventListener('pointercancel', endDrag);
+
+  cards.forEach((card) => {
+    card.addEventListener('click', (e) => {
+      if (dragged) { e.preventDefault(); return; }
+      const dz = document.getElementById('dropzone');
+      if (!dz) return;
+      dz.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      dz.classList.remove('dz-pulse');
+      void dz.offsetWidth;
+      dz.classList.add('dz-pulse');
+      setTimeout(() => dz.focus({ preventScroll: true }), 380);
+    });
+  });
+
+  if (window.__agChatTryRO) window.__agChatTryRO.disconnect();
+  window.__agChatTryRO = new ResizeObserver(() => apply(false));
+  window.__agChatTryRO.observe(viewport);
+  apply(false);
+}
+
 /* ---------- LANDING VIEW ---------- */
 function renderLanding() {
   shellEl?.classList.remove('has-archive');
@@ -1612,6 +1765,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       </div>
     </section>
 
+    ${renderChatTryCarousel()}
+
     <div class="landing-more">
       <section class="how-section" id="how-it-works" aria-label="How Afterglow works">
         <div class="landing-sec-head">
@@ -1841,6 +1996,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     state.participants = detectParticipants(state.parsed.messages);
     finalizeSkeleton('Alex', 'Sam');
   });
+  initChatTryCarousel();
 }
 
 /* ---------- AI Panel (kept invisible under the hood — auto-uses configured engine/key silently) ---------- */
