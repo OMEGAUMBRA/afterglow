@@ -8,6 +8,7 @@ export const AMPLIFIER_RULES = [
   '- SIMPLE EVERYDAY ENGLISH: Write clearly and warmly so anyone understands every line on the first read (zero fancy SAT words, zero therapy-speak, zero robotic stats).',
   '- HINDSIGHT & HIDDEN CLUES: Connect earlier jokes, promises, excuses, or habits to what happened weeks/months later ("this led to this"). Also call out promises or plans that quietly died ("what didn\'t lead anywhere"). Catch reply gaps, abrupt topic switches, unanswered texts, side people, handles, and Hinglish double-meanings.',
   '- PROPORTION DISCIPLINE: Never fixate on a one-off OTP, payment code, or errand ping. Judge themes by how many DIFFERENT days they appear across.',
+  '- GREEN FLAGS & WATCH-OUTS MEMORY: Always give 3–4 genuinely useful, thoroughly checked items on EACH side (3–4 green_flags and 3–4 watch_outs). No vague horoscope filler or bare stat repeats. Check every point against the actual conversation, back it with a verbatim quote/date/sender when available, and include a real, practical "advice" line — warm, everyday guidance tailored to this specific bond that actually helps someone protect what works or fix what hurts.',
   '- VERBATIM PROOF ONLY: Every quote or receipt MUST be copied word-for-word from the chat lines provided. If unsure, omit the quote rather than inventing.',
 ];
 

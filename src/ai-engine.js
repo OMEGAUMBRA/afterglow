@@ -4,7 +4,7 @@
 // 3. Puter.js (user-pays free cloud AI)
 // 4. Chrome Built-in LanguageModel (offline Gemini Nano)
 // 5. Copy-Paste JSON packet fallback
-import { AMPLIFIER_RULES, buildArchiveFingerprint, formatFingerprintHeader, amplifyVerdict } from './ai-amplifier.js?v=222';
+import { AMPLIFIER_RULES, buildArchiveFingerprint, formatFingerprintHeader, amplifyVerdict } from './ai-amplifier.js?v=242';
 
 const DEFAULT_TEMPERATURE = 0.55;
 const MIN_OUTPUT_TOKENS = 1024;
@@ -120,7 +120,7 @@ export function extractJson(raw) {
     start = startObj;
     end = cleaned.lastIndexOf('}');
   }
-  if (start === -1) throw new Error('Model did not return valid JSON.');
+  if (start === -1) throw new Error('Could not read valid JSON from response.');
 
   const tail = cleaned.slice(start);
   const slice = end > start ? cleaned.slice(start, end + 1) : tail;
@@ -136,7 +136,7 @@ export function extractJson(raw) {
   if (end > start) {
     try { return JSON.parse(repairTruncatedJson(slice)); } catch {}
   }
-  throw new Error('Model did not return valid JSON.');
+  throw new Error('Could not read valid JSON from response.');
 }
 
 function abortableDelay(ms, signal) {
@@ -193,7 +193,7 @@ async function fetchWithRetry(url, options, signal, label, maxRetries = 3) {
 
     if (attempt >= maxRetries) {
       if (res.status === 429) {
-        throw new Error(`${label} is rate-limited (HTTP 429). Wait a moment or use local mode / Copy-Paste.`);
+        throw new Error(`${label} is busy right now (HTTP 429). Please retry in a moment.`);
       }
       throw new Error(`${label} is temporarily unavailable (HTTP ${res.status}). Please retry in a moment.`);
     }
@@ -205,15 +205,15 @@ async function fetchWithRetry(url, options, signal, label, maxRetries = 3) {
 
 export function validateWorkerUrl(rawUrl) {
   const clean = String(rawUrl || '').trim();
-  if (!clean) throw new Error('No Cloudflare Worker URL configured.');
+  if (!clean) throw new Error('No endpoint URL configured.');
   let parsed;
-  try { parsed = new URL(clean); } catch { throw new Error('Enter a valid https:// Worker URL.'); }
+  try { parsed = new URL(clean); } catch { throw new Error('Enter a valid https:// endpoint URL.'); }
   const isLocal = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1';
   if (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && isLocal)) {
-    throw new Error('Worker URL must use https:// (http:// allowed only on localhost).');
+    throw new Error('Endpoint URL must use https:// (http:// allowed only on localhost).');
   }
   if (parsed.username || parsed.password) {
-    throw new Error('Worker URL must not contain embedded credentials.');
+    throw new Error('Endpoint URL must not contain embedded credentials.');
   }
   return parsed.toString();
 }
@@ -226,10 +226,10 @@ async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutput
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  }, signal, 'Worker');
+  }, signal, 'Service');
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data.error || `Worker HTTP ${res.status}`);
+    const err = new Error(data.error || `Service HTTP ${res.status}`);
     err.status = res.status;
     if (data.code) err.code = data.code;
     throw err;
@@ -238,7 +238,7 @@ async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutput
 }
 
 async function callPuter(prompt) {
-  if (!globalThis.puter?.ai?.chat) throw new Error('Puter.js SDK not loaded.');
+  if (!globalThis.puter?.ai?.chat) throw new Error('Relay service not loaded.');
   const resp = await globalThis.puter.ai.chat(prompt);
   if (typeof resp === 'string') return resp;
   return resp?.message?.content || resp?.text || JSON.stringify(resp);
@@ -246,11 +246,11 @@ async function callPuter(prompt) {
 
 async function callChromeNano(prompt) {
   const lm = globalThis.LanguageModel || globalThis.ai?.languageModel;
-  if (!lm) throw new Error('Chrome built-in LanguageModel not available on this browser.');
+  if (!lm) throw new Error('Built-in browser reader is not available on this browser.');
   if (typeof lm.availability === 'function') {
     const status = await lm.availability();
     if (status !== 'available' && status !== 'readily') {
-      throw new Error(`Chrome LanguageModel is ${status}.`);
+      throw new Error(`Built-in browser reader is ${status}.`);
     }
   }
   const session = await lm.create();
@@ -262,7 +262,7 @@ async function callChromeNano(prompt) {
 }
 
 async function callDirectGemini(prompt, apiKey, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
-  if (!apiKey) throw new Error('No Gemini API key configured.');
+  if (!apiKey) throw new Error('No API key configured.');
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
   const generationConfig = {
     temperature: DEFAULT_TEMPERATURE,
@@ -276,15 +276,15 @@ async function callDirectGemini(prompt, apiKey, signal, jsonMode = false, maxOut
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig,
     }),
-  }, signal, 'Gemini API');
+  }, signal, 'Reading service');
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const err = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+    const err = new Error(data?.error?.message || `Service HTTP ${res.status}`);
     err.status = res.status;
     throw err;
   }
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw new Error('Gemini returned empty response.');
+  if (!text) throw new Error('Received an empty response. Please try again.');
   return text;
 }
 
@@ -306,9 +306,9 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
       engine: 'nano',
       external: false,
       configured: hasNano,
-      badge: hasNano ? 'On your device · Chrome AI' : 'Chrome AI unavailable',
-      providerName: 'Chrome built-in Gemini Nano',
-      destination: 'Your browser (on-device model)',
+      badge: hasNano ? 'On your device' : 'Unavailable in this browser',
+      providerName: 'Built-in browser reader',
+      destination: 'Your browser only',
       dataShared: 'No chat text leaves your device.',
     };
   }
@@ -317,8 +317,8 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
       engine: 'gemini',
       external: true,
       configured: Boolean(geminiKey),
-      badge: geminiKey ? 'External AI · Gemini' : 'External AI · Needs key',
-      providerName: 'Google Gemini API (gemini-3.5-flash-lite)',
+      badge: geminiKey ? 'Connected service' : 'Needs key',
+      providerName: 'External reading service',
       destination: 'generativelanguage.googleapis.com',
       dataShared: 'Selected day summaries, counts, or relevant excerpts for this request.',
     };
@@ -328,9 +328,9 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
       engine: 'worker',
       external: true,
       configured: Boolean(workerUrl),
-      badge: workerUrl ? 'External AI · Worker' : 'External AI · Needs URL',
-      providerName: 'Custom Cloudflare Worker',
-      destination: workerUrl || 'Configured Worker endpoint',
+      badge: workerUrl ? 'Connected service' : 'Needs URL',
+      providerName: 'Custom reading endpoint',
+      destination: workerUrl || 'Configured endpoint',
       dataShared: 'Selected day summaries, counts, or relevant excerpts for this request.',
     };
   }
@@ -339,36 +339,36 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
       engine: 'puter',
       external: true,
       configured: typeof globalThis !== 'undefined' && Boolean(globalThis.puter?.ai?.chat),
-      badge: 'External AI · Puter',
-      providerName: 'Puter cloud relay',
+      badge: 'Connected service',
+      providerName: 'Cloud relay',
       destination: 'js.puter.com',
       dataShared: 'Selected day summaries, counts, or relevant excerpts for this request.',
     };
   }
   const hasRemote = Boolean(geminiKey || workerUrl);
   const autoDest = geminiKey && workerUrl
-    ? `Worker (${workerUrl}) -> Gemini API (generativelanguage.googleapis.com)`
+    ? `${workerUrl} -> generativelanguage.googleapis.com`
     : workerUrl
-      ? `Cloudflare Worker (${workerUrl})`
+      ? workerUrl
       : geminiKey
-        ? 'Google Gemini API (generativelanguage.googleapis.com)'
-        : 'Chrome AI (on-device) if available in this browser';
+        ? 'generativelanguage.googleapis.com'
+        : 'On your device if available in this browser';
   return {
     engine: 'auto',
     external: hasRemote,
     configured: hasRemote || (typeof globalThis !== 'undefined' && Boolean(globalThis.LanguageModel || globalThis.ai?.languageModel)),
-    badge: hasRemote ? 'External AI · Auto route' : 'On your device · Auto',
-    providerName: 'Auto (Worker -> Gemini -> Chrome AI)',
+    badge: hasRemote ? 'Connected service · Auto' : 'On your device · Auto',
+    providerName: hasRemote ? 'External reading service' : 'Local browser reader',
     destination: autoDest,
     dataShared: hasRemote
       ? 'Selected day summaries, counts, or relevant excerpts for this request.'
-      : 'No remote destination configured (uses local Chrome AI only if available).',
+      : 'No remote destination configured (stays on your device).',
   };
 }
 
 export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS } = {}) {
   if (engine === 'local' || engine === 'none') {
-    throw new Error('Local-only mode is active. Switch to Chrome AI or an external AI provider to run AI generation.');
+    throw new Error('Offline mode is active. Switch settings to finish the full reading.');
   }
   if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens);
   if (engine === 'gemini') return callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens);
@@ -392,7 +392,7 @@ export async function runPrompt(prompt, { engine = 'local', workerUrl = '', gemi
       if (!errs.length || !/downloadable|unavailable|not available/i.test(msg)) errs.push(msg);
     }
   }
-  throw new Error(errs.join(' · ') || 'No zero-login AI engine configured yet. Add a Worker URL, free Gemini key, or use Copy-Paste.');
+  throw new Error(errs.join(' · ') || 'Reading service is not available right now. Please try again later.');
 }
 
 function isPlaceholderName(name) {
@@ -636,8 +636,8 @@ function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
     '      "blind_spot": "2 gentle, honest sentences"',
     '    },',
     '    "recurring_themes": [{"title":"real theme (4-6 themes total)","detail":"1-2 plain sentences grounded in the chat"}],',
-    '    "green_flags": [{"point":"2 warm specific sentences (3-5 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
-    '    "watch_outs": [{"point":"2 gentle honest sentences (2-4 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
+    '    "green_flags": [{"point":"2 warm, specific plain-English sentences naming a real strength backed by the chat (give 3-4 thoroughly checked items)","advice":"1 genuine, practical everyday suggestion to protect or build on this strength","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
+    '    "watch_outs": [{"point":"2 gentle, honest plain-English sentences naming a real friction, drift, or imbalance backed by the chat (give 3-4 thoroughly checked items)","advice":"1 genuine, practical, kind suggestion they can actually try next","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
     '    "unspoken": ["2-3 perceptive 1-2 sentence observations about what sits quietly underneath the surface"],',
     '    "next_moves": ["3 practical, warm 1-2 sentence ideas to keep or try"],',
     '    "receipts": [{"label":"short moment label (4-6 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}]',
@@ -862,7 +862,7 @@ export async function generateUnifiedInsightsAI(messages = [], days = [], meta =
   }
 
   if (!core && !deep) {
-    throw resA.reason || resB.reason || new Error('Could not generate AI insights right now.');
+    throw resA.reason || resB.reason || new Error('Could not finish reading insights right now.');
   }
 
   onProgress?.('Story portrait ready', 100);
@@ -1413,7 +1413,7 @@ export async function generateEditorialReportAI(
     const rawArch = await runPrompt(architectPrompt, opts);
     const arch = extractJson(rawArch);
     if (!arch || typeof arch !== 'object') {
-      throw new Error('Could not build the chapter outline from the AI response.');
+      throw new Error('Could not build the chapter outline right now. Please try again.');
     }
 
     const outline = (Array.isArray(arch.outline) ? arch.outline : [])
@@ -1429,7 +1429,7 @@ export async function generateEditorialReportAI(
       .slice(0, 16);
 
     if (!outline.length) {
-      throw new Error('The AI returned an empty chapter plan. Please try again.');
+      throw new Error('Returned an empty chapter plan. Please try again.');
     }
 
     report = {
@@ -1560,7 +1560,7 @@ export async function generateEditorialReportAI(
   }
 
   report.incomplete = report.chapters.length < outline.length;
-  report.lastError = failedChapterError ? String(failedChapterError.message || 'Stopped early due to an AI error.') : '';
+  report.lastError = failedChapterError ? String(failedChapterError.message || 'Stopped early due to a temporary error.') : '';
   report.wordCount = countProseWords(report.intro_blocks) + report.chapters.reduce((s, c) => s + (c.wordCount || countProseWords(c.blocks)), 0);
   report.generatedAt = new Date().toISOString();
 
@@ -1675,7 +1675,7 @@ export async function generateAfterglowAI(
   let lastError = '';
 
   const runBatchResilient = async (batch) => {
-    if (signal?.aborted) throw new DOMException('AI polish cancelled by user.', 'AbortError');
+    if (signal?.aborted) throw new DOMException('Reading cancelled by user.', 'AbortError');
     const prompt = buildBatchPrompt(batch, skeleton.meta.youName, skeleton.meta.partnerName, {
       mode: skeleton.meta.mode || '',
       avgDaily,
@@ -1715,7 +1715,7 @@ export async function generateAfterglowAI(
 
   const step = Math.max(1, Math.min(3, Math.round(Number(concurrency) || 2)));
   for (let bIdx = 0; bIdx < batches.length; bIdx += step) {
-    if (signal?.aborted) throw new DOMException('AI polish cancelled by user.', 'AbortError');
+    if (signal?.aborted) throw new DOMException('Reading cancelled by user.', 'AbortError');
     const wave = batches.slice(bIdx, bIdx + step);
     const firstIdx = doneDays + failedDays + 1;
     const waveDays = wave.reduce((n, b) => n + b.length, 0);

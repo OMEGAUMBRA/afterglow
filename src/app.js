@@ -31,14 +31,13 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=223';
+} from './ai-engine.js?v=242';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=241';
-import { initDragonFlight } from './dragon-flight.js?v=241';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -48,7 +47,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=184';
+} from './mirror-report.js?v=242';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -241,7 +240,6 @@ function renderFrontPageFunStickers() {
     { code: '1f31f', motion: 'stk-flicker', cls: 'fp-stk-3' }, // super star
     { code: '1f331', motion: 'stk-bob',     cls: 'fp-stk-4' }, // sprouting plant
     { code: '1f98b', motion: 'stk-bob',     cls: 'fp-stk-5' }, // butterfly
-    { code: '1f409', motion: 'stk-flicker', cls: 'fp-stk-6' }, // dragon
     { code: '1f9cb', motion: 'stk-wobble',  cls: 'fp-stk-7' }, // boba
     { code: '1fa90', motion: 'stk-spin-slow', cls: 'fp-stk-8' }, // ringed planet
   ];
@@ -3815,7 +3813,8 @@ function renderEditorialBlock(ed, s, rawCount) {
           ${ed.hourly.map((cnt, h) => {
             const pct = cnt ? Math.max(8, Math.round((cnt / maxHr) * 100)) : 4;
             const isPeak = h === ed.peakHour && cnt > 0;
-            return `<div class="ed-h-col${isPeak ? ' is-peak' : ''}" style="--bi:${h}" title="${String(h).padStart(2, '0')}:00 — ${cnt.toLocaleString()} msgs"><i style="height:${pct}%"></i><span>${h % 6 === 0 ? h : ''}</span></div>`;
+            const isAnchor = h % 6 === 0;
+            return `<div class="ed-h-col${isPeak ? ' is-peak' : ''}${isAnchor ? ' is-anchor' : ''}" style="--bi:${h}" title="${String(h).padStart(2, '0')}:00 — ${cnt.toLocaleString()} msgs"><i style="height:${pct}%"></i><span>${h}</span></div>`;
           }).join('')}
         </div>
       </section>
@@ -3969,16 +3968,29 @@ function renderDeepReportSection(deep, s) {
       ${ksaItems.length ? `
         <section class="dp-ksa-card reveal-card" aria-label="${esc(ksaTitle)}">
           <div class="dp-ksa-head">
-            <span class="dp-ksa-badge" aria-hidden="true">✦</span>
-            <h3>${esc(ksaTitle)}</h3>
+            <span class="dp-ksa-badge" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="currentColor" fill-opacity="0.22"/></svg>
+            </span>
+            <div class="dp-ksa-head-copy">
+              <span class="dp-ksa-kicker">Keep · Stop · Ask</span>
+              <h3>${esc(ksaTitle)}</h3>
+            </div>
           </div>
           <div class="dp-ksa-list">
-            ${ksaItems.map((it) => `
-              <div class="dp-ksa-row">
-                <span class="dp-ksa-tag">${esc(it.tag)}</span>
+            ${ksaItems.map((it) => {
+              const rawTag = String(it?.tag || '').trim();
+              const kind = /stop|adjust/i.test(rawTag) ? 'stop' : /ask|check/i.test(rawTag) ? 'ask' : 'keep';
+              const icon = kind === 'stop'
+                ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="9" y1="9" x2="15" y2="15"/><line x1="15" y1="9" x2="9" y2="15"/></svg>'
+                : kind === 'ask'
+                  ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.5-2.4 2-2.4 3.2"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>'
+                  : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+              return `
+              <div class="dp-ksa-row is-${kind}">
+                <span class="dp-ksa-tag is-${kind}">${icon}<span>${esc(rawTag || kind.toUpperCase())}</span></span>
                 <p class="dp-ksa-text">${esc(it.text)}</p>
-              </div>
-            `).join('')}
+              </div>`;
+            }).join('')}
           </div>
         </section>
       ` : ''}
@@ -4140,11 +4152,13 @@ function renderMirrorReportSection(mirror, s) {
     : '';
   const renderFlagItem = (item, kind) => {
     const point = typeof item === 'string' ? item : item?.point || '';
+    const advice = typeof item === 'object' ? String(item?.advice || '').trim() : '';
     if (!point) return '';
     return `
       <li class="mr-flag-item mr-flag-${kind}">
         <p class="mr-flag-point">${esc(point)}</p>
         ${item?.quote ? `<blockquote class="mr-mini-quote">“${esc(item.quote)}”</blockquote>` : ''}
+        ${advice ? `<p class="mr-flag-advice"><span class="mr-advice-lbl">Try this</span>${esc(advice)}</p>` : ''}
         ${(item?.date || item?.sender) ? `
           <div class="mr-flag-meta">
             ${item.sender ? `<span>${esc(item.sender)}</span>` : ''}
@@ -4240,13 +4254,13 @@ function renderMirrorReportSection(mirror, s) {
         <div class="mr-flags-grid">
           ${mirror.green_flags?.length ? `
             <div class="mr-flags-col">
-              <h3 class="mr-block-title mr-t-green">Green flags</h3>
+              <h3 class="mr-block-title mr-t-green mr-flag-head"><span class="mr-flag-head-icon is-green" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>Green flags<span class="mr-flag-count">${mirror.green_flags.length}</span></h3>
               <ul class="mr-flag-list">${mirror.green_flags.map((it) => renderFlagItem(it, 'green')).join('')}</ul>
             </div>
           ` : ''}
           ${mirror.watch_outs?.length ? `
             <div class="mr-flags-col">
-              <h3 class="mr-block-title mr-t-warn">Watch outs</h3>
+              <h3 class="mr-block-title mr-t-warn mr-flag-head"><span class="mr-flag-head-icon is-warn" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg></span>Watch outs<span class="mr-flag-count">${mirror.watch_outs.length}</span></h3>
               <ul class="mr-flag-list">${mirror.watch_outs.map((it) => renderFlagItem(it, 'warn')).join('')}</ul>
             </div>
           ` : ''}
@@ -7560,7 +7574,6 @@ dockNav?.addEventListener('click', () => requestAnimationFrame(() => microUi.syn
 setTheme(state.theme);
 render();
 syncMicro();
-initDragonFlight();
 loadArchive().then((saved) => {
   if (saved?.skeleton?.days?.length && !state.skeleton) {
     state.savedArchive = saved;

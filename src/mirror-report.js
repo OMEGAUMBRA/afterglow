@@ -7,6 +7,7 @@ import { summarizeConversationTopics } from './conversation-semantics.js?v=183';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
 import { detectChatMode } from './psych-engine.js?v=183';
+import { AMPLIFIER_RULES } from './ai-amplifier.js?v=242';
 
 export const MIRROR_REPORT_VERSION = 1;
 export const MIRROR_VOICES = ['mirror', 'warmth', 'coach'];
@@ -833,7 +834,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     };
   }
 
-  // Green flags (2–3 concrete evidenced items)
+  // Green flags (3–4 concrete evidenced items with practical advice)
   const green_flags = [];
   if (samples.warmth[0]) {
     const w = samples.warmth[0];
@@ -843,6 +844,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
         : mode === 'work'
           ? `Direct appreciation and check-ins keep collaboration grounded (${spA.warmth + (spB?.warmth || 0)} cues).`
           : `Genuine warmth shows up explicitly instead of staying implied (${spA.warmth + (spB?.warmth || 0)} warm cues).`,
+      advice: `Keep naming appreciation out loud in small moments — specific lines like this stay memorable long after busy weeks pass.`,
       date: w.date,
       sender: w.sender,
       quote: clipText(w.text, 140),
@@ -852,6 +854,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     const rep = samples.byB[0] || samples.byA[0];
     green_flags.push({
       point: `Near-even participation (${youPct}% vs ${partnerPct}%) — neither side is carrying the whole archive alone.`,
+      advice: `Protect this balance when life gets hectic: even a quick real update beats letting weeks of silence build up.`,
       date: rep?.date || '',
       sender: rep?.sender || '',
       quote: rep ? clipText(rep.text, 140) : '',
@@ -860,6 +863,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     const rep = turningPoints.peakDay?.quote || samples.byA[0];
     green_flags.push({
       point: `${stats.longestStreak}-day uninterrupted streak shows reliable momentum across ordinary days.`,
+      advice: `Lean on those easy everyday check-ins — consistency on normal days matters more than long dramatic talks once a month.`,
       date: rep?.date || '',
       sender: rep?.sender || '',
       quote: rep ? clipText(rep.text, 140) : '',
@@ -869,33 +873,49 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     const ap = samples.apology[0];
     green_flags.push({
       point: `Willingness to own slip-ups directly (${spA.apologies + spB.apologies} apology line${spA.apologies + spB.apologies === 1 ? '' : 's'}).`,
+      advice: `Reward honest apologies by keeping things calm and moving forward instead of replaying the mistake later.`,
       date: ap.date,
       sender: ap.sender,
       quote: clipText(ap.text, 140),
     });
-  } else if (topW && topW.count >= 4 && topW.dayCount >= 2) {
+  }
+  if (topW && topW.count >= 4 && topW.dayCount >= 2 && green_flags.length < 4) {
     green_flags.push({
       point: `The subject of ${topW.word} appeared in ${topW.count} messages across ${topW.dayCount} days${!isSolo && topW.byYou && topW.byPartner ? `, with contributions from both ${A} and ${B}` : ''}.`,
+      advice: `Shared routines and recurring inside topics keep you connected — keep checking in on the small things you both care about.`,
       date: turningPoints.busiestDay?.date || '',
       sender: '',
       quote: '',
     });
   }
-  if (green_flags.length < 2) {
+  if (green_flags.length < 3) {
     const rep = turningPoints.peakDay?.quote || samples.byA[0] || a.clean[0];
     green_flags.push({
       point: `Consistent active history across ${stats.activeDays} days with ${stats.cleanCount.toLocaleString()} readable lines.`,
+      advice: `You already have real history to build on — when a week feels off, remember the easy tone you naturally hit on good days.`,
       date: rep?.date || '',
       sender: rep?.sender || '',
       quote: rep ? clipText(rep.text, 140) : '',
     });
   }
+  if (green_flags.length < 3 && !isSolo) {
+    const faster = medA <= medB ? A : B;
+    green_flags.push({
+      point: `Reliable reply pace overall — ${faster} answers in around ${fmtMinutes(Math.min(medA, medB))}, keeping threads warm instead of stalled.`,
+      advice: `If you ever can't reply properly, drop a quick heads-up ("busy till tonight") so fast-reply habits don't turn into silent guessing.`,
+      date: samples.byA[0]?.date || '',
+      sender: samples.byA[0]?.sender || '',
+      quote: '',
+    });
+  }
 
-  // Watch outs (2–3 honest friction/imbalance items)
+  // Watch outs (3–4 honest friction/imbalance items with practical advice)
   const watch_outs = [];
   if (!isSolo && startDiff >= 20) {
+    const lessStarter = moreStarter === A ? B : A;
     watch_outs.push({
       point: `Lopsided initiation: ${moreStarter} starts ${Math.max(youStart, partnerStart)}% of fresh stretches after 4h+ pauses.`,
+      advice: `Pause once in a while and give ${lessStarter} room to reach out first — or say warmly that you'd love them to kick off conversations too.`,
       date: stats.silenceGaps.after?.date || '',
       sender: stats.silenceGaps.after?.sender || '',
       quote: stats.silenceGaps.after?.text ? clipText(stats.silenceGaps.after.text, 140) : '',
@@ -905,6 +925,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     const f = samples.friction[0];
     watch_outs.push({
       point: `Friction language surfaced ${spA.friction + (spB?.friction || 0)}× — worth checking if tensions actually resolved or just got dropped.`,
+      advice: `After a tense thread cools down, send one short line checking you're actually okay instead of pretending nothing happened.`,
       date: f.date,
       sender: f.sender,
       quote: clipText(f.text, 140),
@@ -913,6 +934,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
   if (gapDays >= 3 && stats.silenceGaps.before) {
     watch_outs.push({
       point: `A ${gapDays}-day silence gap interrupted the thread (${stats.silenceGaps.gapCount24h} pause${stats.silenceGaps.gapCount24h === 1 ? '' : 's'} of 24h+ overall).`,
+      advice: `Break long quiet stretches with something direct and light instead of waiting until it feels awkward to text back.`,
       date: stats.silenceGaps.before.date,
       sender: stats.silenceGaps.before.sender,
       quote: clipText(stats.silenceGaps.before.text, 140),
@@ -922,25 +944,39 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     const q = samples.questions[0];
     watch_outs.push({
       point: `${spA.unansweredQ + spB.unansweredQ} questions waited 2+ hours or passed by without an immediate answer.`,
+      advice: `If a question comes during a rushed moment, swipe-reply to it later so neither of you feels quietly brushed past.`,
       date: q?.date || '',
       sender: q?.sender || '',
       quote: q ? clipText(q.text, 140) : '',
     });
   }
-  if (latePct >= 25 && watch_outs.length < 3) {
+  if (latePct >= 25 && watch_outs.length < 4) {
     watch_outs.push({
       point: `${latePct}% of messages landed between 10 PM and 4 AM — tired phrasing easily reads sharper than intended.`,
+      advice: `Save sensitive or unclear talks for daylight hours — most misunderstandings vanish when nobody is half-asleep.`,
       date: turningPoints.dipDay?.date || '',
       sender: '',
       quote: turningPoints.dipDay?.quote ? clipText(turningPoints.dipDay.quote.text, 140) : '',
     });
   }
-  if (watch_outs.length < 2) {
+  if (watch_outs.length < 3) {
     watch_outs.push({
       point: isSolo
         ? `Watch for pattern blind spots when notes lean brief (${avgChA} chars avg) without pausing to reflect.`
         : `Text hides tone and calls — don’t treat ${stats.cleanCount} messages as the whole relationship without checking off-chat context.`,
+      advice: isSolo
+        ? `Add one extra sentence explaining what you actually meant or felt so future-you gets the full picture.`
+        : `When a reply feels flat or short, assume they're busy first and ask gently — don't fill the silence with worst-case guesses.`,
       date: turningPoints.dipDay?.date || '',
+      sender: '',
+      quote: '',
+    });
+  }
+  if (watch_outs.length < 3 && !isSolo) {
+    watch_outs.push({
+      point: `Even steady chats can fall into autopilot when updates stay purely practical or repetitive.`,
+      advice: `Once a week, ask one real open question (beyond "wyd" or errands) to keep hearing what's actually on each other's mind.`,
+      date: '',
       sender: '',
       quote: '',
     });
@@ -1071,8 +1107,8 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     your_half,
     their_half,
     turning_point,
-    green_flags: green_flags.slice(0, 3),
-    watch_outs: watch_outs.slice(0, 3),
+    green_flags: green_flags.slice(0, 4),
+    watch_outs: watch_outs.slice(0, 4),
     receipts,
     unspoken,
     next_moves: next_moves.slice(0, 3),
@@ -1135,6 +1171,7 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
     VOICE_GUIDES[safeVoice],
     '',
     'CORE CRAFT RULES:',
+    ...AMPLIFIER_RULES,
     '- Motto: "Seen, not diagnosed. Hopeful, not flattered."',
     '- NEVER spam timestamps (avoid "at 20:08... at 22:13..."). Tell a vivid human story with natural time cues.',
     '- NEVER invent clinical diagnoses (no "avoidant attachment", "narcissist", "love-bombing"). Stick to observable behavior.',
@@ -1155,8 +1192,8 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
     '  "your_half": { "summary": "1-2 honest sentences about You", "strength": "1 real evidenced strength", "blind_spot": "1 honest blind spot You should own" },',
     `  "their_half": ${packet?.isSolo ? 'null' : '{ "summary": "1-2 fair sentences about Partner", "strength": "1 real evidenced strength", "blind_spot": "1 fair friction/pattern note" }'},`,
     '  "turning_point": { "date": "YYYY-MM-DD", "label": "Short shift title", "sender": "Speaker name", "quote": "Exact verbatim quote from packet", "note": "Why this moment marks a shift" },',
-    '  "green_flags": [ { "point": "Concrete strength backed by chat", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
-    '  "watch_outs": [ { "point": "Honest friction/imbalance note", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
+    '  "green_flags": [ { "point": "Concrete strength backed by chat (give 3-4 thoroughly checked items)", "advice": "1 genuine, practical suggestion to protect or build on this strength", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
+    '  "watch_outs": [ { "point": "Honest friction/imbalance note backed by chat (give 3-4 thoroughly checked items)", "advice": "1 genuine, practical, kind suggestion they can actually try next", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
     '  "receipts": [ { "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet", "note": "Why this line matters", "count": null } ],',
     '  "unspoken": "Observation grounded in pauses, reply shifts, or lingering questions (explicitly framed as observation, not mind-reading)",',
     '  "next_moves": [ "Concrete practical move 1", "Concrete practical move 2", "Concrete practical move 3" ]',
@@ -1264,7 +1301,7 @@ export function verifyMirrorReportQuotes(report, messages = []) {
     return list.map((item) => {
       if (typeof item === 'string') return { point: item, date: '', sender: '', quote: '', verified: true };
       if (!item || typeof item !== 'object') return null;
-      const out = { ...item, point: String(item.point || item.text || item.title || '').trim() };
+      const out = { ...item, point: String(item.point || item.text || item.title || '').trim(), advice: String(item.advice || '').trim() };
       if (!out.point) return null;
       if (out.quote) {
         const hit = indexed.length ? findMatch(out.quote, out.date || '', out.sender || '') : null;
@@ -1342,8 +1379,8 @@ function normalizeParsedReport(parsed, { source = 'ai', voice = 'mirror', mode =
       quote: String(parsed.turning_point.quote || '').trim(),
       note: String(parsed.turning_point.note || '').trim(),
     } : null,
-    green_flags: Array.isArray(parsed.green_flags) ? parsed.green_flags.slice(0, 4) : [],
-    watch_outs: Array.isArray(parsed.watch_outs) ? parsed.watch_outs.slice(0, 4) : [],
+    green_flags: Array.isArray(parsed.green_flags) ? parsed.green_flags.slice(0, 4).map((x) => (x && typeof x === 'object' ? { ...x, point: String(x.point || x.text || x.title || '').trim(), advice: String(x.advice || '').trim() } : x)) : [],
+    watch_outs: Array.isArray(parsed.watch_outs) ? parsed.watch_outs.slice(0, 4).map((x) => (x && typeof x === 'object' ? { ...x, point: String(x.point || x.text || x.title || '').trim(), advice: String(x.advice || '').trim() } : x)) : [],
     receipts: Array.isArray(parsed.receipts) ? parsed.receipts.slice(0, 6).map((r) => ({
       date: String(r?.date || '').trim(),
       sender: String(r?.sender || '').trim(),
@@ -1360,18 +1397,18 @@ function normalizeParsedReport(parsed, { source = 'ai', voice = 'mirror', mode =
 export function parsePastedMirrorReport(rawJson, messages = [], meta = {}) {
   const parsed = extractJson(rawJson);
   const mode = String(parsed?.mode || meta?.modeOverride || meta?.mode || 'friends').toLowerCase();
-  const normalized = normalizeParsedReport(parsed, { source: 'pasted', voice: 'mirror', mode, provider: 'Pasted JSON' });
+  const normalized = normalizeParsedReport(parsed, { source: 'pasted', voice: 'mirror', mode, provider: 'Imported notes' });
   return verifyMirrorReportQuotes(normalized, messages);
 }
 
 export async function generateMirrorReportAI(messages = [], days = [], meta = {}, { voice = 'mirror', extraContext = '', engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
   if (!Array.isArray(messages) || !messages.length) {
-    throw new Error('Load a chat export with readable messages before running Deep AI Mirror.');
+    throw new Error('Load a chat export with readable messages before building the Mirror Report.');
   }
   const effectiveEngine = engine === 'local' ? 'auto' : engine;
   const info = describeProvider(effectiveEngine, workerUrl, geminiKey);
   if (!info.configured) {
-    throw new Error('No free AI engine configured yet. Add a Google AI Studio Gemini key, Cloudflare Worker URL, or use Copy Prompt + Paste JSON.');
+    throw new Error('Reading service is not available right now. Please try again later.');
   }
   const packet = buildMirrorEvidencePacket(messages, days, meta, extraContext);
   const prompt = buildMirrorAiPrompt(packet, voice);
