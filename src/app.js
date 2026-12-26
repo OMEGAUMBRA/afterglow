@@ -1598,21 +1598,24 @@ function renderSetupWizard() {
   const pct = (step / 4) * 100;
   const dirCls = wiz.dir < 0 ? 'ag-wiz-prev' : 'ag-wiz-next';
 
-  const confettiHtml = !wiz.burstPlayed ? Array.from({ length: 24 }, (_, i) => {
-    const angle = (i / 24) * Math.PI * 2 + (i % 2 ? 0.14 : -0.09);
-    const dist = 165 + (i % 4) * 58;
+  const confettiHtml = !wiz.burstPlayed ? Array.from({ length: 18 }, (_, i) => {
+    const angle = (i / 18) * Math.PI * 2 + (i % 2 ? 0.16 : -0.11);
+    const dist = 148 + (i % 4) * 44;
     const tx = Math.round(Math.cos(angle) * dist);
-    const ty = Math.round(Math.sin(angle) * dist * 0.72 - 18);
-    const rot = (i * 67) % 360;
-    const colors = ['#ff3e96', '#ff7b54', '#f7b733', '#3b82f6', '#a855f7', '#10b981', '#fde047'];
+    const ty = Math.round(Math.sin(angle) * dist * 0.68 - 14);
+    const rot = (i * 59) % 360;
+    const colors = ['#ff6b9d', '#ff9e7d', '#ffd180', '#93c5fd', '#c4b5fd', '#6ee7b7'];
     const c = colors[i % colors.length];
     const shape = i % 4 === 0 ? 'is-star' : i % 4 === 1 ? 'is-dot' : i % 4 === 2 ? 'is-ribbon' : 'is-bubble';
-    return `<i class="${shape}" style="--cx:${tx}px;--cy:${ty}px;--cr:${rot}deg;--cc:${c};--cd:${(0.88 + (i % 3) * 0.09).toFixed(2)}s"></i>`;
+    return `<i class="${shape}" style="--cx:${tx}px;--cy:${ty}px;--cr:${rot}deg;--cc:${c};--cd:${(1.55 + (i % 3) * 0.22).toFixed(2)}s;--cdel:${(i % 4) * 0.04}s"></i>`;
   }).join('') : '';
 
-  const bubblesHtml = Array.from({ length: 8 }, (_, i) => `
-    <span class="ag-wiz-bub" style="--bx:${10 + ((i * 13) % 82)}%;--bs:${10 + (i % 3) * 5}px;--bd:${(3.4 + (i % 4) * 0.7).toFixed(1)}s;--bdelay:${-(i * 0.55).toFixed(2)}s"></span>
+  const bubblesHtml = Array.from({ length: 6 }, (_, i) => `
+    <span class="ag-wiz-bub" style="--bx:${14 + ((i * 15) % 76)}%;--bs:${9 + (i % 3) * 4}px;--bd:${(5.8 + (i % 3) * 1.1).toFixed(1)}s;--bdelay:${-(i * 0.95).toFixed(2)}s"></span>
   `).join('');
+
+  const waveSvgPath = 'M0,26 C150,2 150,2 300,26 C450,50 450,50 600,26 C750,2 750,2 900,26 C1050,50 1050,50 1200,26 L1200,0 L0,0 Z';
+  const waveSvgPathB = 'M0,28 C150,50 150,50 300,28 C450,6 450,6 600,28 C750,50 750,50 900,28 C1050,6 1050,6 1200,28 L1200,0 L0,0 Z';
 
   let bodyHtml = '';
   if (step === 1) {
@@ -1636,10 +1639,12 @@ function renderSetupWizard() {
     bodyHtml = `
       <div class="ag-wiz-liquid-stage">
         <div class="ag-wiz-liquid ${wiz.burstPlayed ? 'is-settled' : 'is-filling'}" id="ag-wiz-liquid">
-          <div class="ag-wiz-wave-wrap" aria-hidden="true">
-            <div class="ag-wiz-wave ag-wiz-wave-a"></div>
-            <div class="ag-wiz-wave ag-wiz-wave-b"></div>
-            <div class="ag-wiz-bubbles">${bubblesHtml}</div>
+          <div class="ag-wiz-fluid-bg" aria-hidden="true"></div>
+          <div class="ag-wiz-bubbles" aria-hidden="true">${bubblesHtml}</div>
+          <div class="ag-wiz-curtain" aria-hidden="true">
+            <div class="ag-wiz-curtain-fill"></div>
+            <svg class="ag-wiz-wave-svg ag-wiz-wave-b" viewBox="0 0 1200 56" preserveAspectRatio="none"><path d="${waveSvgPathB}" /></svg>
+            <svg class="ag-wiz-wave-svg ag-wiz-wave-a" viewBox="0 0 1200 56" preserveAspectRatio="none"><path d="${waveSvgPath}" /></svg>
           </div>
           <div class="ag-wiz-crest-spin" aria-hidden="true"><span></span></div>
           <div class="ag-wiz-ripples" aria-hidden="true"><i class="r1"></i><i class="r2"></i></div>
@@ -1776,7 +1781,7 @@ function renderSetupWizard() {
           wiz.dir = 1;
           wiz.step = 2;
           render();
-        }, 170);
+        }, 280);
       });
     });
   } else if (step === 2) {
@@ -1790,7 +1795,7 @@ function renderSetupWizard() {
         liquidEl?.classList.remove('is-filling');
         liquidEl?.classList.add('is-bursting');
         const start = performance.now();
-        const dur = 760;
+        const dur = 1350;
         const tick = (now) => {
           if (!document.body.contains(countEl)) return;
           const p = Math.min(1, (now - start) / dur);
@@ -1804,14 +1809,14 @@ function renderSetupWizard() {
             liquidEl.classList.remove('is-bursting');
             liquidEl.classList.add('is-settled');
           }
-        }, 1250);
+        }, 2600);
       };
       if (reduceMotion || totalMsgs === 0) {
         liquidEl?.classList.remove('is-filling');
         liquidEl?.classList.add('is-settled');
         if (countEl) countEl.textContent = totalMsgs.toLocaleString();
       } else {
-        setTimeout(startCount, 980);
+        setTimeout(startCount, 2050);
       }
     }
     appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
