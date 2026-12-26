@@ -9758,21 +9758,79 @@ body.ag-tab-hidden .ag-wiz-bub {
 .wk-start-pct { font-size: 18px; font-variant-numeric: tabular-nums; }
 .wk-rec-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 10px; }
 .wk-bento-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.wk-hour-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 4px; align-items: end; height: 132px; padding-top: 8px; }
-.wk-h-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.wk-hour-bars { display: grid; grid-template-columns: repeat(24, minmax(0, 1fr)); gap: 5px; align-items: end; height: 146px; padding: 10px 2px 2px; }
+.wk-h-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; min-width: 0; }
 .wk-h-col i {
   width: 100%;
-  border-radius: 5px 5px 2px 2px;
-  background: var(--wk-bar-day);
-  min-height: 4px;
+  border-radius: 7px 7px 3px 3px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wk-bar-day) 74%, #ffffff) 0%,
+    var(--wk-bar-day) 46%,
+    color-mix(in srgb, var(--wk-bar-day) 72%, transparent) 100%
+  );
+  border-top: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.68),
+    0 0 13px -2px color-mix(in srgb, var(--wk-bar-day) 62%, transparent),
+    0 6px 14px -6px color-mix(in srgb, var(--wk-bar-day) 78%, transparent);
+  min-height: 5px;
   transform-origin: bottom center;
-  transition: filter 0.14s ease;
-  animation: wkBarSpring 0.52s cubic-bezier(0.34, 1.42, 0.64, 1) calc(180ms + var(--hi, 0) * 24ms) backwards;
+  transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+  animation: wkBarSpring 0.52s cubic-bezier(0.34, 1.42, 0.64, 1) calc(180ms + var(--hi, 0) * 20ms) backwards;
   will-change: transform;
 }
-.wk-h-col:hover i { filter: brightness(1.16); }
-.wk-h-col.is-night i { background: var(--wk-bar-night); }
-.wk-h-col span { font-size: 9.5px; opacity: 0.6; font-weight: 700; min-height: 12px; }
+.wk-h-col:hover i {
+  filter: brightness(1.14) saturate(1.12);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 0 18px 0 color-mix(in srgb, var(--wk-bar-day) 76%, transparent),
+    0 8px 18px -6px color-mix(in srgb, var(--wk-bar-day) 86%, transparent);
+}
+.wk-h-col.is-night i {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--wk-bar-night) 68%, #ffffff) 0%,
+    var(--wk-bar-night) 48%,
+    color-mix(in srgb, var(--wk-bar-night) 74%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.68),
+    0 0 14px -2px color-mix(in srgb, var(--wk-bar-night) 66%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--wk-bar-night) 82%, transparent);
+}
+.wk-h-col.is-night:hover i {
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.86),
+    0 0 20px 0 color-mix(in srgb, var(--wk-bar-night) 80%, transparent),
+    0 8px 20px -6px color-mix(in srgb, var(--wk-bar-night) 88%, transparent);
+}
+.wk-h-col.is-peak i {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.86),
+    0 0 20px -1px color-mix(in srgb, var(--wk-bar-day) 84%, transparent),
+    0 8px 20px -6px var(--wk-bar-day);
+}
+.wk-h-col.is-night.is-peak i {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.86),
+    0 0 22px -1px color-mix(in srgb, var(--wk-bar-night) 88%, transparent),
+    0 8px 20px -6px var(--wk-bar-night);
+}
+.wk-h-col span {
+  font-size: 9px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  opacity: 0.56;
+  font-weight: 600;
+  line-height: 1;
+  min-height: 11px;
+  white-space: nowrap;
+}
+.wk-h-col.is-key span {
+  opacity: 0.92;
+  font-weight: 800;
+}
 
 .wk-card {
   border-radius: 24px;
@@ -10863,8 +10921,8 @@ body.ag-tab-hidden .ag-wiz-bub {
   .wk-heat-card { padding: 14px 10px; border-radius: 20px; }
   .wk-heat-cells { gap: 1.5px; }
   .wk-heat-row { gap: 4px; }
-  .wk-hour-bars { gap: 2px; height: 112px; }
-  .wk-h-col span { font-size: 8px; }
+  .wk-hour-bars { gap: 3px; height: 128px; overflow-x: auto; padding-bottom: 4px; grid-template-columns: repeat(24, minmax(15px, 1fr)); -webkit-overflow-scrolling: touch; }
+  .wk-h-col span { font-size: 8.5px; }
   .wk-start-name { min-width: 0; max-width: 82px; font-size: 13px; }
   .wk-pastel, .wk-card { padding: 16px 14px; border-radius: 20px; }
   .wk-big-num { font-size: clamp(26px, 7.5vw, 38px); }

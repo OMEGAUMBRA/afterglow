@@ -327,7 +327,9 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
             const c = Number(cnt) || 0;
             const ht = c ? Math.max(6, Math.round((c / maxH) * 100)) : 4;
             const isNight = h < 5 || h >= 22;
-            return `<div class="wk-h-col${isNight ? ' is-night' : ''}" style="--hi:${h}" title="${esc(`${String(h).padStart(2, '0')}:00 · ${c.toLocaleString()} msgs`)}"><i style="height:${ht}%"></i><span>${h % 6 === 0 ? String(h).padStart(2, '0') : ''}</span></div>`;
+            const isPeak = c > 0 && c === maxH;
+            const isKey = h % 6 === 0 || isPeak;
+            return `<div class="wk-h-col${isNight ? ' is-night' : ''}${isPeak ? ' is-peak' : ''}${isKey ? ' is-key' : ''}" style="--hi:${h}" title="${esc(`${String(h).padStart(2, '0')}:00 · ${c.toLocaleString()} msgs`)}"><i style="height:${ht}%"></i><span>${String(h).padStart(2, '0')}</span></div>`;
           }).join('')}
         </div>
       </div>`;
