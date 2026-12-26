@@ -9610,41 +9610,120 @@ body.ag-tab-hidden .ag-wiz-bub {
   animation: wkAuraPulse 2.8s ease-in-out infinite;
 }
 .wk-thinking-screen.is-burst .wk-aura { transform: scale(1.28); opacity: 1; }
-.wk-orbit { position: absolute; inset: 0; animation: wkSpinOrbit 10s linear infinite; }
-.wk-od { position: absolute; width: 12px; height: 12px; border-radius: 999px; }
-.wk-od-1 { top: 6px; left: 50%; margin-left: -6px; background: #ff5db1; }
-.wk-od-2 { right: 6px; top: 50%; margin-top: -6px; background: #ffd43b; }
-.wk-od-3 { bottom: 6px; left: 50%; margin-left: -6px; background: #5ce0a8; }
-.wk-od-4 { left: 6px; top: 50%; margin-top: -6px; background: #60a5fa; }
+.wk-orbit {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  animation: wkSpinOrbit 12s linear infinite;
+}
+.wk-orbit::before {
+  content: "";
+  position: absolute;
+  inset: 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.04);
+  pointer-events: none;
+}
+/* 3D glassy orbiting pearls with specular highlights & soft color halos */
+.wk-od {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+.wk-od-1 {
+  top: 5px; left: 50%; margin-left: -6.5px;
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #ff8ac4 36%, #e13288 100%);
+  box-shadow: inset 0 -2px 3px rgba(120, 12, 64, 0.35), 0 0 12px rgba(255, 93, 177, 0.72);
+}
+.wk-od-2 {
+  right: 5px; top: 50%; margin-top: -6.5px;
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #ffe680 38%, #f59e0b 100%);
+  box-shadow: inset 0 -2px 3px rgba(130, 72, 0, 0.32), 0 0 12px rgba(255, 212, 59, 0.68);
+}
+.wk-od-3 {
+  bottom: 5px; left: 50%; margin-left: -6.5px;
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #86f2c7 38%, #10b981 100%);
+  box-shadow: inset 0 -2px 3px rgba(8, 92, 64, 0.35), 0 0 12px rgba(92, 224, 168, 0.68);
+}
+.wk-od-4 {
+  left: 5px; top: 50%; margin-top: -6.5px;
+  background: radial-gradient(circle at 32% 28%, #fff 0%, #93c5fd 38%, #3b82f6 100%);
+  box-shadow: inset 0 -2px 3px rgba(24, 56, 130, 0.35), 0 0 12px rgba(96, 165, 250, 0.72);
+}
+/* Smoked optical-glass center medallion */
 .wk-avatar-ring {
   position: relative;
   z-index: 2;
-  width: 100px;
-  height: 100px;
+  width: 102px;
+  height: 102px;
   border-radius: 999px;
-  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.42);
   background:
-    radial-gradient(120% 90% at 30% 18%, rgba(255, 255, 255, 0.22), transparent 52%),
-    radial-gradient(100% 100% at 50% 50%, #1c1328 0%, #0d0914 100%);
+    radial-gradient(90% 60% at 30% 14%, rgba(255, 255, 255, 0.28), transparent 56%),
+    radial-gradient(85% 65% at 74% 88%, rgba(96, 165, 250, 0.16), transparent 60%),
+    radial-gradient(100% 100% at 50% 50%, #201a2e 0%, #100c18 76%, #09070e 100%);
   color: #fff;
   display: grid;
   place-items: center;
   box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.22),
-    0 18px 42px rgba(20, 10, 32, 0.34),
-    0 0 36px rgba(255, 107, 157, 0.26);
+    inset 0 2px 5px rgba(255, 255, 255, 0.30),
+    inset 0 -8px 16px rgba(0, 0, 0, 0.52),
+    0 0 0 1px rgba(0, 0, 0, 0.45),
+    0 20px 44px rgba(10, 8, 22, 0.50),
+    0 0 38px rgba(255, 130, 178, 0.24);
 }
+.wk-avatar-ring::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 999px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.18) 0%, transparent 42%, transparent 72%, rgba(255, 255, 255, 0.08) 100%);
+  pointer-events: none;
+}
+/* Glassy luminous comet halo ring cycling smoothly around the medallion */
 .wk-avatar-arc {
   position: absolute;
-  inset: -8px;
+  inset: -11px;
   border-radius: 999px;
-  border: 1.5px solid transparent;
-  border-top-color: rgba(255, 107, 157, 0.85);
-  border-right-color: rgba(96, 165, 250, 0.65);
-  animation: wkSpinOrbit 3.4s linear infinite reverse;
+  padding: 3.5px;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgba(255, 107, 157, 0.18) 38deg,
+    rgba(255, 160, 196, 0.92) 96deg,
+    rgba(255, 255, 255, 0.96) 118deg,
+    rgba(255, 214, 102, 0.85) 145deg,
+    transparent 200deg,
+    rgba(96, 165, 250, 0.22) 248deg,
+    rgba(167, 210, 255, 0.90) 300deg,
+    rgba(255, 255, 255, 0.92) 320deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  filter: drop-shadow(0 0 8px rgba(255, 140, 190, 0.55));
+  animation: wkSpinOrbit 3.6s linear infinite;
+  pointer-events: none;
+}
+.wk-avatar-arc::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  pointer-events: none;
 }
 .wk-logo-svg {
-  filter: drop-shadow(0 0 8px rgba(255, 107, 157, 0.55));
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 0 6px rgba(255, 200, 140, 0.42)) drop-shadow(0 0 12px rgba(255, 107, 157, 0.30));
 }
 .wk-logo-pulse {
   stroke-dasharray: 120;
@@ -9657,18 +9736,28 @@ body.ag-tab-hidden .ag-wiz-bub {
   animation: wkDotBeat 2.1s ease-in-out infinite;
 }
 .wk-thought-trail { position: absolute; top: 4px; right: 4px; z-index: 3; }
-.wk-tr-dot { position: absolute; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
+.wk-tr-dot {
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 64%, rgba(255, 255, 255, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 6px 14px rgba(0, 0, 0, 0.18);
+}
 .wk-tr-1 { width: 8px; height: 8px; left: -12px; top: 38px; }
 .wk-tr-2 { width: 12px; height: 12px; left: -4px; top: 24px; }
 .wk-thought-card {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.14);
+  width: 50px;
+  height: 50px;
+  border-radius: 17px;
+  background: color-mix(in srgb, var(--surface) 62%, rgba(255, 255, 255, 0.10));
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.30), 0 14px 28px rgba(0, 0, 0, 0.24);
   font-size: 24px;
   animation: wkPopIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
