@@ -9286,30 +9286,48 @@ body.ag-tab-hidden .ag-wiz-bub {
   --wk-card-bd: rgba(244, 114, 182, 0.22);
 }
 [data-theme="cafe"] .wk-overlay {
-  /* Cozy Café: warm espresso -> terracotta -> honey cream, calm roasted cards */
-  --wk-heat-bg: #241a15;
+  /* Cozy Café: atmospheric twilight glass gradient (zero flat muddy brown!) */
+  --wk-heat-bg: rgba(34, 31, 38, 0.72);
   --wk-heat-ink: #f7efe6;
-  --wk-heat-muted: #c9b49e;
-  --wk-heat-bd: rgba(245, 232, 216, 0.14);
-  --wk-heat-empty: rgba(245, 232, 216, 0.07);
+  --wk-heat-muted: #d2c6be;
+  --wk-heat-bd: rgba(255, 244, 232, 0.16);
+  --wk-heat-empty: rgba(255, 244, 232, 0.08);
   --wk-heat-title: #f2cc8f;
-  --wk-l1: #54372b;
-  --wk-l2: #8f513d;
-  --wk-l3: #c97455;
-  --wk-l4: #e5a964;
-  --wk-l5: linear-gradient(135deg, #e5a964 0%, #9ec2ab 100%);
-  --wk-l4-glow: rgba(229, 169, 100, 0.30);
-  --wk-l5-glow: rgba(158, 194, 171, 0.42);
-  --wk-card-ink: #f7efe6;
-  --wk-p1: linear-gradient(145deg, rgba(48, 36, 30, 0.94) 0%, rgba(36, 26, 21, 0.96) 100%);
-  --wk-p2: linear-gradient(145deg, rgba(58, 41, 33, 0.94) 0%, rgba(36, 26, 21, 0.96) 100%);
-  --wk-p3: linear-gradient(145deg, rgba(66, 44, 34, 0.94) 0%, rgba(38, 28, 22, 0.96) 100%);
-  --wk-p4: rgba(42, 31, 25, 0.94);
-  --wk-p5: rgba(42, 31, 25, 0.94);
-  --wk-bar-day: rgba(224, 122, 95, 0.56);
+  --wk-l1: #5c4743;
+  --wk-l2: #9c624e;
+  --wk-l3: #d48262;
+  --wk-l4: #ebba78;
+  --wk-l5: linear-gradient(135deg, #ebba78 0%, #90c5aa 100%);
+  --wk-l4-glow: rgba(235, 186, 120, 0.34);
+  --wk-l5-glow: rgba(144, 197, 170, 0.44);
+  --wk-card-ink: #f7f0ea;
+  --wk-p1: linear-gradient(145deg, rgba(255, 238, 224, 0.09) 0%, rgba(44, 38, 46, 0.56) 100%);
+  --wk-p2: linear-gradient(145deg, rgba(236, 174, 146, 0.11) 0%, rgba(40, 36, 46, 0.58) 100%);
+  --wk-p3: linear-gradient(145deg, rgba(242, 204, 143, 0.11) 0%, rgba(42, 36, 44, 0.58) 100%);
+  --wk-p4: linear-gradient(145deg, rgba(255, 248, 240, 0.09) 0%, rgba(36, 34, 42, 0.54) 100%);
+  --wk-p5: linear-gradient(145deg, rgba(144, 197, 170, 0.12) 0%, rgba(38, 36, 44, 0.54) 100%);
+  --wk-bar-day: rgba(224, 122, 95, 0.62);
   --wk-bar-night: #81b29a;
-  --wk-card-bd: rgba(245, 232, 216, 0.14);
-  --wk-track: rgba(245, 232, 216, 0.14);
+  --wk-card-bd: rgba(255, 244, 232, 0.16);
+  --wk-track: rgba(255, 244, 232, 0.14);
+  background:
+    radial-gradient(62% 52% at 14% 12%, rgba(224, 122, 95, 0.24) 0%, transparent 65%),
+    radial-gradient(58% 48% at 86% 24%, rgba(129, 178, 154, 0.22) 0%, transparent 66%),
+    radial-gradient(66% 52% at 54% 92%, rgba(242, 204, 143, 0.16) 0%, transparent 68%),
+    linear-gradient(160deg, #272128 0%, #1d1b22 50%, #191d20 100%);
+}
+[data-theme="cafe"] .wk-topbar {
+  background: rgba(29, 26, 33, 0.56);
+  backdrop-filter: blur(18px) saturate(1.25);
+  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  border-bottom-color: rgba(255, 244, 232, 0.12);
+}
+[data-theme="cafe"] :is(.wk-pastel, .wk-card, .wk-heat-card, .wk-words-card) {
+  backdrop-filter: blur(20px) saturate(1.3);
+  -webkit-backdrop-filter: blur(20px) saturate(1.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 236, 0.18),
+    0 20px 44px -18px rgba(0, 0, 0, 0.46);
 }
 
 .wk-heat-card {
