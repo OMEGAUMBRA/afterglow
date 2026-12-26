@@ -285,6 +285,7 @@ const initialTheme = BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'b
 const state = {
   parsed: null,
   participants: [],
+  setup: null,
   skeleton: null,
   savedArchive: null,
   tab: 'timeline',
@@ -1015,17 +1016,103 @@ async function handleFiles(fileList) {
       return;
     }
     state.participants = detectParticipants(state.parsed.messages);
-    if (state.participants.length <= 2) {
-      finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
-    } else {
-      render();
-    }
+    startSetupWizard();
   } catch (err) {
     alert(err.message || 'Could not read that file.');
   }
 }
 
-async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
+const SETUP_CHAT_TYPES = [
+  { id: 'romantic', mode: 'romantic', emoji: '💌', title: 'Romantic', sub: 'Partner, crush, situationship, ex…', tint: '#ec4899', bg: 'linear-gradient(135deg,#ff74b8,#e11d74)' },
+  { id: 'friends-group', mode: 'friends', emoji: '😂', title: 'Friends group', sub: 'Uni crew, trip chat, squad…', tint: '#f59e0b', bg: 'linear-gradient(135deg,#ffd04d,#f59e0b)' },
+  { id: 'close-friend', mode: 'friends', emoji: '🫶', title: 'Close friend', sub: 'Best friend, childhood friend, work bestie…', tint: '#10b981', bg: 'linear-gradient(135deg,#5eead4,#10b981)' },
+  { id: 'family', mode: 'family', emoji: '🏡', title: 'Family', sub: 'Family group, mum or dad, siblings…', tint: '#f97316', bg: 'linear-gradient(135deg,#fdba74,#ea580c)' },
+  { id: 'work', mode: 'work', emoji: '📋', title: 'Work / study', sub: 'Team chat, classmates, colleagues…', tint: '#3b82f6', bg: 'linear-gradient(135deg,#93c5fd,#2563eb)' },
+  { id: 'auto', mode: 'auto', emoji: '✨', title: 'Solo or Auto', sub: 'Notes to self, roommates, or let us detect…', tint: '#8b5cf6', bg: 'linear-gradient(135deg,#c4b5fd,#7c3aed)' },
+];
+
+const SETUP_FOCUS_OPTIONS = [
+  { id: 'all', emoji: '✨', title: 'Full story', sub: 'Balanced highlights, patterns & moments' },
+  { id: 'warmth', emoji: '💛', title: 'Warmth & milestones', sub: 'Closest days, affection & turning points' },
+  { id: 'banter', emoji: '💬', title: 'Banter & jokes', sub: 'Inside words, laughs & late-night energy' },
+  { id: 'patterns', emoji: '🪞', title: 'Honest patterns', sub: 'Reply pace, starters & quiet spells' },
+];
+
+const SETUP_LANG_OPTIONS = [
+  { id: 'auto', label: 'Auto-match' },
+  { id: 'en', label: 'English' },
+  { id: 'hinglish', label: 'Hinglish' },
+];
+
+const SETUP_COIN_COLORS = [
+  'linear-gradient(135deg,#ff74b8,#db2777)',
+  'linear-gradient(135deg,#fbbf24,#d97706)',
+  'linear-gradient(135deg,#60a5fa,#2563eb)',
+  'linear-gradient(135deg,#a78bfa,#7c3aed)',
+  'linear-gradient(135deg,#34d399,#059669)',
+  'linear-gradient(135deg,#fb7185,#e11d48)',
+];
+
+function startSetupWizard() {
+  const msgs = state.parsed?.messages || [];
+  let parts = state.participants || [];
+  const hasPlaceholder = parts.some((p) => isInstagramPlaceholder(p.name));
+  const suggestions = hasPlaceholder && msgs.length ? recoverInstagramNames(msgs).suggestions : [];
+  const suggestedFor = (name) => {
+    const key = String(name || '').normalize('NFKC').trim().toLocaleLowerCase();
+    return suggestions.find((x) => String(x.original || '').normalize('NFKC').trim().toLocaleLowerCase() === key)?.name || name;
+  };
+  const topParts = parts.slice(0, 6);
+  const nameEdits = {};
+  topParts.forEach((p) => {
+    const s = suggestedFor(p.name);
+    nameEdits[p.name] = s;
+  });
+  state.setup = {
+    step: 1,
+    dir: 1,
+    chatTypeId: '',
+    modeOverride: 'auto',
+    youOrig: topParts[0]?.name || 'You',
+    nameEdits,
+    focus: 'all',
+    lang: 'auto',
+    burstPlayed: false,
+  };
+  render();
+}
+
+function finishSetupWizard({ skip = false } = {}) {
+  const wiz = state.setup;
+  const parts = state.participants || [];
+  if (!wiz || !state.parsed?.messages?.length) return;
+  const rawYou = wiz.youOrig || parts[0]?.name || 'You';
+  const rawPartner = parts.find((p) => p.name !== rawYou)?.name || parts[1]?.name || rawYou;
+  const nameMap = {};
+  if (!skip) {
+    for (const [orig, nextVal] of Object.entries(wiz.nameEdits || {})) {
+      const cleaned = String(nextVal || '').trim().slice(0, 48);
+      if (cleaned && cleaned !== orig) nameMap[orig] = cleaned;
+    }
+  }
+  const youName = nameMap[rawYou] || rawYou;
+  const partnerName = nameMap[rawPartner] || rawPartner;
+  const modeOverride = skip ? 'auto' : (wiz.modeOverride || 'auto');
+  const focus = skip ? 'all' : (wiz.focus || 'all');
+  const lang = skip ? 'auto' : (wiz.lang || 'auto');
+  state.setup = null;
+  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap });
+}
+
+async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null } = {}) {
+  if (nameMap && Object.keys(nameMap).length && state.parsed?.messages?.length) {
+    state.parsed.messages = state.parsed.messages.map((m) => (
+      m && Object.prototype.hasOwnProperty.call(nameMap, m.sender)
+        ? { ...m, sender: nameMap[m.sender] }
+        : m
+    ));
+    state.participants = detectParticipants(state.parsed.messages);
+  }
   if (state.parsed?.messages?.length && (isInstagramPlaceholder(youName) || isInstagramPlaceholder(partnerName))) {
     const recovery = recoverInstagramNames(state.parsed.messages);
     if (recovery.suggestions.length) {
@@ -1039,7 +1126,8 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
       state.participants = detectParticipants(state.parsed.messages);
     }
   }
-  state.modeOverride = 'auto';
+  const resolvedMode = modeOverride || 'auto';
+  state.modeOverride = resolvedMode;
   state.partnerFilter = 'all';
   state.timelineLimit = 25;
   state.monthFilter = 'all';
@@ -1051,10 +1139,14 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
       messages: state.parsed.messages,
       youName,
       partnerName,
-      modeOverride: 'auto',
+      modeOverride: resolvedMode,
       partnerFilter: 'all',
       phraseOverrides: state.phraseOverrides,
     });
+    if (state.skeleton?.meta) {
+      state.skeleton.meta.reportFocus = focus;
+      state.skeleton.meta.reportLang = lang;
+    }
     state.oracleLog = [];
     if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
     const elapsed = performance.now() - startedAt;
@@ -1383,6 +1475,260 @@ function initChatTryCarousel() {
   apply(false);
 }
 
+function renderSetupWizard() {
+  const wiz = state.setup;
+  const msgs = state.parsed?.messages || [];
+  const totalMsgs = msgs.length;
+  const topParts = (state.participants || []).slice(0, 6);
+  const totalTop = Math.max(1, topParts.reduce((s, p) => s + (p.count || 0), 0));
+  const step = Math.max(1, Math.min(4, wiz.step || 1));
+  const pct = (step / 4) * 100;
+  const dirCls = wiz.dir < 0 ? 'ag-wiz-prev' : 'ag-wiz-next';
+
+  const confettiHtml = !wiz.burstPlayed ? Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2;
+    const dist = 76 + (i % 3) * 26;
+    const tx = Math.round(Math.cos(angle) * dist);
+    const ty = Math.round(Math.sin(angle) * dist - 12);
+    const rot = (i * 53) % 360;
+    const colors = ['#ec4899', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#fff'];
+    const c = colors[i % colors.length];
+    return `<i style="--cx:${tx}px;--cy:${ty}px;--cr:${rot}deg;--cc:${c};animation-delay:${(i % 5) * 0.04}s"></i>`;
+  }).join('') : '';
+
+  let bodyHtml = '';
+  if (step === 1) {
+    bodyHtml = `
+      <h2 class="ag-wiz-title">What kind of chat is this?</h2>
+      <p class="ag-wiz-sub">Helps Afterglow tune tone, milestones, and patterns from the very first page.</p>
+      <div class="ag-wiz-list">
+        ${SETUP_CHAT_TYPES.map((opt) => `
+          <button type="button" class="ag-wiz-opt ${wiz.chatTypeId === opt.id ? 'is-selected' : ''}" data-wiz-type="${opt.id}" data-wiz-mode="${opt.mode}">
+            <span class="ag-wiz-icon" style="background:${opt.bg}" aria-hidden="true">${opt.emoji}</span>
+            <span class="ag-wiz-opt-copy">
+              <strong>${esc(opt.title)}</strong>
+              <span>${esc(opt.sub)}</span>
+            </span>
+            <span class="ag-wiz-chev" aria-hidden="true">→</span>
+          </button>
+        `).join('')}
+      </div>
+    `;
+  } else if (step === 2) {
+    bodyHtml = `
+      <div class="ag-wiz-liquid ${wiz.burstPlayed ? 'is-settled' : ''}" id="ag-wiz-liquid">
+        <div class="ag-wiz-wave-wrap" aria-hidden="true">
+          <div class="ag-wiz-wave ag-wiz-wave-a"></div>
+          <div class="ag-wiz-wave ag-wiz-wave-b"></div>
+        </div>
+        <div class="ag-wiz-confetti" aria-hidden="true">${confettiHtml}</div>
+        <div class="ag-wiz-liquid-copy">
+          <span class="ag-wiz-count" id="ag-wiz-count">${wiz.burstPlayed ? totalMsgs.toLocaleString() : '0'}</span>
+          <span class="ag-wiz-count-lbl">messages found</span>
+          <span class="ag-wiz-count-note">100% local · ready to read</span>
+        </div>
+      </div>
+      <h2 class="ag-wiz-title" style="margin-top:22px">Who does the talking?</h2>
+      <p class="ag-wiz-sub">Tap your name so we label your side of the story.</p>
+      <div class="ag-wiz-speakers">
+        ${topParts.map((p, i) => {
+          const share = Math.round(((p.count || 0) / totalTop) * 100);
+          const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
+          const isYou = wiz.youOrig === p.name;
+          const display = wiz.nameEdits[p.name] || p.name;
+          return `
+            <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" style="--sp-i:${i}">
+              <div class="ag-wiz-sp-top">
+                <span class="ag-wiz-sp-name">
+                  <span class="ag-wiz-sp-dot" style="background:${color}" aria-hidden="true"></span>
+                  <strong>${esc(display)}</strong>
+                  ${isYou ? '<span class="ag-wiz-you-pill">You ✓</span>' : ''}
+                </span>
+                <span class="ag-wiz-sp-meta">${(p.count || 0).toLocaleString()} msgs · ${share}%</span>
+              </div>
+              <div class="ag-wiz-sp-track"><i style="width:${Math.max(4, share)}%;background:${color}"></i></div>
+            </button>
+          `;
+        }).join('')}
+      </div>
+      <div class="ag-wiz-actions">
+        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next">Continue →</button>
+      </div>
+    `;
+  } else if (step === 3) {
+    bodyHtml = `
+      <h2 class="ag-wiz-title">Clean up the names</h2>
+      <p class="ag-wiz-sub">Replace nicknames, handles, or emojis so your story reads naturally.</p>
+      <div class="ag-wiz-names">
+        ${topParts.map((p, i) => {
+          const val = wiz.nameEdits[p.name] ?? p.name;
+          const initial = (Array.from(String(val || p.name || '?').trim())[0] || '?').toUpperCase();
+          const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
+          return `
+            <label class="ag-wiz-name-row">
+              <span class="ag-wiz-coin" style="background:${color}" aria-hidden="true">${esc(initial)}</span>
+              <span class="ag-wiz-name-field">
+                <span class="ag-wiz-name-orig">${wiz.youOrig === p.name ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
+                <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" />
+              </span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+      <div class="ag-wiz-actions">
+        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next">Looks good →</button>
+      </div>
+    `;
+  } else {
+    bodyHtml = `
+      <h2 class="ag-wiz-title">How should Afterglow read it?</h2>
+      <p class="ag-wiz-sub">Pick the lens you care about most — everything stays private on this device.</p>
+      <div class="ag-wiz-focus-grid">
+        ${SETUP_FOCUS_OPTIONS.map((f) => `
+          <button type="button" class="ag-wiz-focus ${wiz.focus === f.id ? 'is-selected' : ''}" data-wiz-focus="${f.id}">
+            <span class="ag-wiz-focus-emo" aria-hidden="true">${f.emoji}</span>
+            <strong>${esc(f.title)}</strong>
+            <span>${esc(f.sub)}</span>
+          </button>
+        `).join('')}
+      </div>
+      <div class="ag-wiz-lang-row">
+        <span class="ag-wiz-lang-lbl">Language vibe</span>
+        <div class="ag-wiz-lang-pills">
+          ${SETUP_LANG_OPTIONS.map((l) => `
+            <button type="button" class="ag-wiz-lang ${wiz.lang === l.id ? 'is-selected' : ''}" data-wiz-lang="${l.id}">${esc(l.label)}</button>
+          `).join('')}
+        </div>
+      </div>
+      <div class="ag-wiz-actions">
+        <button type="button" class="btn-primary ag-wiz-cta ag-wiz-cta-glow" id="ag-wiz-finish">Reveal our story →</button>
+      </div>
+    `;
+  }
+
+  appEl.innerHTML = `
+    <section class="ag-wiz-shell" aria-label="Chat setup">
+      <div class="ag-wiz-top">
+        <button type="button" class="ag-wiz-back" id="ag-wiz-back" aria-label="${step === 1 ? 'Cancel and choose another file' : 'Previous step'}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
+        <div class="ag-wiz-prog" role="progressbar" aria-valuemin="1" aria-valuemax="4" aria-valuenow="${step}">
+          <i style="width:${pct}%"></i>
+        </div>
+        <span class="ag-wiz-step-lbl">${step} of 4</span>
+        <button type="button" class="ag-wiz-skip" id="ag-wiz-skip">Skip</button>
+      </div>
+      <div class="ag-wiz-card ${dirCls}">
+        ${bodyHtml}
+      </div>
+      <div class="ag-wiz-foot">
+        <span>🔒 Zero uploads · processed locally in your browser</span>
+      </div>
+    </section>
+  `;
+
+  document.getElementById('ag-wiz-back')?.addEventListener('click', () => {
+    if (wiz.step <= 1) {
+      state.parsed = null;
+      state.participants = [];
+      state.setup = null;
+      render();
+      return;
+    }
+    wiz.dir = -1;
+    wiz.step -= 1;
+    render();
+  });
+  document.getElementById('ag-wiz-skip')?.addEventListener('click', () => finishSetupWizard({ skip: true }));
+
+  if (step === 1) {
+    appEl.querySelectorAll('[data-wiz-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wiz.chatTypeId = btn.dataset.wizType;
+        wiz.modeOverride = btn.dataset.wizMode;
+        btn.classList.add('is-selected');
+        setTimeout(() => {
+          if (state.setup !== wiz) return;
+          wiz.dir = 1;
+          wiz.step = 2;
+          render();
+        }, 170);
+      });
+    });
+  } else if (step === 2) {
+    if (!wiz.burstPlayed) {
+      wiz.burstPlayed = true;
+      const countEl = document.getElementById('ag-wiz-count');
+      const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (countEl && !reduceMotion && totalMsgs > 0) {
+        const start = performance.now();
+        const dur = 950;
+        const tick = (now) => {
+          if (!document.body.contains(countEl)) return;
+          const p = Math.min(1, (now - start) / dur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          countEl.textContent = Math.round(totalMsgs * eased).toLocaleString();
+          if (p < 1) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } else if (countEl) {
+        countEl.textContent = totalMsgs.toLocaleString();
+      }
+    }
+    appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wiz.youOrig = btn.dataset.wizYou;
+        appEl.querySelectorAll('[data-wiz-you]').forEach((el) => {
+          const isYou = el.dataset.wizYou === wiz.youOrig;
+          el.classList.toggle('is-you', isYou);
+          const existing = el.querySelector('.ag-wiz-you-pill');
+          if (isYou && !existing) {
+            el.querySelector('.ag-wiz-sp-name')?.insertAdjacentHTML('beforeend', '<span class="ag-wiz-you-pill">You ✓</span>');
+          } else if (!isYou && existing) {
+            existing.remove();
+          }
+        });
+      });
+    });
+    document.getElementById('ag-wiz-next')?.addEventListener('click', () => {
+      wiz.dir = 1;
+      wiz.step = 3;
+      render();
+    });
+  } else if (step === 3) {
+    appEl.querySelectorAll('.ag-wiz-input').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const orig = inp.dataset.wizOrig;
+        wiz.nameEdits[orig] = inp.value;
+        const coin = inp.closest('.ag-wiz-name-row')?.querySelector('.ag-wiz-coin');
+        if (coin) {
+          const ch = (Array.from(inp.value.trim() || orig || '?')[0] || '?').toUpperCase();
+          coin.textContent = ch;
+        }
+      });
+    });
+    document.getElementById('ag-wiz-next')?.addEventListener('click', () => {
+      wiz.dir = 1;
+      wiz.step = 4;
+      render();
+    });
+  } else {
+    appEl.querySelectorAll('[data-wiz-focus]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wiz.focus = btn.dataset.wizFocus;
+        appEl.querySelectorAll('[data-wiz-focus]').forEach((el) => el.classList.toggle('is-selected', el.dataset.wizFocus === wiz.focus));
+      });
+    });
+    appEl.querySelectorAll('[data-wiz-lang]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wiz.lang = btn.dataset.wizLang;
+        appEl.querySelectorAll('[data-wiz-lang]').forEach((el) => el.classList.toggle('is-selected', el.dataset.wizLang === wiz.lang));
+      });
+    });
+    document.getElementById('ag-wiz-finish')?.addEventListener('click', () => finishSetupWizard({ skip: false }));
+  }
+}
+
 /* ---------- LANDING VIEW ---------- */
 function renderLanding() {
   shellEl?.classList.remove('has-archive');
@@ -1438,9 +1784,8 @@ function renderLanding() {
         try {
           state.parsed = await state.parsed.selectThread(btn.dataset.dir);
           state.participants = detectParticipants(state.parsed.messages);
-          if (state.participants.length <= 2) {
-            finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
-          }
+          startSetupWizard();
+          return;
         } catch (err) {
           alert(err.message || 'Could not load that thread.');
         } finally {
@@ -1484,11 +1829,8 @@ function renderLanding() {
           state.parsed.rawWaText = null;
           state.parsed.dateAmbiguity = { ambiguous: false, inferred: fmt, samples: [] };
           state.participants = detectParticipants(state.parsed.messages);
-          if (state.participants.length <= 2) {
-            finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
-          } else {
-            render();
-          }
+          startSetupWizard();
+          return;
         } catch (err) {
           btn.disabled = false;
           alert(err?.message || 'Could not re-parse that file.');
@@ -1596,7 +1938,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
   `;
 }
 
-  // Parsing spinner / Participant picker
+  // Pre-processing guided setup wizard (replaces bare participant picker)
   if (state.parsed && !state.skeleton) {
     if (state.parsingBusy) {
       const msgs = state.parsed.messages || [];
@@ -1614,24 +1956,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       });
       return;
     }
-    appEl.innerHTML = `
-      <div class="panel">
-        <div class="card-title">Which person are you?</div>
-        <p class="card-sub" style="margin-top:6px">Found ${state.parsed.messages.length.toLocaleString()} messages. Pick your name so we can label your side of the chat.</p>
-        <div class="row-gap" style="margin-top:16px">
-          ${state.participants.slice(0, 8).map((p) => `
-            <button type="button" class="btn-secondary pick-you" data-name="${esc(p.name)}">${esc(p.name)} (${p.count.toLocaleString()})</button>
-          `).join('')}
-        </div>
-      </div>
-    `;
-    appEl.querySelectorAll('.pick-you').forEach((btn) => {
-      btn.onclick = () => {
-        const you = btn.dataset.name;
-        const partner = state.participants.find((p) => p.name !== you)?.name || 'Partner';
-        finalizeSkeleton(you, partner);
-      };
-    });
+    if (!state.setup) { startSetupWizard(); return; }
+    renderSetupWizard();
     return;
   }
 
