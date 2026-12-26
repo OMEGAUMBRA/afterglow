@@ -4,6 +4,7 @@
 // 3. Puter.js (user-pays free cloud AI)
 // 4. Chrome Built-in LanguageModel (offline Gemini Nano)
 // 5. Copy-Paste JSON packet fallback
+import { AMPLIFIER_RULES, buildArchiveFingerprint, formatFingerprintHeader, amplifyVerdict } from './ai-amplifier.js?v=207';
 
 const DEFAULT_TEMPERATURE = 0.55;
 const MIN_OUTPUT_TOKENS = 1024;
@@ -528,13 +529,9 @@ function buildExcerptBlock(messages, meta, { maxLines = 110, maxChars = 26000 } 
 }
 
 const SHARED_EDITORIAL_RULES = [
-  '- FIRST infer the real relationship from tone, address terms, and topics (mother-son, father-child, siblings, best friends, friend group, coworkers, romantic, exes, solo). NEVER assume romance unless the chat itself clearly shows it.',
-  '- Understand English and Hinglish (Romanised Hindi) natively (e.g., "khana khaya", "kal milte hain", "paper kaisa gaya"). Never treat helper verbs ("dena", "bhej", "karna", "lena", "hona", "raha", "baje", "aaspas") as topics.',
-  '- PROPORTION DISCIPLINE (CRITICAL): Never fixate on a small 1-day errand (like OTPs, verification codes, UPI/payments, links, passwords, or delivery pings) and pretend the whole relationship is about it. Weigh themes by how many DIFFERENT days and months they recur across.',
-  '- SIMPLE, EVERYDAY ENGLISH (CRITICAL): Write long, detailed, rich stories using easy words that anyone can understand on the first read — even someone who did not study fancy English. Sound like a warm, honest friend talking clearly over chai, NOT a newspaper essayist or textbook. Keep sentences natural and clear (avoid hard/rare words like "embellish", "relentless", "perceptive", "solidarity", "contradiction", "trajectory", "evocative", "vulnerability", "dynamic", "nuance", "facade", "compulsion", "manifestation", "juxtaposition", "unraveling", "escalation", "dichotomy"). When you want to make a big point, explain it in simple everyday words and real examples from the chat instead of using a big word.',
+  ...AMPLIFIER_RULES,
   '- ZERO robotic jargon (never say "forensic", "p90", "bids", "reinit", "trajectory", "attachment style", "avoidance", "sentiment score", "token", "metric"). ZERO word-count trivia ("423 words", "67% of texts"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early in the day", "later that evening", "late at night").',
   '- Ignore app metadata ("Liked a message", "sent an attachment", Spotify Blend invites, deleted notices, bare URLs) and never reveal sensitive codes/OTPs/bank details.',
-  '- Every quote you include MUST be copied verbatim from the excerpts below. If unsure, omit the quote rather than inventing or paraphrasing.',
 ];
 
 export async function inferMissingNamesWithAI(skeleton, messages = [], { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
@@ -728,6 +725,42 @@ export async function generateDeepVerdictQuizAI(messages = [], days = [], meta =
   const prompt = buildDeepVerdictQuizPrompt(messages, days, meta, excerptBlock);
   const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
   return extractJson(raw);
+}
+
+export async function generateVerdictAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+  const sample = cleanExcerpts(messages, 4);
+  if (sample.length < 4) return null;
+  const fp = buildArchiveFingerprint(messages, days, meta);
+  const fpHeader = formatFingerprintHeader(fp);
+  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 88, maxChars: 22000 });
+  const relHint = (meta?.modeOverride && meta.modeOverride !== 'auto')
+    ? `${meta.modeOverride} (selected by reader)`
+    : (meta?.inferredLabel || meta?.mode || 'infer honestly from the chat');
+  const prompt = [
+    `You are deciding "What Are We?" for "${fp.youName}" (the reader) and "${fp.partnerName}" after reading their entire chat history.`,
+    'Do NOT squeeze them into a boring generic label! If no usual title fits their real vibe, **invent a fresh, catchy, accurate 2–5 word title right on the spot** (e.g. "Midnight Panic Hotline", "Mutual Hostel Support", "The Slow-Fade Situationship", "Chai & Exam Survival Duo").',
+    `Current relationship hint: ${relHint}`,
+    meta?.reportContext ? `Reader note: "${String(meta.reportContext).slice(0, 200)}"` : '',
+    'RULES:',
+    ...AMPLIFIER_RULES,
+    '- Return ONLY valid JSON matching this exact shape:',
+    '{"title":"original catchy 2-5 word title","category":"family|friends|work|romantic|ex|solo|other","emoji":"1 fitting emoji","tagline":"2 crisp, honest, simple-English sentences summing up what this really is and what shifted","traits":["short trait 1","short trait 2","short trait 3","short trait 4"],"evidence":[{"date":"YYYY-MM-DD","sender":"exact name","quote":"exact line copied word-for-word","note":"short plain reason why this line proves it"}],"caveat":"1 warm friendly sentence reminding them texts are only part of real life"}',
+    '',
+    fpHeader,
+    '',
+    'EXCERPTS ACROSS THE FULL CHAT:',
+    excerptBlock,
+  ].filter(Boolean).join('\n');
+
+  const raw = await runPrompt(prompt, {
+    engine,
+    workerUrl,
+    geminiKey,
+    signal,
+    jsonMode: true,
+    maxOutputTokens: 2048,
+  });
+  return amplifyVerdict(extractJson(raw), messages);
 }
 
 export async function generateUnifiedInsightsAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal, onProgress } = {}) {

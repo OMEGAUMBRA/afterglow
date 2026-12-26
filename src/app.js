@@ -23,13 +23,14 @@ import {
   generateAfterglowAI,
   generateUnifiedInsightsAI,
   generateEditorialReportAI,
+  generateVerdictAI,
   inferMissingNamesWithAI,
   buildClipboardPacket,
   applyAiDayReadings,
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=206';
+} from './ai-engine.js?v=207';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -5030,12 +5031,15 @@ function renderVerdict() {
         note: r.note || r.label || '',
       }))
     : [];
+  const voEvidence = Array.isArray(vo?.evidence) && vo.evidence.length ? vo.evidence : aiReceipts;
   const v = vo?.title ? {
     ...baseV,
     title: vo.title,
+    emoji: vo.emoji || baseV.emoji,
+    category: vo.category || baseV.category,
     tagline: vo.tagline || baseV.tagline,
     traits: Array.isArray(vo.traits) && vo.traits.length ? vo.traits : baseV.traits,
-    evidence: aiReceipts.length ? aiReceipts : baseV.evidence,
+    evidence: voEvidence.length ? voEvidence : baseV.evidence,
     caveat: vo.caveat || baseV.caveat,
   } : (aiReceipts.length ? { ...baseV, evidence: aiReceipts } : baseV);
 
@@ -5054,7 +5058,7 @@ function renderVerdict() {
             <span class="roulette-core">${verdict3dHtml(state.verdictSpinItem?.id || 'locked', state.verdictSpinItem?.emoji || '🔮', 'roulette-3d-emoji')}</span>
           </div>
           <div class="roulette-title" id="roulette-text">${esc(state.verdictSpinItem.label)}</div>
-          <p class="card-sub" style="margin-top:8px">Scanning your timing, inside jokes, care cues &amp; favorite words…</p>
+          <p class="card-sub" id="roulette-sub" style="margin-top:8px">${esc(state.verdictLiveStatus || 'Reading your chats live & building a custom title…')}</p>
           <div class="roulette-bar"><div class="roulette-fill"></div></div>
         </div>
       </div>
@@ -5097,6 +5101,7 @@ function renderVerdict() {
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
               : `<button type="button" class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
+            <button type="button" class="btn-xs" id="btn-reveal-verdict">Re-spin AI</button>
             <button type="button" class="btn-xs" id="btn-hide-verdict">Hide</button>
           </div>
         </div>
@@ -6038,12 +6043,30 @@ function bindDashboardEvents() {
     });
   }
 
-  // Verdict reveal: deceleration roulette + anticipation beat + zero-lag sparkler canvas
+  // Verdict reveal: real-time AI processing right during the roulette spin (builds custom title if none fits!)
   document.getElementById('btn-reveal-verdict')?.addEventListener('click', () => {
     if (state.verdictAnimating) return;
     cancelVerdictEffects();
+    const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+    const canRunLiveAi = Boolean(
+      rawMsgs.length >= 4
+      && state.engine !== 'local'
+      && (state.workerUrl || state.geminiKey),
+    );
+    const finishReveal = () => {
+      state.verdictAnimating = false;
+      state.verdictRevealed = true;
+      state.verdictJustRevealed = true;
+      state.verdictLiveStatus = '';
+      const v = state.skeleton?.verdict;
+      if (v?.themeId) setTheme(v.themeId, { persistBase: false });
+      render();
+      spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
+      verdictPopTimer = setTimeout(() => { state.verdictJustRevealed = false; }, 1150);
+    };
+
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduced) {
+    if (reduced && !canRunLiveAi) {
       state.verdictAnimating = false;
       state.verdictRevealed = true;
       state.verdictJustRevealed = false;
@@ -6055,16 +6078,60 @@ function bindDashboardEvents() {
 
     state.verdictAnimating = true;
     state.verdictJustRevealed = false;
+    state.verdictLiveStatus = canRunLiveAi
+      ? 'Going through your chats live to build your exact verdict…'
+      : 'Scanning your timing, inside jokes, care cues & favorite words…';
     let step = 0;
-    const delays = [60, 70, 82, 98, 122, 155, 195, 248, 320];
+    let aiDone = !canRunLiveAi;
+    let minSpinDone = Boolean(reduced);
+    const livePhrases = [
+      'Going through your chats live…',
+      'Checking silences, effort & hidden patterns…',
+      'Building a custom title on the spot…',
+      'Verifying exact proof lines from your chat…',
+    ];
     state.verdictSpinItem = ROULETTE_ITEMS[0];
     render();
 
+    const maybeFinish = () => {
+      if (aiDone && minSpinDone && state.verdictAnimating) {
+        clearTimeout(verdictSpinTimer);
+        verdictRevealTimer = setTimeout(finishReveal, 220);
+      }
+    };
+
+    if (canRunLiveAi) {
+      const ac = new AbortController();
+      const timeoutId = setTimeout(() => ac.abort(), 14000);
+      generateVerdictAI(rawMsgs, state.skeleton?.days || [], state.skeleton?.meta || {}, {
+        engine: state.engine || 'auto',
+        workerUrl: state.workerUrl,
+        geminiKey: state.geminiKey,
+        signal: ac.signal,
+      }).then(async (fresh) => {
+        if (fresh && state.skeleton?.meta) {
+          state.skeleton.meta.aiExtras = {
+            ...(state.skeleton.meta.aiExtras || {}),
+            verdict_override: fresh,
+          };
+          await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+        }
+      }).catch((e) => {
+        console.warn('Live verdict AI fallback:', e?.message || e);
+      }).finally(() => {
+        clearTimeout(timeoutId);
+        aiDone = true;
+        maybeFinish();
+      });
+    }
+
+    const baseDelays = [65, 78, 92, 110, 132, 160, 195, 240, 300];
     const tick = () => {
       step += 1;
       const item = ROULETTE_ITEMS[step % ROULETTE_ITEMS.length];
       state.verdictSpinItem = item;
       const txtEl = document.getElementById('roulette-text');
+      const subEl = document.getElementById('roulette-sub');
       const coreEl = document.querySelector('.roulette-core');
       if (txtEl) {
         txtEl.textContent = item.label;
@@ -6072,24 +6139,24 @@ function bindDashboardEvents() {
         void txtEl.offsetWidth;
         txtEl.classList.add('roulette-tick');
       }
+      if (subEl && canRunLiveAi && step % 3 === 0) {
+        subEl.textContent = livePhrases[Math.floor(step / 3) % livePhrases.length];
+      }
       if (coreEl) coreEl.innerHTML = verdict3dHtml(item.id, item.emoji, 'roulette-3d-emoji');
 
-      if (step < delays.length) {
-        verdictSpinTimer = setTimeout(tick, delays[step]);
-      } else {
-        verdictRevealTimer = setTimeout(() => {
-          state.verdictAnimating = false;
-          state.verdictRevealed = true;
-          state.verdictJustRevealed = true;
-          const v = state.skeleton?.verdict;
-          if (v?.themeId) setTheme(v.themeId, { persistBase: false });
-          render();
-          spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
-          verdictPopTimer = setTimeout(() => { state.verdictJustRevealed = false; }, 1150);
-        }, 200);
+      if (step >= baseDelays.length) minSpinDone = true;
+      if (aiDone && minSpinDone) {
+        maybeFinish();
+        return;
       }
+      const nextDelay = step < baseDelays.length ? baseDelays[step] : 220;
+      verdictSpinTimer = setTimeout(tick, nextDelay);
     };
-    verdictSpinTimer = setTimeout(tick, delays[0]);
+    if (reduced) {
+      maybeFinish();
+    } else {
+      verdictSpinTimer = setTimeout(tick, baseDelays[0]);
+    }
   });
 
   // Tilt the inner frame against a stable hit area to avoid pointer feedback.
