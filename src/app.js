@@ -35,6 +35,13 @@ import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=169';
 import { buildContextModalController } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=174';
+import {
+  buildMirrorEvidencePacket,
+  buildLocalMirrorReport,
+  buildMirrorAiPrompt,
+  generateMirrorReportAI,
+  parsePastedMirrorReport,
+} from './mirror-report.js?v=175';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -343,6 +350,13 @@ const state = {
   cachedReportKey: '',
   cachedEditorial: null,
   cachedDeepReport: null,
+  cachedMirrorReport: null,
+  mirrorVoice: 'mirror',
+  mirrorContextOpen: false,
+  mirrorSetupOpen: false,
+  mirrorBusy: false,
+  mirrorStatus: '',
+  mirrorAbort: null,
 };
 
 /* ---------- Utilities ---------- */
@@ -1200,6 +1214,8 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
   state.cachedReportKey = '';
   state.cachedEditorial = null;
   state.cachedDeepReport = null;
+  state.cachedMirrorReport = null;
+  state.mirrorStatus = '';
   state.parsingBusy = true;
 
   // Compute lightweight 24h histogram immediately for the live scanner waveform
@@ -1493,8 +1509,8 @@ function renderMuseDrawer() {
 }
 
 const CHAT_TYPE_CARDS = [
-  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
-  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', img2: 'assets/chats/relationship-f2.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', img2: 'assets/chats/friend-group-f2.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
   { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
   { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
   { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
@@ -1514,8 +1530,11 @@ function renderChatTryCarousel() {
         <div class="chat-try-viewport" id="chat-try-viewport" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Chat type ideas">
           <div class="chat-try-track" id="chat-try-track">
             ${CHAT_TYPE_CARDS.map((c, idx) => `
-              <button type="button" class="chat-try-card" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
-                <img src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
+              <button type="button" class="chat-try-card${c.img2 ? ' has-cel-anim' : ''}" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
+                <span class="ct-frame-wrap">
+                  <img class="ct-frame-a" src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
+                  ${c.img2 ? `<img class="ct-frame-b" src="${c.img2}" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />` : ''}
+                </span>
                 <span class="chat-try-fx" aria-hidden="true">
                   ${(c.fx || []).map((em, fi) => `<span class="ct-float ct-f${fi}">${em}</span>`).join('')}
                 </span>
@@ -3291,6 +3310,255 @@ function renderDeepReportSection(deep, s) {
   `;
 }
 
+function renderMirrorHalfCard(label, half, accentClass = '') {
+  if (!half) return '';
+  const summary = typeof half === 'string' ? half : half.summary;
+  const strength = typeof half === 'object' ? half.strength : '';
+  const blindSpot = typeof half === 'object' ? half.blind_spot : '';
+  return `
+    <article class="mr-half-card ${accentClass}">
+      <div class="mr-half-kicker">${esc(label)}</div>
+      ${summary ? `<p class="mr-half-summary">${esc(summary)}</p>` : ''}
+      ${strength ? `
+        <div class="mr-half-row is-strength">
+          <span class="mr-half-tag">Strength</span>
+          <p>${esc(strength)}</p>
+        </div>
+      ` : ''}
+      ${blindSpot ? `
+        <div class="mr-half-row is-blind">
+          <span class="mr-half-tag">Blind spot</span>
+          <p>${esc(blindSpot)}</p>
+        </div>
+      ` : ''}
+    </article>
+  `;
+}
+
+function renderMirrorReportSection(mirror, s) {
+  if (!mirror) return '';
+  const voice = ['mirror', 'warmth', 'coach'].includes(state.mirrorVoice) ? state.mirrorVoice : 'mirror';
+  const voiceLabels = {
+    mirror: ['Mirror', 'Candid observer'],
+    warmth: ['Warmth', 'Repair & care lens'],
+    coach: ['Coach', 'Action playbook'],
+  };
+  const activeNote = mirror.voice_notes?.[voice] || mirror.verdict_line || '';
+  const audit = mirror.quoteAudit || { total: 0, verified: 0, dropped: 0 };
+  const isExternal = mirror.source === 'ai' || mirror.source === 'pasted';
+  const badgeText = isExternal
+    ? `${audit.verified}/${audit.total || mirror.receipts?.length || 0} quotes verified${audit.dropped > 0 ? ` · ${audit.dropped} hallucination${audit.dropped === 1 ? '' : 's'} dropped` : ''}`
+    : `${audit.verified || mirror.receipts?.length || 0} verified · Offline forensic`;
+  const badgeCls = audit.dropped > 0 ? 'is-warn' : isExternal ? 'is-ai' : 'is-local';
+  const savedCtx = s?.meta?.mirrorContext || '';
+  const pInfo = providerInfo();
+  const hasKeyOrWorker = Boolean(state.geminiKey || state.workerUrl || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+  const dateChip = (dt) => dt && /^\d{4}-\d{2}-\d{2}$/.test(dt)
+    ? `<button type="button" class="date-chip" data-jump="${esc(dt)}">${esc(dt)} ↗</button>`
+    : '';
+  const renderFlagItem = (item, kind) => {
+    const point = typeof item === 'string' ? item : item?.point || '';
+    if (!point) return '';
+    return `
+      <li class="mr-flag-item mr-flag-${kind}">
+        <p class="mr-flag-point">${esc(point)}</p>
+        ${item?.quote ? `<blockquote class="mr-mini-quote">“${esc(item.quote)}”</blockquote>` : ''}
+        ${(item?.date || item?.sender) ? `
+          <div class="mr-flag-meta">
+            ${item.sender ? `<span>${esc(item.sender)}</span>` : ''}
+            ${dateChip(item.date)}
+          </div>
+        ` : ''}
+      </li>
+    `;
+  };
+
+  return `
+    <section class="mr-section reveal-card" id="mirror-report" aria-label="The Mirror Report">
+      <div class="mr-hero">
+        <div class="mr-hero-top">
+          <div class="mr-kicker-row">
+            <span class="ed-kicker">The Mirror Report · ${esc(mirror.mode || s?.meta?.mode || 'chat')}</span>
+            <span class="mr-source-pill">${esc(mirror.source === 'ai' ? `AI · ${mirror.provider || 'Gemini'}` : mirror.source === 'pasted' ? 'Imported JSON' : 'Free · Instant')}</span>
+          </div>
+          <span class="mr-verify-badge ${badgeCls}" title="Every quoted receipt is verified verbatim against your actual chat log">
+            <span class="mr-verify-dot" aria-hidden="true"></span>${esc(badgeText)}
+          </span>
+        </div>
+
+        <h2 class="mr-headline">${esc(mirror.headline)}</h2>
+        ${mirror.verdict_line ? `<p class="mr-verdict">${esc(mirror.verdict_line)}</p>` : ''}
+
+        <div class="mr-voice-bar" role="group" aria-label="Mirror Report voice">
+          <div class="mr-voice-pills">
+            ${Object.entries(voiceLabels).map(([id, [lbl]]) => `
+              <button type="button" class="mr-voice-pill ${voice === id ? 'active' : ''}" data-mirror-voice="${id}" aria-pressed="${voice === id ? 'true' : 'false'}">${esc(lbl)}</button>
+            `).join('')}
+          </div>
+          <span class="mr-voice-hint">All 3 lenses free · ${esc(voiceLabels[voice][1])}</span>
+        </div>
+
+        ${activeNote ? `
+          <div class="mr-voice-card">
+            <span class="mr-voice-tag">${esc(voiceLabels[voice][0])} take</span>
+            <p>${esc(activeNote)}</p>
+          </div>
+        ` : ''}
+      </div>
+
+      ${mirror.dynamic ? `
+        <div class="mr-block">
+          <h3 class="mr-block-title">How this actually runs</h3>
+          <p class="mr-prose">${esc(mirror.dynamic)}</p>
+        </div>
+      ` : ''}
+
+      ${(mirror.your_half || mirror.their_half) ? `
+        <div class="mr-halves-grid${mirror.their_half ? '' : ' is-solo'}">
+          ${renderMirrorHalfCard(`Your half (${s?.meta?.youName || 'You'})`, mirror.your_half, 'is-you')}
+          ${mirror.their_half ? renderMirrorHalfCard(`Their half (${s?.meta?.partnerName || 'Them'})`, mirror.their_half, 'is-them') : ''}
+        </div>
+      ` : ''}
+
+      ${mirror.turning_point ? `
+        <div class="mr-turning-card">
+          <div class="mr-turning-head">
+            <div>
+              <span class="mr-half-kicker">Turning Point</span>
+              <h3 class="mr-turning-title">${esc(mirror.turning_point.label || 'Key shift')}</h3>
+            </div>
+            ${dateChip(mirror.turning_point.date)}
+          </div>
+          ${mirror.turning_point.quote ? `<blockquote class="mr-turning-quote">“${esc(mirror.turning_point.quote)}”${mirror.turning_point.sender ? ` <cite>— ${esc(mirror.turning_point.sender)}</cite>` : ''}</blockquote>` : ''}
+          ${mirror.turning_point.note ? `<p class="mr-turning-note">${esc(mirror.turning_point.note)}</p>` : ''}
+        </div>
+      ` : ''}
+
+      ${(mirror.green_flags?.length || mirror.watch_outs?.length) ? `
+        <div class="mr-flags-grid">
+          ${mirror.green_flags?.length ? `
+            <div class="mr-flags-col">
+              <h3 class="mr-block-title mr-t-green">Green flags</h3>
+              <ul class="mr-flag-list">${mirror.green_flags.map((it) => renderFlagItem(it, 'green')).join('')}</ul>
+            </div>
+          ` : ''}
+          ${mirror.watch_outs?.length ? `
+            <div class="mr-flags-col">
+              <h3 class="mr-block-title mr-t-warn">Watch outs</h3>
+              <ul class="mr-flag-list">${mirror.watch_outs.map((it) => renderFlagItem(it, 'warn')).join('')}</ul>
+            </div>
+          ` : ''}
+        </div>
+      ` : ''}
+
+      ${mirror.receipts?.length ? `
+        <div class="mr-block">
+          <div class="mr-block-head">
+            <h3 class="mr-block-title">Verified receipts</h3>
+            <span class="mr-block-sub">Verbatim lines matched against your archive — click any date to jump to Timeline.</span>
+          </div>
+          <div class="mr-receipts-list">
+            ${mirror.receipts.map((r) => `
+              <article class="mr-receipt-card">
+                <div class="mr-receipt-top">
+                  <div class="mr-receipt-who">
+                    <span class="mr-check" aria-hidden="true">✓</span>
+                    <strong>${esc(r.sender || 'Chat')}</strong>
+                    ${Number.isFinite(r.count) && r.count > 1 ? `<span class="mr-count-pill">${r.count}×</span>` : ''}
+                  </div>
+                  ${dateChip(r.date)}
+                </div>
+                <blockquote class="mr-receipt-quote">“${esc(r.quote)}”</blockquote>
+                ${r.note ? `<p class="mr-receipt-note">${esc(r.note)}</p>` : ''}
+              </article>
+            `).join('')}
+          </div>
+        </div>
+      ` : ''}
+
+      ${mirror.unspoken ? `
+        <div class="mr-unspoken-card">
+          <span class="mr-half-kicker">What goes unspoken · Timing observation</span>
+          <p>${esc(mirror.unspoken)}</p>
+        </div>
+      ` : ''}
+
+      ${mirror.next_moves?.length ? `
+        <div class="mr-block">
+          <h3 class="mr-block-title">Next moves</h3>
+          <ol class="mr-moves-list">
+            ${mirror.next_moves.map((mv, i) => `
+              <li class="mr-move-item">
+                <span class="mr-move-num">0${i + 1}</span>
+                <p>${esc(mv)}</p>
+              </li>
+            `).join('')}
+          </ol>
+        </div>
+      ` : ''}
+
+      <div class="mr-context-wrap">
+        <button type="button" class="mr-context-toggle" id="btn-mirror-context-toggle" aria-expanded="${state.mirrorContextOpen ? 'true' : 'false'}">
+          <span>What doesn’t the chat show?${savedCtx ? ' · Context saved' : ''}</span>
+          <span aria-hidden="true">${state.mirrorContextOpen ? '−' : '+'}</span>
+        </button>
+        ${state.mirrorContextOpen ? `
+          <div class="mr-context-body">
+            <p class="card-sub">Optional off-chat context (calls, living together, busy exams, distance). Stored only in your browser and fed straight into local &amp; AI Mirror regeneration.</p>
+            <textarea class="textarea mr-textarea" id="txt-mirror-context" rows="3" maxlength="1200" placeholder="e.g. We mostly call after 9 PM, so texts look shorter than our real bond…">${esc(savedCtx)}</textarea>
+            <div class="mr-context-actions">
+              <button type="button" class="btn-primary" id="btn-mirror-context-save">Save context &amp; refresh</button>
+              ${savedCtx ? '<button type="button" class="btn-ghost" id="btn-mirror-context-clear">Clear</button>' : ''}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="mr-ai-bar">
+        <div class="mr-ai-copy">
+          <strong>${isExternal ? 'Deep AI Mirror ready' : 'Want an even sharper AI read? (₹0)'}</strong>
+          <span>${state.mirrorStatus ? esc(state.mirrorStatus) : esc(hasKeyOrWorker ? `Ready via ${pInfo.providerName} · stratified full-timeline packet` : 'Use a free Google AI Studio key OR copy prompt into ChatGPT / Claude / Gemini.')}</span>
+        </div>
+        <div class="mr-ai-actions">
+          ${state.mirrorBusy
+            ? `<button type="button" class="btn-secondary" id="btn-mirror-cancel">Cancel</button>`
+            : `<button type="button" class="btn-primary" id="btn-mirror-run-ai">✦ Run Deep AI Mirror</button>`}
+          <button type="button" class="btn-secondary" id="btn-mirror-setup">${state.mirrorSetupOpen ? 'Hide options' : 'Free AI / Copy prompt'}</button>
+          ${isExternal ? `<button type="button" class="btn-ghost" id="btn-mirror-reset-local">Offline version</button>` : ''}
+        </div>
+      </div>
+
+      ${state.mirrorSetupOpen ? `
+        <div class="mr-setup-drawer">
+          <div class="mr-setup-grid">
+            <div class="mr-setup-pane">
+              <div class="mr-setup-kicker">Option 1 · Free Gemini API Key</div>
+              <p class="card-sub">Paste your free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a> (no card). Runs directly from your browser — zero Afterglow server.</p>
+              <div class="row-gap" style="margin-top:8px">
+                <input class="input" id="inp-mirror-gemini" type="password" style="flex:1;min-width:170px" placeholder="AIza… (clears on tab close)" value="${esc(state.geminiKey)}" autocomplete="off" />
+                ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button type="button" class="btn-xs" id="btn-mirror-clear-gemini">Clear</button>` : ''}
+              </div>
+              <label class="mr-persist-lbl">
+                <input type="checkbox" id="chk-mirror-persist-gemini" ${state.persistGeminiKey ? 'checked' : ''} />
+                Keep key saved on this device (unchecked = forgotten when tab closes)
+              </label>
+            </div>
+            <div class="mr-setup-pane">
+              <div class="mr-setup-kicker">Option 2 · Zero-key Copy &amp; Paste</div>
+              <p class="card-sub">Copy the stratified prompt into free ChatGPT, Claude, or Gemini — then paste the JSON reply back. Quotes are auto-verified and hallucinations dropped.</p>
+              <div class="row-gap" style="margin-top:8px">
+                <button type="button" class="btn-secondary" id="btn-mirror-copy-prompt">Copy ${esc(voiceLabels[voice][0])} prompt</button>
+                <button type="button" class="btn-primary" id="btn-mirror-apply-json">Apply JSON reply</button>
+              </div>
+              <textarea class="textarea mr-textarea" id="txt-mirror-paste-json" rows="4" placeholder="Paste JSON reply here (fenced JSON blocks work too)…"></textarea>
+            </div>
+          </div>
+        </div>
+      ` : ''}
+    </section>
+  `;
+}
+
 function renderStory() {
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   if (!rawMsgs.length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded) && !state.edMessagesLoading) {
@@ -3302,21 +3570,28 @@ function renderStory() {
   }
   const s = hydrateArchive(state.skeleton, rawMsgs);
   const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (s.meta.modeOverride || s.meta.mode);
-  const reportKey = `${s.meta.startDate}|${s.meta.endDate}|${rawMsgs.length}|${effectiveMode}|${s.meta.youName}|${s.meta.partnerName}`;
+  const mirrorCtx = s.meta.mirrorContext || '';
+  const reportKey = `${s.meta.startDate}|${s.meta.endDate}|${rawMsgs.length}|${effectiveMode}|${s.meta.youName}|${s.meta.partnerName}|${mirrorCtx}`;
   let ed;
   let deep;
-  if (state.cachedReportKey === reportKey && state.cachedEditorial && (state.cachedDeepReport || !rawMsgs.length)) {
+  let mirrorLocal;
+  if (state.cachedReportKey === reportKey && state.cachedEditorial && (state.cachedDeepReport || !rawMsgs.length) && (state.cachedMirrorReport || !rawMsgs.length)) {
     ed = state.cachedEditorial;
     deep = state.cachedDeepReport;
+    mirrorLocal = state.cachedMirrorReport;
   } else {
     ed = buildEditorialChapters(rawMsgs, s.days, s.meta);
     deep = rawMsgs.length ? buildDeepReport(rawMsgs, s.days, { ...s.meta, mode: effectiveMode }) : null;
+    mirrorLocal = rawMsgs.length ? buildLocalMirrorReport(rawMsgs, s.days, { ...s.meta, mode: effectiveMode }, mirrorCtx) : null;
     if (rawMsgs.length) {
       state.cachedReportKey = reportKey;
       state.cachedEditorial = ed;
       state.cachedDeepReport = deep;
+      state.cachedMirrorReport = mirrorLocal;
     }
   }
+  const savedAiMirror = s.meta.mirrorAiReport;
+  const activeMirror = (savedAiMirror && savedAiMirror.mode === effectiveMode) ? savedAiMirror : mirrorLocal;
   const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
@@ -3378,6 +3653,8 @@ function renderStory() {
         ${odometerHtml(rawMsgs.length ? ed.longestSilenceDays : '—', 'Longest silence', rawMsgs.length ? 'days quiet' : 'loading shards', 'peach')}
       </div>
     </section>
+
+    ${renderMirrorReportSection(activeMirror, s)}
 
     ${renderEditorialBlock(ed, s, rawMsgs.length)}
 
@@ -4682,6 +4959,8 @@ function bindDashboardEvents() {
       if (meta.avatars && next?.meta) next.meta.avatars = meta.avatars;
       if (meta.reportFocus && next?.meta) next.meta.reportFocus = meta.reportFocus;
       if (meta.reportLang && next?.meta) next.meta.reportLang = meta.reportLang;
+      if (meta.mirrorContext && next?.meta) next.meta.mirrorContext = meta.mirrorContext;
+      if (meta.mirrorAiReport && next?.meta) next.meta.mirrorAiReport = meta.mirrorAiReport;
       state.skeleton = next;
     } else {
       const res = buildArchivePsychology(state.skeleton.days, [], meta.youName, meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
@@ -4887,6 +5166,136 @@ function bindDashboardEvents() {
   });
   document.getElementById('btn-cancel-ai')?.addEventListener('click', () => state.aiAbort?.abort());
   bindConsentButtons(appEl, '', executeAiPolish);
+
+  // The Mirror Report interactive bindings (3 free voices, off-chat context, free AI / copy-paste)
+  appEl.querySelectorAll('[data-mirror-voice]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.mirrorVoice = btn.dataset.mirrorVoice || 'mirror';
+      render();
+    });
+  });
+  document.getElementById('btn-mirror-context-toggle')?.addEventListener('click', () => {
+    state.mirrorContextOpen = !state.mirrorContextOpen;
+    render();
+  });
+  document.getElementById('btn-mirror-context-save')?.addEventListener('click', async () => {
+    const val = (document.getElementById('txt-mirror-context')?.value || '').trim().slice(0, 1200);
+    if (state.skeleton?.meta) state.skeleton.meta.mirrorContext = val;
+    state.cachedReportKey = '';
+    state.cachedMirrorReport = null;
+    state.mirrorStatus = val ? 'Off-chat context saved — offline Mirror refreshed.' : 'Context cleared.';
+    render();
+    try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
+    showToast(val ? 'Off-chat context saved.' : 'Context cleared.');
+  });
+  document.getElementById('btn-mirror-context-clear')?.addEventListener('click', async () => {
+    if (state.skeleton?.meta) delete state.skeleton.meta.mirrorContext;
+    state.cachedReportKey = '';
+    state.cachedMirrorReport = null;
+    state.mirrorStatus = 'Off-chat context cleared.';
+    render();
+    try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
+  });
+  document.getElementById('btn-mirror-setup')?.addEventListener('click', () => {
+    state.mirrorSetupOpen = !state.mirrorSetupOpen;
+    render();
+  });
+  document.getElementById('btn-mirror-reset-local')?.addEventListener('click', async () => {
+    if (state.skeleton?.meta) delete state.skeleton.meta.mirrorAiReport;
+    state.mirrorStatus = 'Switched back to offline forensic Mirror.';
+    render();
+    try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
+  });
+  document.getElementById('inp-mirror-gemini')?.addEventListener('change', (e) => {
+    state.geminiKey = e.target.value.trim();
+    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
+    else localStorage.removeItem('ag_gemini_key');
+    render();
+  });
+  document.getElementById('chk-mirror-persist-gemini')?.addEventListener('change', (e) => {
+    state.persistGeminiKey = e.target.checked;
+    localStorage.setItem('ag_persist_gemini_key', state.persistGeminiKey ? 'true' : 'false');
+    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
+    else localStorage.removeItem('ag_gemini_key');
+    render();
+  });
+  document.getElementById('btn-mirror-clear-gemini')?.addEventListener('click', () => {
+    state.geminiKey = '';
+    state.persistGeminiKey = false;
+    localStorage.removeItem('ag_gemini_key');
+    localStorage.removeItem('ag_persist_gemini_key');
+    render();
+  });
+  document.getElementById('btn-mirror-copy-prompt')?.addEventListener('click', async () => {
+    const rawMsgs = await ensureMessagesLoaded();
+    const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
+    const packet = buildMirrorEvidencePacket(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }, state.skeleton.meta.mirrorContext || '');
+    const prompt = buildMirrorAiPrompt(packet, state.mirrorVoice || 'mirror');
+    await navigator.clipboard.writeText(prompt);
+    state.mirrorStatus = `Copied ${state.mirrorVoice || 'mirror'} prompt — paste into ChatGPT, Claude, or Gemini free.`;
+    showToast('Mirror prompt copied to clipboard.');
+    render();
+  });
+  document.getElementById('btn-mirror-apply-json')?.addEventListener('click', async () => {
+    try {
+      const rawJson = document.getElementById('txt-mirror-paste-json')?.value || '';
+      const rawMsgs = await ensureMessagesLoaded();
+      const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
+      const parsed = parsePastedMirrorReport(rawJson, rawMsgs, { ...state.skeleton.meta, mode: effectiveMode });
+      parsed.mode = effectiveMode;
+      if (state.skeleton?.meta) state.skeleton.meta.mirrorAiReport = parsed;
+      state.mirrorSetupOpen = false;
+      state.mirrorStatus = `Applied pasted Mirror · ${parsed.quoteAudit.verified}/${parsed.quoteAudit.total} quotes verified${parsed.quoteAudit.dropped ? ` (${parsed.quoteAudit.dropped} dropped)` : ''}.`;
+      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      showToast('Mirror Report updated & verified.');
+      render();
+    } catch (err) {
+      showToast(err.message || 'Could not parse Mirror JSON.', 'error');
+    }
+  });
+  document.getElementById('btn-mirror-cancel')?.addEventListener('click', () => state.mirrorAbort?.abort());
+  document.getElementById('btn-mirror-run-ai')?.addEventListener('click', async () => {
+    const rawMsgs = await ensureMessagesLoaded();
+    if (!rawMsgs.length) {
+      showToast('Load a chat export first.', 'error');
+      return;
+    }
+    const effectiveEngine = state.engine === 'local' ? 'auto' : state.engine;
+    const pInfo = describeProvider(effectiveEngine, state.workerUrl, state.geminiKey);
+    if (!pInfo.configured) {
+      state.mirrorSetupOpen = true;
+      state.mirrorStatus = 'Add a free Gemini key below OR use Copy prompt + Paste JSON.';
+      render();
+      return;
+    }
+    state.mirrorAbort = new AbortController();
+    state.mirrorBusy = true;
+    state.mirrorStatus = `Generating ${state.mirrorVoice || 'mirror'} reading via ${pInfo.providerName}…`;
+    render();
+    try {
+      const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
+      const aiReport = await generateMirrorReportAI(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }, {
+        voice: state.mirrorVoice || 'mirror',
+        extraContext: state.skeleton.meta.mirrorContext || '',
+        engine: effectiveEngine,
+        workerUrl: state.workerUrl,
+        geminiKey: state.geminiKey,
+        signal: state.mirrorAbort.signal,
+      });
+      if (state.skeleton?.meta) state.skeleton.meta.mirrorAiReport = aiReport;
+      state.mirrorStatus = `Verified ${aiReport.quoteAudit.verified}/${aiReport.quoteAudit.total} quotes${aiReport.quoteAudit.dropped ? ` · dropped ${aiReport.quoteAudit.dropped} unverified` : ''}.`;
+      state.mirrorSetupOpen = false;
+      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      showToast('Deep AI Mirror ready.');
+    } catch (err) {
+      state.mirrorStatus = err.name === 'AbortError' ? 'AI Mirror cancelled.' : (err.message || 'Mirror AI failed.');
+      if (err.name !== 'AbortError') state.mirrorSetupOpen = true;
+    } finally {
+      state.mirrorBusy = false;
+      state.mirrorAbort = null;
+      render();
+    }
+  });
 
   // Full scrollable Conversation Context modal controller
   const getLiveMessages = () => state.parsed?.messages || state.savedArchive?.messages || [];
@@ -5374,6 +5783,14 @@ async function performNewChatReset() {
   state.quizSubmitted = false;
   state.oracleLog = [];
   state.museOpen = false;
+  state.cachedReportKey = '';
+  state.cachedEditorial = null;
+  state.cachedDeepReport = null;
+  state.cachedMirrorReport = null;
+  state.mirrorStatus = '';
+  state.mirrorSetupOpen = false;
+  state.mirrorContextOpen = false;
+  state.mirrorAbort?.abort();
   state._modeCache?.clear?.();
   if (state.theme.startsWith('verdict-')) setTheme(state.baseTheme || 'anime');
   await clearArchive();
