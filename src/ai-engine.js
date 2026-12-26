@@ -443,13 +443,62 @@ function cleanExcerpts(msgs, maxLines = 72) {
   return picked;
 }
 
-function buildExcerptBlock(messages, meta, { maxLines = 80, maxChars = 22000 } = {}) {
+const ERRAND_NOISE_RE = /\b(?:otp|one[\s-]?time[\s-]?password|verification\s+code|login\s+code|auth\s+code|security\s+code|passcode|pin\s+number|cvv|upi|gpay|phonepe|paytm|neft|imps|ifsc|tracking\s+(?:id|no|number)|awb|order\s+(?:id|no)|delivery\s+(?:code|otp)|wifi\s+password|hotspot\s+password|password\s+is|code\s+bhej|otp\s+bhej|otp\s+aaya|otp\s+de|send\s+otp)\b/i;
+
+function isErrandMessage(m) {
+  const t = String(m?.text || '').trim();
+  return t.length > 0 && ERRAND_NOISE_RE.test(t);
+}
+
+function buildArchiveProportionSummary(messages, days) {
+  const total = Math.max(1, (messages || []).length);
+  const byMonth = new Map();
+  let errandCount = 0;
+  const errandDays = new Set();
+  for (const m of messages || []) {
+    if (!m || m.isMediaOnly) continue;
+    const ym = String(m.date || '').slice(0, 7);
+    if (ym) byMonth.set(ym, (byMonth.get(ym) || 0) + 1);
+    if (isErrandMessage(m)) {
+      errandCount++;
+      if (m.date) errandDays.add(m.date);
+    }
+  }
+  const monthLine = [...byMonth.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-12).map(([ym, c]) => `${ym}:${c}`).join(', ');
+  const errandPct = Math.round((errandCount / total) * 1000) / 10;
+  const lines = [
+    `FULL-ARCHIVE PROPORTIONS (computed across 100% of ${total.toLocaleString()} messages and ${(days || []).length} active days):`,
+    monthLine ? `- Monthly volume: ${monthLine}` : '',
+    errandCount > 0 ? `- Logistical errands (OTP/codes/UPI/passwords/tracking): ${errandCount} msgs (${errandPct}% of archive across ${errandDays.size} day(s)). DO NOT make the report, verdict, headline, or recurring themes about OTPs/codes/UPI unless it is genuinely >25% of the entire conversation — treat small counts as minor passing errands and focus on what the relationship is ACTUALLY about.` : '',
+    '- Rule: Weight themes by how many DISTINCT DAYS/MONTHS they appear across, NEVER by a single busy day or one-off errand.',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+function buildExcerptBlock(messages, meta, { maxLines = 110, maxChars = 26000 } = {}) {
   const youName = meta?.youName || 'You';
   const partnerName = meta?.partnerName || 'Partner';
   const needName = isPlaceholderName(youName) || isPlaceholderName(partnerName);
-  const sample = cleanExcerpts(messages, maxLines);
+  // Exclude one-off OTP/UPI/code errand lines from dominating the representative sample
+  const substantive = (messages || []).filter((m) => isUsableConversationMessage(m) && !isErrandMessage(m));
+  const pool = substantive.length >= Math.min(8, maxLines) ? substantive : (messages || []).filter(isUsableConversationMessage);
+
+  // Per-day cap so one single busy day or errand thread cannot hijack the entire sample
+  const dayCount = new Set(pool.map((m) => m.date).filter(Boolean)).size || 1;
+  const perDayCap = dayCount >= 20 ? 3 : dayCount >= 8 ? 5 : 12;
+  const dayUsed = new Map();
+  const capped = [];
+  for (const m of pool) {
+    const dt = m.date || 'unknown';
+    const used = dayUsed.get(dt) || 0;
+    if (used >= perDayCap) continue;
+    dayUsed.set(dt, used + 1);
+    capped.push(m);
+  }
+  const source = capped.length >= 8 ? capped : pool;
+  const sample = cleanExcerpts(source, maxLines);
   const vocativeLines = needName
-    ? (messages || []).filter((m) => isUsableConversationMessage(m) && /\b(?:hey|hi|hii|hello|sun|suno|oye|naam|call me|happy birthday|beta|beti|bhai|didi|yaar|sorry|thanks|bhej)\b/i.test(m.text)).slice(0, 18)
+    ? pool.filter((m) => /\b(?:hey|hi|hii|hello|sun|suno|oye|naam|call me|happy birthday|beta|beti|bhai|didi|yaar|sorry|thanks)\b/i.test(m.text)).slice(0, 14)
     : [];
   const seen = new Set();
   const merged = [];
@@ -458,21 +507,24 @@ function buildExcerptBlock(messages, meta, { maxLines = 80, maxChars = 22000 } =
     if (seen.has(k)) continue;
     seen.add(k);
     merged.push(m);
-    if (merged.length >= maxLines + 14) break;
+    if (merged.length >= maxLines + 12) break;
   }
-  return merged
+  const header = buildArchiveProportionSummary(messages, []);
+  const lines = merged
+    .sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`))
     .map((m) => {
       const cue = dayPartCue(m.time);
       const tag = [m.date || '', cue].filter(Boolean).join(' · ');
       return `[${tag}] ${m.sender}: ${cleanTextForPrompt(m.text, 160)}`;
     })
-    .join('\n')
-    .slice(0, maxChars);
+    .join('\n');
+  return `${header}\n\nREPRESENTATIVE EXCERPTS ACROSS THE FULL TIMELINE:\n${lines}`.slice(0, maxChars);
 }
 
 const SHARED_EDITORIAL_RULES = [
   '- FIRST infer the real relationship from tone, address terms, and topics (mother-son, father-child, siblings, best friends, friend group, coworkers, romantic, exes, solo). NEVER assume romance unless the chat itself clearly shows it.',
-  '- Understand English and Hinglish (Romanised Hindi) natively (e.g., "khana khaya", "code bhej dena", "kal milte hain", "paper kaisa gaya"). Never treat helper verbs ("dena", "bhej", "karna", "lena", "hona", "raha", "baje", "aaspas") as topics.',
+  '- Understand English and Hinglish (Romanised Hindi) natively (e.g., "khana khaya", "kal milte hain", "paper kaisa gaya"). Never treat helper verbs ("dena", "bhej", "karna", "lena", "hona", "raha", "baje", "aaspas") as topics.',
+  '- PROPORTION DISCIPLINE (CRITICAL): Never fixate on a small 1-day errand (like OTPs, verification codes, UPI/payments, links, passwords, or delivery pings) and pretend the whole relationship is about it. Weigh themes by how many DIFFERENT days and months they recur across.',
   '- Write warm, clear, plain English — rich, detailed, and specific, yet effortless for anyone to read. Think thoughtful magazine feature meets a caring friend reading your archive with you.',
   '- ZERO robotic jargon (never say "forensic", "p90", "bids", "reinit", "trajectory", "attachment style", "avoidance", "sentiment score", "token", "metric"). ZERO word-count trivia ("423 words", "67% of texts"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early in the day", "later that evening", "late at night").',
   '- Ignore app metadata ("Liked a message", "sent an attachment", Spotify Blend invites, deleted notices, bare URLs) and never reveal sensitive codes/OTPs/bank details.',
@@ -832,38 +884,48 @@ export async function generateEditorialReportAI(messages = [], days = [], meta =
   const startDate = meta?.startDate || days?.[0]?.date || '';
   const endDate = meta?.endDate || days?.[days.length - 1]?.date || '';
 
-  // Sample richly across the ENTIRE timeline: opening + early + mid + energetic/funny bursts + closing days
+  const nonErrand = cleanAll.filter((m) => !isErrandMessage(m));
+  const pool = nonErrand.length >= 10 ? nonErrand : cleanAll;
+  const proportionBlock = buildArchiveProportionSummary(messages, days);
+  // Sample richly across the ENTIRE timeline with per-day caps so one busy errand day never dominates
+  const dayCap = dayCount >= 20 ? 4 : dayCount >= 8 ? 6 : 16;
+  const dayUsed = new Map();
   const picked = [];
   const seen = new Set();
-  const addMsg = (m) => {
+  const addMsg = (m, force = false) => {
     const k = `${m.date}|${m.time}|${m.sender}|${String(m.text).slice(0, 40)}`;
     if (seen.has(k)) return;
+    const dt = m.date || 'unknown';
+    const used = dayUsed.get(dt) || 0;
+    if (!force && used >= dayCap) return;
+    dayUsed.set(dt, used + 1);
     seen.add(k);
     picked.push(m);
   };
-  cleanAll.slice(0, 26).forEach(addMsg);
-  const midTarget = 92;
-  const buckets = Math.min(8, Math.max(1, Math.floor(cleanAll.length / 4)));
+  pool.slice(0, 22).forEach((m) => addMsg(m, false));
+  const midTarget = 100;
+  const buckets = Math.min(10, Math.max(1, Math.floor(pool.length / 4)));
   const per = Math.max(2, Math.floor(midTarget / buckets));
   for (let b = 0; b < buckets; b++) {
-    const start = Math.min(cleanAll.length - 1, Math.floor((cleanAll.length * 0.1) + ((cleanAll.length * 0.72) * (b / buckets))));
-    cleanAll.slice(start, start + per).forEach(addMsg);
+    const start = Math.min(pool.length - 1, Math.floor((pool.length * 0.08) + ((pool.length * 0.78) * (b / buckets))));
+    pool.slice(start, start + per).forEach((m) => addMsg(m, false));
   }
-  const livelyRe = /\b(?:haha+|lol+|lmao+|wtf|bro|bhai|mummy|papa|didi|bhaiya|yaar|sorry|miss|love|exam|college|hostel|block|text|call|sleep|khana|code|bhej|gussa|pagal|dream|promise|trust|always|never|birthday)\b|[😂🤣😭💀❤️🥹😱😡]/i;
-  cleanAll.filter((m) => livelyRe.test(m.text) || String(m.text).length >= 75).slice(0, 32).forEach(addMsg);
-  cleanAll.slice(-26).forEach(addMsg);
+  const livelyRe = /\b(?:haha+|lol+|lmao+|wtf|bro|bhai|mummy|papa|didi|bhaiya|yaar|sorry|miss|love|exam|college|hostel|block|call|sleep|khana|gussa|pagal|dream|promise|trust|always|never|birthday|funny|joke|weird|crazy|remember)\b|[😂🤣😭💀❤️🥹😱😡]/i;
+  pool.filter((m) => livelyRe.test(m.text) || String(m.text).length >= 75).slice(0, 32).forEach((m) => addMsg(m, false));
+  pool.slice(-22).forEach((m) => addMsg(m, true));
 
   picked.sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
   const transcript = picked
     .slice(0, 175)
     .map((m) => `[${m.date || ''}${m.time ? ` ${m.time}` : ''}] ${m.sender}: ${cleanTextForPrompt(m.text, 165)}`)
     .join('\n')
-    .slice(0, 28000);
+    .slice(0, 26000);
 
   const relHint = meta?.inferredLabel || meta?.mode || 'infer honestly from the chat';
   const prompt = [
     `You are writing a breathtaking, brutally honest, funny, novel-quality editorial report about the real chat between "${youName}" (You) and "${partnerName}".`,
     `Archive facts: ${totalMsgs.toLocaleString()} total messages (${youName}: ${youCount.toLocaleString()}, ${partnerName}: ${partnerCount.toLocaleString()}) across ${dayCount} active days (${startDate} to ${endDate}). Relationship hint: ${relHint}.`,
+    proportionBlock,
     '',
     'STYLE & VOICE (THIS IS EVERYTHING — READ CAREFULLY):',
     '- Write like a brilliant, witty, deeply observant magazine essayist who ACTUALLY read the entire chat — zero robotic templates, zero corporate jargon, zero therapy-speak, zero stat recitation.',
