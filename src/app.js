@@ -288,7 +288,7 @@ const state = {
   setup: null,
   skeleton: null,
   savedArchive: null,
-  tab: 'timeline',
+  tab: 'story',
   search: '',
   moodFilter: 'all',
   theme: initialTheme,
@@ -5160,7 +5160,7 @@ document.addEventListener('visibilitychange', () => {
 
 brandHome?.addEventListener('click', () => {
   if (state.skeleton) {
-    state.tab = 'timeline';
+    state.tab = 'story';
     render();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
