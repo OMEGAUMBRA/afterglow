@@ -89,17 +89,39 @@ function normMatch(t) {
 
 export function amplifyVerdict(raw, messages = []) {
   if (!raw || typeof raw !== 'object') return null;
-  const title = String(raw.title || '').trim().slice(0, 64);
+  const title = String(raw.title || '').trim().slice(0, 68);
   if (!title) return null;
   const allowedCats = new Set(['family', 'friends', 'work', 'romantic', 'ex', 'solo', 'other']);
   const catRaw = String(raw.category || '').trim().toLowerCase();
   const category = allowedCats.has(catRaw) ? catRaw : '';
   const emoji = String(raw.emoji || '✨').trim().slice(0, 6) || '✨';
-  const tagline = String(raw.tagline || '').trim().slice(0, 280);
+  const tagline = String(raw.tagline || '').trim().slice(0, 420);
+  const full_read = String(raw.full_read || '').trim().slice(0, 2200);
+  const unspoken_truth = String(raw.unspoken_truth || '').trim().slice(0, 320);
+  const arc = (Array.isArray(raw.arc) ? raw.arc : [])
+    .map((step) => {
+      if (!step || typeof step !== 'object') return null;
+      const text = String(step.text || step.summary || '').trim().slice(0, 300);
+      if (!text) return null;
+      return {
+        phase: String(step.phase || step.label || '').trim().slice(0, 42),
+        date: String(step.date || '').trim().slice(0, 16),
+        text,
+      };
+    })
+    .filter(Boolean)
+    .slice(0, 4);
+  const dynamicRaw = (raw.dynamic && typeof raw.dynamic === 'object') ? raw.dynamic : null;
+  const dynamic = dynamicRaw && (dynamicRaw.effort || dynamicRaw.pattern)
+    ? {
+        effort: String(dynamicRaw.effort || '').trim().slice(0, 360),
+        pattern: String(dynamicRaw.pattern || '').trim().slice(0, 360),
+      }
+    : null;
   const traits = Array.isArray(raw.traits)
     ? raw.traits.map((t) => String(t || '').trim().slice(0, 48)).filter(Boolean).slice(0, 5)
     : [];
-  const caveat = String(raw.caveat || '').trim().slice(0, 180)
+  const caveat = String(raw.caveat || '').trim().slice(0, 200)
     || 'A warm, honest reading based on your text messages — not the whole story outside the chat.';
 
   const hay = (messages || [])
@@ -107,7 +129,7 @@ export function amplifyVerdict(raw, messages = []) {
     .map((m) => ({ date: m.date || '', sender: m.sender || '', norm: normMatch(m.text) }))
     .filter((x) => x.norm.length >= 3);
 
-  const evidence = (Array.isArray(raw.evidence) ? raw.evidence : [])
+  const verified = (Array.isArray(raw.evidence) ? raw.evidence : [])
     .map((ev) => {
       const q = String(ev?.quote || '').trim();
       const nq = normMatch(q);
@@ -117,18 +139,36 @@ export function amplifyVerdict(raw, messages = []) {
       return {
         date: String(ev?.date || hit.date || '').trim(),
         sender: String(ev?.sender || hit.sender || '').trim(),
-        quote: q.slice(0, 220),
-        note: String(ev?.note || ev?.reason || '').trim().slice(0, 140),
+        quote: q.slice(0, 240),
+        note: String(ev?.note || ev?.reason || '').trim().slice(0, 180),
       };
     })
-    .filter(Boolean)
-    .slice(0, 4);
+    .filter(Boolean);
+
+  // Prefer proof lines spread across different dates so receipts span the whole story
+  const evidence = [];
+  const seenDates = new Set();
+  for (const ev of verified) {
+    if (evidence.length >= 5) break;
+    if (!seenDates.has(ev.date)) {
+      evidence.push(ev);
+      if (ev.date) seenDates.add(ev.date);
+    }
+  }
+  for (const ev of verified) {
+    if (evidence.length >= 5) break;
+    if (!evidence.includes(ev)) evidence.push(ev);
+  }
 
   return {
     title,
     category,
     emoji,
     tagline,
+    full_read,
+    unspoken_truth,
+    arc,
+    dynamic,
     traits,
     evidence,
     caveat,

@@ -30,7 +30,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=220';
+} from './ai-engine.js?v=222';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -5147,9 +5147,14 @@ function renderVerdict() {
     emoji: vo.emoji || baseV.emoji,
     category: vo.category || baseV.category,
     tagline: vo.tagline || baseV.tagline,
+    full_read: vo.full_read || '',
+    unspoken_truth: vo.unspoken_truth || '',
+    arc: Array.isArray(vo.arc) ? vo.arc : [],
+    dynamic: vo.dynamic && typeof vo.dynamic === 'object' ? vo.dynamic : null,
     traits: Array.isArray(vo.traits) && vo.traits.length ? vo.traits : baseV.traits,
     evidence: voEvidence.length ? voEvidence : baseV.evidence,
     caveat: vo.caveat || baseV.caveat,
+    customAi: Boolean(vo.customAi),
   } : (aiReceipts.length ? { ...baseV, evidence: aiReceipts } : baseV);
 
   const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
@@ -5222,9 +5227,57 @@ function renderVerdict() {
           ${v.traits?.length ? `<div class="verdict-traits">${v.traits.map((t) => `<span class="verdict-trait">${esc(t)}</span>`).join('')}</div>` : ''}
         </div>
 
+        ${v.unspoken_truth ? `
+          <div class="verdict-quiet-truth">
+            <span class="verdict-section-label">The quiet truth</span>
+            <p class="verdict-quiet-text">“${esc(v.unspoken_truth)}”</p>
+          </div>
+        ` : ''}
+
+        ${v.full_read ? `
+          <div class="verdict-full-read">
+            <span class="verdict-section-label">The whole chat in one read</span>
+            ${String(v.full_read).split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('')}
+          </div>
+        ` : ''}
+
+        ${v.arc?.length ? `
+          <div class="verdict-arc-wrap">
+            <span class="verdict-section-label">How it moved</span>
+            <div class="verdict-arc-grid">
+              ${v.arc.map((step, idx) => `
+                <article class="verdict-arc-card">
+                  <div class="verdict-arc-head">
+                    <span class="verdict-arc-step">${String(idx + 1).padStart(2, '0')} · ${esc(step.phase || 'Phase')}</span>
+                    ${step.date ? `<button type="button" class="date-chip" data-jump="${esc(step.date)}">${esc(step.date)}</button>` : ''}
+                  </div>
+                  <p>${esc(step.text)}</p>
+                </article>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+
+        ${v.dynamic && (v.dynamic.effort || v.dynamic.pattern) ? `
+          <div class="verdict-dynamic-grid">
+            ${v.dynamic.effort ? `
+              <article class="verdict-dyn-card">
+                <span class="verdict-section-label">Who carries it</span>
+                <p>${esc(v.dynamic.effort)}</p>
+              </article>
+            ` : ''}
+            ${v.dynamic.pattern ? `
+              <article class="verdict-dyn-card">
+                <span class="verdict-section-label">The repeating loop</span>
+                <p>${esc(v.dynamic.pattern)}</p>
+              </article>
+            ` : ''}
+          </div>
+        ` : ''}
+
         ${v.evidence?.length ? `
-          <div style="position:relative;z-index:1;margin-top:6px">
-            <div class="mono" style="margin-bottom:8px">Receipts from your chat</div>
+          <div style="position:relative;z-index:1;margin-top:16px">
+            <div class="mono" style="margin-bottom:8px">Receipts from your whole chat</div>
             <div class="verdict-receipts">
               ${v.evidence.map((e, i) => `
                 <div class="verdict-receipt">
@@ -6194,10 +6247,10 @@ function bindDashboardEvents() {
     let aiDone = !canRunLiveAi;
     let minSpinDone = Boolean(reduced);
     const livePhrases = [
-      'Going through your chats live…',
-      'Checking silences, effort & hidden patterns…',
-      'Building a custom title on the spot…',
-      'Verifying exact proof lines from your chat…',
+      'Scanning every era from day one to last text…',
+      'Connecting early promises, shifts & silent gaps…',
+      'Finding the quiet truth underneath the routine…',
+      'Building a custom title & checking exact proof lines…',
     ];
     state.verdictSpinItem = ROULETTE_ITEMS[0];
     render();
@@ -6211,7 +6264,7 @@ function bindDashboardEvents() {
 
     if (canRunLiveAi) {
       const ac = new AbortController();
-      const timeoutId = setTimeout(() => ac.abort(), 14000);
+      const timeoutId = setTimeout(() => ac.abort(), 24000);
       generateVerdictAI(rawMsgs, state.skeleton?.days || [], state.skeleton?.meta || {}, {
         engine: state.engine || 'auto',
         workerUrl: state.workerUrl,

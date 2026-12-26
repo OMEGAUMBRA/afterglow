@@ -4,7 +4,7 @@
 // 3. Puter.js (user-pays free cloud AI)
 // 4. Chrome Built-in LanguageModel (offline Gemini Nano)
 // 5. Copy-Paste JSON packet fallback
-import { AMPLIFIER_RULES, buildArchiveFingerprint, formatFingerprintHeader, amplifyVerdict } from './ai-amplifier.js?v=207';
+import { AMPLIFIER_RULES, buildArchiveFingerprint, formatFingerprintHeader, amplifyVerdict } from './ai-amplifier.js?v=222';
 
 const DEFAULT_TEMPERATURE = 0.55;
 const MIN_OUTPUT_TOKENS = 1024;
@@ -727,29 +727,90 @@ export async function generateDeepVerdictQuizAI(messages = [], days = [], meta =
   return extractJson(raw);
 }
 
+function buildVerdictTimelineDigest(days = [], meta = {}) {
+  const parts = [];
+  if (Array.isArray(days) && days.length >= 3) {
+    const thirds = [
+      { label: 'Early stretch', slice: days.slice(0, Math.ceil(days.length / 3)) },
+      { label: 'Middle stretch', slice: days.slice(Math.ceil(days.length / 3), Math.ceil((days.length * 2) / 3)) },
+      { label: 'Final stretch', slice: days.slice(Math.ceil((days.length * 2) / 3)) },
+    ];
+    const phaseLines = thirds.map(({ label, slice }) => {
+      if (!slice.length) return '';
+      const avgMsgs = Math.round(slice.reduce((a, d) => a + (d.total || 0), 0) / slice.length);
+      const scored = slice.filter((d) => Number.isFinite(d?.score));
+      const avgScore = scored.length ? (scored.reduce((a, d) => a + d.score, 0) / scored.length).toFixed(1) : null;
+      return `- ${label} (${slice[0].date} to ${slice[slice.length - 1].date}, ${slice.length} active days): ~${avgMsgs} msgs/day${avgScore ? `, avg closeness ${avgScore}/10` : ''}`;
+    }).filter(Boolean);
+    if (phaseLines.length) {
+      parts.push(`ARCHIVE ARC SUMMARY:\n${phaseLines.join('\n')}`);
+    }
+
+    const noted = days.filter((d) => d?.date && (d?.aiNote || d?.aiSummary || d?.summary));
+    if (noted.length) {
+      const picks = [];
+      const stride = Math.max(1, Math.floor(noted.length / 12));
+      for (let i = 0; i < noted.length && picks.length < 14; i += stride) picks.push(noted[i]);
+      const lines = picks.map((d) => `- ${d.date}: ${cleanTextForPrompt(d.aiSummary || d.aiNote || d.summary, 150)}`);
+      parts.push(`DAY-BY-DAY AI HIGHLIGHTS:\n${lines.join('\n')}`);
+    }
+  }
+
+  const mr = meta?.mirrorAiReport;
+  if (mr && (mr.headline || mr.verdict_line || mr.chapters?.length)) {
+    const chLines = Array.isArray(mr.chapters)
+      ? mr.chapters.slice(0, 14).map((c, idx) => `  Ch ${idx + 1}: ${c.title || ''}${c.dateRange ? ` (${c.dateRange})` : ''}`).join('\n')
+      : '';
+    parts.push([
+      'COMPILED REPORT CONTEXT (already synthesized across this whole chat):',
+      mr.headline ? `- Report headline: ${cleanTextForPrompt(mr.headline, 160)}` : '',
+      mr.verdict_line ? `- Report verdict line: ${cleanTextForPrompt(mr.verdict_line, 260)}` : '',
+      chLines ? `- Chapter arc:\n${chLines}` : '',
+    ].filter(Boolean).join('\n'));
+  }
+
+  const deepShift = meta?.aiExtras?.deep_reading?.shift_summary;
+  if (deepShift) {
+    parts.push(`EARLIER DEEP SHIFT NOTE:\n${cleanTextForPrompt(deepShift, 320)}`);
+  }
+
+  return parts.join('\n\n').slice(0, 5000);
+}
+
 export async function generateVerdictAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
   const sample = cleanExcerpts(messages, 4);
   if (sample.length < 4) return null;
   const fp = buildArchiveFingerprint(messages, days, meta);
   const fpHeader = formatFingerprintHeader(fp);
-  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 88, maxChars: 22000 });
+  const pool = (messages || []).filter((m) => isUsableConversationMessage(m) && !isErrandMessage(m));
+  const usablePool = pool.length >= 8 ? pool : (messages || []).filter(isUsableConversationMessage);
+  const dossier = buildEditorialDossier(messages, usablePool, days, meta);
+  const timelineDigest = buildVerdictTimelineDigest(days, meta);
   const relHint = (meta?.modeOverride && meta.modeOverride !== 'auto')
-    ? `${meta.modeOverride} (selected by reader)`
-    : (meta?.inferredLabel || meta?.mode || 'infer honestly from the chat');
+    ? `${meta.modeOverride} (confirmed by reader)`
+    : (meta?.inferredLabel || meta?.mode || 'infer strictly from the chat');
   const prompt = [
-    `You are deciding "What Are We?" for "${fp.youName}" (the reader) and "${fp.partnerName}" after reading their entire chat history.`,
-    'Do NOT squeeze them into a boring generic label! If no usual title fits their real vibe, **invent a fresh, catchy, accurate 2–5 word title right on the spot** (e.g. "Midnight Panic Hotline", "Mutual Hostel Support", "The Slow-Fade Situationship", "Chai & Exam Survival Duo").',
-    `Current relationship hint: ${relHint}`,
-    meta?.reportContext ? `Reader note: "${String(meta.reportContext).slice(0, 200)}"` : '',
+    `You are writing the definitive, jaw-dropping "What Are We?" reading for "${fp.youName}" (the reader) and "${fp.partnerName}" after reading their ENTIRE chat history compiled into one.`,
+    'Your goal is that moment where the reader reads this card and thinks: "Whoa, what the fuck — how did it actually see our whole relationship that clearly?"',
+    'HOW TO ACHIEVE THAT:',
+    '- Compile the ENTIRE arc together: how it opened, the inside jokes/comfort routines, what shifted in the middle, any silences or unfinished plans, who carried the energy, and where things genuinely sit today.',
+    '- Do NOT squeeze them into a boring generic label! Invent an original, unforgettable, dead-accurate 2–5 word title right on the spot that nails their exact bond (e.g. "Midnight Panic Hotline", "Mutual Hostel Support", "The Slow-Fade Situationship", "Chai & Exam Survival Duo").',
+    '- Name the ONE quiet, unspoken truth neither person says out loud — strictly grounded in observable behavior from the chat (not generic horoscopes or guesses).',
+    '- Be warm, sharp, human, and painfully accurate. Zero fluff, zero therapy-speak, zero robotic stat dumps.',
+    `Relationship hint: ${relHint}`,
+    meta?.reportContext ? `Reader note (trust this context): "${String(meta.reportContext).slice(0, 240)}"` : '',
     'RULES:',
     ...AMPLIFIER_RULES,
     '- Return ONLY valid JSON matching this exact shape:',
-    '{"title":"original catchy 2-5 word title","category":"family|friends|work|romantic|ex|solo|other","emoji":"1 fitting emoji","tagline":"2 crisp, honest, simple-English sentences summing up what this really is and what shifted","traits":["short trait 1","short trait 2","short trait 3","short trait 4"],"evidence":[{"date":"YYYY-MM-DD","sender":"exact name","quote":"exact line copied word-for-word","note":"short plain reason why this line proves it"}],"caveat":"1 warm friendly sentence reminding them texts are only part of real life"}',
+    '{"title":"original unforgettable 2-5 word title","category":"family|friends|work|romantic|ex|solo|other","emoji":"1 fitting emoji","tagline":"1-2 razor-sharp sentences summing up what this actually is","full_read":"2-3 vivid, simple-English paragraphs (separated by \\n\\n) compiling the ENTIRE chat from first message to last — the real bond, the vibe underneath the routine, the shifts, and what makes these two specifically them","unspoken_truth":"1 jaw-dropping, honest sentence naming the quiet pattern neither person says out loud","arc":[{"phase":"How it started","date":"YYYY-MM-DD","text":"1-2 crisp sentences"},{"phase":"The shift","date":"YYYY-MM-DD","text":"1-2 crisp sentences"},{"phase":"Where it sits now","date":"YYYY-MM-DD","text":"1-2 crisp sentences"}],"dynamic":{"effort":"1-2 honest sentences on who carries, checks in, restarts, or pulls back","pattern":"1-2 sharp sentences on the repeating loop between these two"},"traits":["hyper-specific trait 1","hyper-specific trait 2","hyper-specific trait 3","hyper-specific trait 4","hyper-specific trait 5"],"evidence":[{"date":"YYYY-MM-DD","sender":"exact name","quote":"exact verbatim line copied word-for-word from below","note":"sharp 1-line reason why this line nails the whole dynamic"}],"caveat":"1 warm honest sentence reminding them texts are only part of real life"}',
     '',
     fpHeader,
     '',
-    'EXCERPTS ACROSS THE FULL CHAT:',
-    excerptBlock,
+    dossier.dossierHeader,
+    timelineDigest ? `\n${timelineDigest}` : '',
+    '',
+    'FULL-CHAT MULTI-TURN SCENES (opening, peaks, silences, turning points, checkpoints, ending):',
+    dossier.windowsText,
   ].filter(Boolean).join('\n');
 
   const raw = await runPrompt(prompt, {
@@ -758,7 +819,7 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     geminiKey,
     signal,
     jsonMode: true,
-    maxOutputTokens: 2048,
+    maxOutputTokens: 3600,
   });
   return amplifyVerdict(extractJson(raw), messages);
 }
