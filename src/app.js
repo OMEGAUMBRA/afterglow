@@ -29,7 +29,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=198';
+} from './ai-engine.js?v=200';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -4159,6 +4159,7 @@ function renderStory() {
           ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
           <div class="mode-strip">
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+            <button type="button" class="btn-primary" id="btn-goto-report" style="padding:5px 13px;font-size:12px">📝 Open Report</button>
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
             <button type="button" class="btn-ghost" id="btn-replay-walkthrough" style="padding:5px 12px;font-size:12px">▶ Story recap</button>
@@ -5354,23 +5355,70 @@ function renderEditorialReportTab() {
     .reduce((n, b) => n + String(b.text).trim().split(/\s+/).filter(Boolean).length, 0));
   const readMins = totalWords ? Math.max(1, Math.round(totalWords / 210)) : 0;
 
-  if (!rep?.chapters?.length && !rep?.intro_blocks?.length) {
+  const showQuiz = Boolean(state.reportQuizOpen || (!rep?.chapters?.length && !rep?.intro_blocks?.length));
+  const curTone = s?.meta?.reportTone || 'direct';
+  const curMode = (s?.meta?.modeOverride && s.meta.modeOverride !== 'auto') ? s.meta.modeOverride : (s?.meta?.mode || 'auto');
+  const curCtx = s?.meta?.reportContext || '';
+
+  if (showQuiz) {
+    const hasExisting = Boolean(rep?.chapters?.length || rep?.intro_blocks?.length);
+    const relChoices = [
+      ['auto', 'Auto-detect'],
+      ['romantic', 'Romantic / Ex'],
+      ['friends', 'Friends'],
+      ['family', 'Family'],
+      ['work', 'Work / Study'],
+    ];
+    const toneChoices = [
+      ['direct', 'Honest & direct'],
+      ['warm', 'Warm & gentle'],
+      ['funny', 'Funny & light'],
+    ];
     return `
       <div class="br-report-page">
-        <div class="br-gen-card">
-          <div class="br-chapter-badge" aria-hidden="true">🎭</div>
-          <h1 class="br-hero-title" style="text-align:center">${esc(activeMirror?.headline || `${s.meta.messageCount.toLocaleString()} Messages & Every Story Inside`)}</h1>
-          <p class="br-byline-sub" style="text-align:center;max-width:500px;margin:0 auto 20px">Written directly to <strong>${esc(youLabel)}</strong> — turning your entire chat with ${esc(partnerLabel)} into a full, multi-chapter book with jokes, side characters, and real quotes.</p>
-          <div class="rgb-cta-wrap" style="max-width:340px;margin:0 auto">
+        <div class="br-gen-card br-quiz-card">
+          <div class="br-chapter-badge" aria-hidden="true">📝</div>
+          <h1 class="br-hero-title" style="text-align:center;margin-bottom:8px">${hasExisting ? 'Customize & rewrite' : 'Quick report setup'}</h1>
+          <p class="br-byline-sub" style="text-align:center;max-width:460px;margin:0 auto 24px">3 quick taps so your report reads the real story in simple, everyday English — zero fluff.</p>
+
+          <div class="br-quiz-group">
+            <div class="br-quiz-q">1. Who are <strong>you</strong> in this chat?</div>
+            <div class="br-quiz-chips">
+              <button type="button" class="br-q-chip is-active" data-rq-you="${esc(youLabel)}" data-rq-locked="1">${esc(youLabel)} (me)</button>
+              ${partnerLabel && partnerLabel !== youLabel ? `<button type="button" class="br-q-chip" data-rq-you="${esc(partnerLabel)}" data-rq-swap="1">${esc(partnerLabel)} (swap)</button>` : ''}
+            </div>
+          </div>
+
+          <div class="br-quiz-group">
+            <div class="br-quiz-q">2. What kind of chat is this?</div>
+            <div class="br-quiz-chips">
+              ${relChoices.map(([id, lbl]) => `<button type="button" class="br-q-chip${curMode === id ? ' is-active' : ''}" data-rq-mode="${id}">${esc(lbl)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="br-quiz-group">
+            <div class="br-quiz-q">3. How should the report sound?</div>
+            <div class="br-quiz-chips">
+              ${toneChoices.map(([id, lbl]) => `<button type="button" class="br-q-chip${curTone === id ? ' is-active' : ''}" data-rq-tone="${id}">${esc(lbl)}</button>`).join('')}
+            </div>
+          </div>
+
+          <div class="br-quiz-group">
+            <label class="br-quiz-q" for="br-rq-context">Anything extra the chat doesn’t show? <span style="opacity:.55;font-weight:500">(optional)</span></label>
+            <input id="br-rq-context" class="br-q-input" type="text" maxlength="200" value="${esc(curCtx)}" placeholder="e.g. we moved to WhatsApp, exams week, older sister" />
+          </div>
+
+          <div class="rgb-cta-wrap" style="max-width:340px;margin:22px auto 0">
             <button type="button" class="rgb-cta-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>
               ${busy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
-              <span>${busy ? 'Writing your book…' : 'Write my full report'}</span>
+              <span>${busy ? 'Writing your report…' : 'Write my report →'}</span>
             </button>
           </div>
+          ${hasExisting && !busy ? `<div style="text-align:center;margin-top:12px"><button type="button" class="br-regen-btn" id="btn-cancel-quiz">← Back to report</button></div>` : ''}
           ${busy || statusMsg ? `
             <div class="br-progress" role="status" aria-live="polite">
               ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
-              <p class="br-progress-txt">${esc(statusMsg || 'Planning chapters from your full archive…')}</p>
+              <p class="br-progress-txt">${esc(statusMsg || 'Reading your chat timeline…')}</p>
             </div>` : ''}
         </div>
         ${renderEmailReportSection(s, activeMirror, deep)}
@@ -5402,7 +5450,7 @@ function renderEditorialReportTab() {
             <span>Share the report</span>
           </button>
           ${rep.incomplete ? `<button type="button" class="br-share-btn br-continue-btn" id="btn-continue-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : `Finish ${Math.max(1, (rep.outline?.length || 0) - rep.chapters.length)} remaining`}</button>` : ''}
-          <button type="button" class="br-regen-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : 'Rewrite'}</button>
+          <button type="button" class="br-regen-btn" id="btn-open-quiz" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : 'Rewrite'}</button>
         </div>
         ${busy || (rep.incomplete && (rep.lastError || statusMsg)) ? `
           <div class="br-progress" role="status" aria-live="polite">
@@ -6172,7 +6220,61 @@ function bindDashboardEvents() {
       render();
     }
   };
-  document.getElementById('btn-gen-editorial')?.addEventListener('click', () => runEditorialGeneration({ resume: false }));
+  document.getElementById('btn-goto-report')?.addEventListener('click', () => {
+    const hasRep = Boolean(state.skeleton?.meta?.editorialReport?.chapters?.length);
+    state.reportQuizOpen = !hasRep;
+    state.tab = 'oracle';
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('btn-open-quiz')?.addEventListener('click', () => {
+    state.reportQuizOpen = true;
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+  document.getElementById('btn-cancel-quiz')?.addEventListener('click', () => {
+    state.reportQuizOpen = false;
+    render();
+  });
+  appEl.querySelectorAll('[data-rq-you]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      if (btn.dataset.rqSwap !== '1' || !state.skeleton?.meta) return;
+      const oldYou = state.skeleton.meta.youName;
+      state.skeleton.meta.youName = state.skeleton.meta.partnerName;
+      state.skeleton.meta.partnerName = oldYou;
+      state.skeleton.meta.readerPerspectiveConfirmed = true;
+      state.cachedReportKey = '';
+      const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      render();
+    });
+  });
+  appEl.querySelectorAll('[data-rq-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.skeleton?.meta) return;
+      const m = btn.dataset.rqMode;
+      state.skeleton.meta.modeOverride = m;
+      if (m !== 'auto') state.skeleton.meta.mode = m;
+      state.cachedReportKey = '';
+      appEl.querySelectorAll('[data-rq-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  appEl.querySelectorAll('[data-rq-tone]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.skeleton?.meta) return;
+      state.skeleton.meta.reportTone = btn.dataset.rqTone;
+      appEl.querySelectorAll('[data-rq-tone]').forEach((b) => b.classList.toggle('is-active', b === btn));
+    });
+  });
+  document.getElementById('btn-gen-editorial')?.addEventListener('click', async () => {
+    const ctxEl = document.getElementById('br-rq-context');
+    if (ctxEl && state.skeleton?.meta) {
+      state.skeleton.meta.reportContext = String(ctxEl.value || '').trim().slice(0, 200);
+      state.skeleton.meta.readerPerspectiveConfirmed = true;
+    }
+    state.reportQuizOpen = false;
+    await runEditorialGeneration({ resume: false });
+  });
   document.getElementById('btn-continue-editorial')?.addEventListener('click', () => runEditorialGeneration({ resume: true }));
   document.getElementById('btn-share-editorial')?.addEventListener('click', async () => {
     const rep = state.skeleton?.meta?.editorialReport;

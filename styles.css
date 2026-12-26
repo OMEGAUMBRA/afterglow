@@ -10050,10 +10050,64 @@ body.ag-tab-hidden .ag-wiz-bub {
 }
 .br-bub-who { display: block; font-size: 11px; font-weight: 800; opacity: 0.72; margin-bottom: 2px; }
 
+.br-quiz-card { max-width: 580px; margin: 0 auto 24px; }
+.br-quiz-group { margin: 0 0 18px; }
+.br-quiz-q {
+  display: block;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 9px;
+}
+.br-quiz-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.br-q-chip {
+  min-height: 40px;
+  padding: 8px 15px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.br-q-chip:hover { border-color: var(--accent); transform: translateY(-1px); }
+.br-q-chip.is-active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-color: transparent;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+}
+.br-q-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+}
+.br-q-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+
 @media (max-width: 600px) {
-  .br-report-page { padding: 14px 12px 92px; }
-  .br-hero, .br-intro, .br-chapter { padding: 24px 18px; border-radius: 22px; }
-  .br-prose { font-size: 15.5px; line-height: 1.66; }
+  .br-report-page { padding: 14px 12px 96px; overflow-x: clip; }
+  .br-hero, .br-intro, .br-chapter, .br-gen-card { padding: 22px 16px; border-radius: 22px; }
+  .br-hero-title { font-size: clamp(26px, 7vw, 34px); overflow-wrap: anywhere; }
+  .br-hero-actions { flex-wrap: wrap; }
+  .br-hero-actions > button { min-height: 44px; flex: 1 1 140px; }
+  .br-byline { padding: 10px 12px; gap: 10px; }
+  .br-prose { font-size: 15.5px; line-height: 1.65; overflow-wrap: anywhere; }
+  .br-bub { max-width: 92%; font-size: 14.5px; padding: 9px 14px; overflow-wrap: anywhere; }
+  .br-q-chip { min-height: 44px; font-size: 13px; flex: 1 1 auto; text-align: center; }
+  .ag-ai-banner { padding: 12px 14px; gap: 10px; }
+  .ag-ai-banner-actions { width: 100%; justify-content: space-between; }
+  .ag-ai-banner-btn { flex: 1; min-height: 40px; text-align: center; }
 }
 
 /* A softly moving color line around each timeline reading. */
@@ -10110,199 +10164,4 @@ body.ag-tab-hidden .ag-wiz-bub {
   .view-shell[data-view="timeline"] .day-entry[data-tier] { border-left-color: CanvasText; }
   .view-shell[data-view="timeline"] .day-entry[data-tier]::before,
   .view-shell[data-view="timeline"] .day-entry[data-tier]::after { display: none; }
-}
-
-/* Shared visual refinement. Keep each theme's palette and existing layouts. */
-:root {
-  --ui-ease: cubic-bezier(.22, 1, .36, 1);
-  --ui-fast: 160ms;
-  --ui-regular: 260ms;
-  --ui-line: color-mix(in srgb, var(--text) 11%, transparent);
-  --ui-shadow: 0 8px 22px -16px color-mix(in srgb, var(--text) 32%, transparent);
-  --ui-accent-soft: color-mix(in srgb, var(--accent-2) 12%, var(--surface-solid));
-}
-
-/* A quieter atmosphere gives text and data a consistent foreground. */
-.aura::before,
-[data-theme="bubblegum"] .aura::before,
-[data-theme="cafe"] .aura::before {
-  opacity: .28;
-  animation: agAuraDrift 34s ease-in-out infinite alternate;
-}
-.mood-hero-banner,
-.wrapped-poster,
-[data-theme="anime"] .wrapped-poster,
-[data-theme="bubblegum"] .wrapped-poster {
-  background: linear-gradient(125deg,
-    color-mix(in srgb, var(--accent-2) 15%, var(--surface-solid)),
-    var(--surface-solid) 52%,
-    color-mix(in srgb, var(--accent-3) 12%, var(--surface-solid)));
-  box-shadow: var(--ui-shadow), inset 0 1px 0 color-mix(in srgb, var(--text) 5%, transparent);
-}
-.mood-hero-banner::before,
-.wrapped-poster::before {
-  background: radial-gradient(ellipse 40% 38% at 25% 40%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 75%);
-  animation: agHeroFlowA 24s ease-in-out infinite alternate;
-  opacity: .55;
-}
-.mood-hero-banner::after,
-.wrapped-poster::after {
-  background: radial-gradient(ellipse 38% 38% at 76% 65%, color-mix(in srgb, var(--accent-3) 15%, transparent), transparent 75%);
-  animation: agHeroFlowB 30s ease-in-out infinite alternate;
-  opacity: .45;
-}
-
-/* Consistent depth and restrained feedback on reading surfaces. */
-.graph-card,
-.day-entry,
-.br-hero,
-.br-intro,
-.br-chapter {
-  box-shadow: var(--ui-shadow);
-}
-.view-shell[data-view="timeline"] .day-entry[data-tier]::before,
-.view-shell[data-view="timeline"] .day-entry[data-tier]::after {
-  animation-duration: 18s;
-  opacity: .48;
-}
-.view-shell[data-view="timeline"] .day-entry[data-tier]::after { opacity: .12; }
-.view-shell[data-view="timeline"] .day-entry[data-tier] {
-  --flow-colors: linear-gradient(90deg,
-    color-mix(in srgb, var(--accent) 72%, var(--surface-solid)),
-    color-mix(in srgb, var(--accent-2) 72%, var(--surface-solid)),
-    color-mix(in srgb, var(--green) 65%, var(--surface-solid)),
-    color-mix(in srgb, var(--accent) 72%, var(--surface-solid)));
-}
-.btn-primary,
-.btn-secondary,
-.mode-pill,
-.dock-tab,
-.m-tab,
-.filter-pill,
-.seg-btn {
-  transition: background-color var(--ui-fast) ease, color var(--ui-fast) ease,
-    border-color var(--ui-fast) ease, box-shadow var(--ui-regular) var(--ui-ease),
-    transform var(--ui-fast) var(--ui-ease);
-}
-.btn-primary {
-  box-shadow: 0 4px 12px -7px color-mix(in srgb, var(--accent) 65%, transparent);
-}
-.btn-primary:hover:not(:disabled),
-.mode-pill:hover,
-.filter-pill:hover:not(:disabled) { transform: translateY(-1px); }
-.btn-primary:active:not(:disabled),
-.mode-pill:active,
-.filter-pill:active { transform: translateY(1px); }
-.dock-tab.active,
-.m-tab.active,
-.mode-pill.active,
-.filter-pill.active {
-  box-shadow: 0 3px 9px -5px color-mix(in srgb, var(--accent) 55%, transparent);
-}
-
-/* Data graphics retain their colors while reducing gloss and repeated motion. */
-.ed-voice-stack > span,
-.ed-bar-track > i {
-  background: var(--bar-c, var(--accent));
-  box-shadow: none;
-}
-.ed-voice-stack > span::before,
-.ed-voice-stack > span::after,
-.ed-bar-track > i::before,
-.ed-bar-track > i::after,
-.ag-wiz-sp-track > i::after { display: none; }
-.ed-voice-stack > span:hover,
-.ed-bar-row:hover .ed-bar-track > i {
-  filter: none;
-  transform: none;
-}
-
-/* Setup keeps its progress feedback with a calmer transition. */
-.ag-wiz-bubbles,
-.ag-wiz-confetti,
-.ag-wiz-ripples,
-.ag-wiz-crest-spin,
-.ag-wiz-sheen { display: none; }
-.ag-wiz-fluid-bg::after { opacity: .28; animation-duration: 18s; }
-.ag-wiz-wave-svg { opacity: .45; animation-duration: 12s; }
-.ag-wiz-cta,
-.wk-open-btn,
-.rgb-cta-btn {
-  box-shadow: var(--ui-shadow);
-}
-.rgb-cta-wrap::before {
-  opacity: .32;
-  filter: blur(10px);
-  animation-duration: 12s;
-}
-.rgb-cta-wrap::after { height: 2px; opacity: .72; animation-duration: 12s; }
-.wk-aura { opacity: .38; animation: none; }
-.wk-orbit, .wk-avatar-arc, .wk-logo-pulse, .wk-logo-dot { animation: none; }
-.wk-think-title, .wk-think-title.is-ready {
-  background: none;
-  color: var(--text);
-  -webkit-text-fill-color: currentColor;
-  filter: none;
-  animation: none;
-}
-.wk-think-bar::before { opacity: .22; }
-.wk-think-bar i { box-shadow: none; animation-duration: 12s; }
-.wk-think-bar i::after,
-.wk-continue-btn::after { display: none; }
-
-@media (prefers-reduced-motion: reduce) {
-  .aura::before,
-  .mood-hero-banner::before, .mood-hero-banner::after,
-  .wrapped-poster::before, .wrapped-poster::after,
-  .ag-wiz-fluid-bg::after, .ag-wiz-wave-svg,
-  .rgb-cta-wrap::before, .rgb-cta-wrap::after, .wk-think-bar i {
-    animation: none !important;
-  }
-}
-
-/* Headline statistics use the same quiet surfaces as the reading cards. */
-.ed-odo-rail .ed-odo-card {
-  background: linear-gradient(120deg,
-    color-mix(in srgb, var(--stat-start) 13%, var(--surface-solid)),
-    var(--surface-solid) 60%,
-    color-mix(in srgb, var(--stat-end) 10%, var(--surface-solid)));
-  color: var(--text);
-  border-color: color-mix(in srgb, var(--stat-start) 23%, var(--border));
-  box-shadow: var(--ui-shadow);
-}
-.ed-odo-rail .ed-odo-card::before {
-  background: linear-gradient(90deg, transparent, var(--stat-start), var(--stat-end), transparent);
-  opacity: .55;
-}
-.ed-odo-rail .ed-odo-digits,
-.ed-odo-rail .ed-odo-label,
-.ed-odo-rail .ed-odo-sub {
-  color: var(--text);
-  text-shadow: none;
-}
-.ed-odo-rail .ed-odo-sub { color: var(--muted); opacity: 1; }
-.mood-scene-fx span {
-  animation: none;
-  opacity: .14;
-}
-.muse-fab {
-  background: var(--surface-solid);
-  color: var(--text);
-  border: 1px solid color-mix(in srgb, var(--accent-2) 30%, var(--border));
-  box-shadow: var(--ui-shadow);
-}
-.muse-fab-pulse { animation: none; }
-
-/* Keep reading text legible throughout scrolling and entrances. */
-.reveal-card:not(.ed-block) {
-  animation: none;
-  opacity: 1;
-}
-@keyframes agCardReveal {
-  from { opacity: .96; transform: translate3d(0, 4px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-@keyframes cardLiftIn {
-  from { opacity: .96; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
 }

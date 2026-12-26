@@ -1084,14 +1084,23 @@ function buildEditorialDossier(messages, pool, days, meta) {
     .slice(0, 25000);
 
   const dossierHeader = [
-    `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally, NEVER recite as a dry stats list):`,
-    `- Reader ("you"): ${youName} (${youMsgs.length.toLocaleString()} msgs, avg ~${avgLen(youMsgs)} chars/msg, restarted ~${youStarts} threads)`,
-    `- Other person: ${partnerName} (${partnerMsgs.length.toLocaleString()} msgs, avg ~${avgLen(partnerMsgs)} chars/msg, restarted ~${partnerStarts} threads)`,
+    `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally into the story, NEVER dump as a dry stats list):`,
+    `- Reader ("you"): ${youName} (${youMsgs.length.toLocaleString()} msgs, avg ~${avgLen(youMsgs)} chars/msg, restarted ~${youStarts} times)`,
+    `- Other person: ${partnerName} (${partnerMsgs.length.toLocaleString()} msgs, avg ~${avgLen(partnerMsgs)} chars/msg, restarted ~${partnerStarts} times)`,
     `- Total messages: ${totalMsgs.toLocaleString()} across ${days?.length || sortedDates.length || 1} active days (${sortedDates[0] || ''} to ${sortedDates[sortedDates.length - 1] || ''})`,
+    (() => {
+      const lastDate = sortedDates[sortedDates.length - 1] || '';
+      const lastTs = lastDate ? Date.parse(`${lastDate}T00:00:00Z`) : 0;
+      const daysAgo = lastTs ? Math.max(0, Math.round((Date.now() - lastTs) / 86400000)) : 0;
+      return lastDate && daysAgo >= 2 ? `- Time since last message: ~${daysAgo} days of silence since ${lastDate}` : '';
+    })(),
     `- Late-night share (11 PM–5 AM): ~${lateNightPct}%`,
     peakDays.length ? `- Busiest days: ${peakDays.join(', ')}` : '',
-    biggestGap.days >= 2 ? `- Longest silence: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
-    sideChars.length ? `- Recurring side characters / handles / named motifs (appearing across multiple days): ${sideChars.map((c) => `${c.name} (${c.days}d)`).join(', ')}` : '',
+    biggestGap.days >= 2 ? `- Longest silence inside the chat: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
+    sideChars.length ? `- Recurring side people / handles / topics (appearing across multiple days): ${sideChars.map((c) => `${c.name} (${c.days}d)`).join(', ')}` : '',
+    meta?.reportContext ? `- Reader's own note (trust this context!): "${String(meta.reportContext).slice(0, 240)}"` : '',
+    pool.length ? `- EXACT OPENING LINES:\n${pool.slice(0, 5).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
+    pool.length > 5 ? `- EXACT FINAL LINES:\n${pool.slice(-6).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
   ].filter(Boolean).join('\n');
 
   if (!windowsText) {
@@ -1173,31 +1182,37 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
   return blocks.join('\n\n');
 }
 
-function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed }) {
+function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '' }) {
+  const toneLine = reportTone === 'warm'
+    ? '- TONE: Warm, caring, and gentle — be honest about what happened, without sounding harsh or mean.'
+    : reportTone === 'funny'
+      ? '- TONE: Playful, funny, and friendly — lightly roast the funniest habits and running jokes while keeping it real and kind.'
+      : '- TONE: Honest, clear, and straight to the point — say what the chat really shows with warmth and zero sugarcoating.';
   return [
     `READER PERSPECTIVE LOCK (NON-NEGOTIABLE):`,
-    `- The person reading this book is "${youName}"${readerConfirmed ? ' (explicitly selected by the user during setup)' : ''}.`,
-    `- Write directly TO "${youName}" in SECOND PERSON ("you", "your") from the very first sentence to the very last.`,
-    `- Refer to "${partnerName}" as the other person (by name; only use gendered pronouns like she/her or he/him when clearly supported by the chat itself — otherwise use their name or they/them).`,
-    `- NEVER flip who "you" is, even if "${partnerName}" sends more messages or starts more fights.`,
+    `- The person reading this report is "${youName}"${readerConfirmed ? ' (selected by the user)' : ''}.`,
+    `- Write directly TO "${youName}" using "you" and "your" from start to finish.`,
+    `- Refer to "${partnerName}" by name (only use he/him or she/her if the chat itself clearly shows it — otherwise use their name or they/them).`,
+    `- NEVER flip who "you" is, even if "${partnerName}" sent more messages.`,
     '',
     `RELATIONSHIP CONTEXT: ${relHint}`,
-    '- Honor the true relationship completely:',
-    '  * Family / Parent-Child / Siblings: warm, clear, and affectionately funny about check-ins, meals, exams, worry, and family habits. NEVER imply romance.',
-    '  * Best friends / Friend group: fun, honest, and friendly roasting of running jokes, chaos, loyalty, and everyday habits.',
-    '  * Work / Study: clear, relatable, lightly funny storytelling about deadlines, putting things off, pressure, and having each other\'s back.',
-    '  * Romantic / Ex / Situationship: real, honest, heartfelt storytelling that catches every mixed signal, shift in who tries harder, and quiet truth — in simple words anyone can feel.',
+    reportContext ? `EXTRA NOTE FROM READER: "${String(reportContext).slice(0, 240)}" (use this to understand the real story behind the texts).` : '',
+    toneLine,
+    '- Fit the true relationship completely:',
+    '  * Family / Parent-Child / Siblings: warm and lightly funny about check-ins, meals, exams, worry, and family habits. NEVER imply romance.',
+    '  * Best friends / Friend group: honest, funny, real talk about running jokes, plans, chaos, and loyalty.',
+    '  * Work / Study: clear and relatable about deadlines, stress, putting things off, and backing each other up.',
+    '  * Romantic / Ex / Situationship: real, honest storytelling about mixed signals, who tries harder, silent gaps, and what actually shifted.',
     '',
-    'SIMPLE, EASY-TO-READ STORYTELLING RULES (READ CAREFULLY):',
-    '- Write like a smart, funny, caring friend who read EVERY message and is telling you the whole story over chai — NOT a chatbot, NOT a therapist, and NOT a college professor.',
-    '- USE SIMPLE, EVERYDAY ENGLISH (CRITICAL): Make the story long and full of detail, but keep the words easy enough that ANY reader understands every single line on the first read (even if English is their second language). Use "lie" instead of "fabrication", "say one thing and do another" instead of "contradiction", "pulling back" instead of "avoidance", "showed up" instead of "manifested", "kept going" instead of "persisted", "two-faced" or "mixed signals" instead of "dichotomy", "made it bigger" instead of "escalated". Never show off with rare vocabulary.',
-    '- Keep each sentence clear and natural. If an idea feels deep, explain it in two simple sentences with a real example from the chat instead of one fancy sentence.',
-    '- NEVER rush or compress ideas into a single short paragraph that jumps across 3 unrelated topics.',
-    '- Catch the **humor, jokes, sarcasm, running bits, mixed signals, Hinglish slang, and named side characters** (friends, siblings, handles, places) directly visible in the scenes.',
-    '- Use inline **bold** for the funniest or most honest punchlines, *italics* for tone, and `backticks` only for handles/accounts/exact slang words.',
-    '- ZERO robotic stat dumps, ZERO "Across X messages...", ZERO "Here is an analysis of...", ZERO therapy-speak ("attachment style", "boundaries", "trajectory", "metric", "forensic").',
-    '- ONLY quote verbatim lines copied directly from the scene transcripts provided — NEVER fabricate quotes, dates, or events.',
-  ].join('\n');
+    'STYLE & QUALITY RULES (QUALITY OVER QUANTITY):',
+    '- Write like a sharp, observant friend who read EVERY message and is giving you the real truth in simple words — NOT a chatbot, NOT a therapist, NOT a professor.',
+    '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
+    '- SHORT, PUNCHY, SPECIFIC > long and padded. Catch real patterns: silence gaps, sudden shifts, who checks in first, missing/blocked replies, handles/accounts moved to, named side people, running jokes, and Hinglish slang.',
+    '- Put **bold** ONLY on the 1 real takeaway line per paragraph — never spam bold everywhere. Use `backticks` only for handles, usernames, or exact slang words.',
+    '- Put short exact `bubbles` stacks right after the line that sets them up (1–4 real lines — just like proof screenshots).',
+    '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO "Here is an analysis of...".',
+    '- ONLY quote real lines copied word-for-word from the chat scenes below. NEVER invent quotes, dates, or events.',
+  ].filter(Boolean).join('\n');
 }
 
 export async function generateEditorialReportAI(
@@ -1223,11 +1238,18 @@ export async function generateEditorialReportAI(
   const pool = nonErrand.length >= 10 ? nonErrand : cleanAll;
   const proportionBlock = buildArchiveProportionSummary(messages, days);
   const { dossierHeader, windowsText } = buildEditorialDossier(messages, pool, days, meta);
-  const voiceBlock = buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed });
+  const voiceBlock = buildPerspectiveAndVoiceBlock({
+    youName,
+    partnerName,
+    relHint,
+    readerConfirmed,
+    reportTone: meta?.reportTone || 'direct',
+    reportContext: meta?.reportContext || '',
+  });
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  const targetChapters = pool.length >= 300 ? '4 to 5' : pool.length >= 80 ? '3 to 4' : '2 to 3';
+  const targetChapters = pool.length >= 60 ? '3' : '2';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1245,13 +1267,13 @@ export async function generateEditorialReportAI(
       proportionBlock,
       dossierHeader,
       '',
-      'YOUR TASK FOR STAGE 1 (CHAPTER PLAN + OPENING HOOK):',
-      `Plan ${targetChapters} memorable, clearly focused chapters — each built around ONE clear story or running pattern (NO overlap between chapters, NO boring lists!).`,
-      'Also write a warm, gripping OPENING (`intro_blocks`) that pulls the reader in right away:',
-      '- Open on the biggest surprise, running joke, or unspoken thing sitting between them — NEVER a boring summary.',
-      '- Write 3 to 4 rich, flowing paragraphs (4–6 simple, clear sentences EACH — take your time telling the story!).',
-      '- Weave 1 to 2 short verbatim `bubbles` stacks right where they hit hardest.',
-      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, side characters, handles, phrases, or YYYY-MM-DD dates from the chat so our next step can pull real scenes for THAT chapter!), `thesis` (the ONE clear idea), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (4–5 ordered story moments to unfold inside that chapter).',
+      'YOUR TASK FOR STAGE 1 (SHORT, SHARP BRIEFING + CHAPTER PLAN):',
+      `Plan exactly ${targetChapters} tight, focused chapters — each about ONE real pattern or story in the chat (ZERO filler, ZERO overlapping chapters!).`,
+      'Also write a gripping, brief OPENING (`intro_blocks`) just like the best chat readings:',
+      '- Open right on the ENDING, the silence gap, the biggest shift, or the funniest running pattern — NEVER a generic intro.',
+      '- Write 2 to 3 crisp paragraphs (3–4 short, simple sentences EACH — every sentence earns its spot!).',
+      '- Drop 1 to 2 short exact `bubbles` stacks right where they hit hardest.',
+      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (3–4 quick story beats).',
       '',
       'Return ONLY valid JSON matching this exact schema:',
       '{',
@@ -1319,7 +1341,6 @@ export async function generateEditorialReportAI(
   const outline = report.outline;
   const startIdx = report.chapters.length;
   const priorSummaries = report.chapters.map((c, idx) => `Ch ${idx + 1} "${c.title}": ${c.summary || c.thesis || 'covered'}`);
-  const minWordsPerChapter = pool.length >= 250 ? 480 : pool.length >= 80 ? 320 : 160;
   let failedChapterError = null;
 
   for (let i = startIdx; i < outline.length; i++) {
@@ -1348,13 +1369,12 @@ export async function generateEditorialReportAI(
       `- Single thesis: ${bp.thesis}`,
       bp.beats.length ? `- Narrative beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
       '',
-      'LENGTH, CLARITY & PACING REQUIREMENT (CRITICAL — DO NOT SKIMP OR USE FANCY WORDS):',
-      `- Write this like a real, unhurried story chapter — ${pool.length >= 250 ? '6 to 8' : '4 to 6'} full paragraphs.`,
-      '- Each paragraph MUST be **4 to 7 clear, natural sentences in simple everyday English** that stay on one real moment, explain what actually happened, point out the humor, mixed signals, or side characters, and let the point land before moving on.',
-      '- Aim for **700 to 1,200 words** of easy-to-read storytelling (never a 1-paragraph summary, never jumping rapidly between topics, and never using hard/fancy English words).',
-      '- Weave **2 to 4 multi-line verbatim `bubbles` stacks** (2–5 consecutive lines each when the scene calls for it) right after the sentence that sets them up.',
-      '- Keep the tone warm and natural all the way through, and end on a real line that sticks with the reader (no "In conclusion"!).',
-      '- Every bubble quote MUST be copied verbatim from the scene transcripts below.',
+      'QUALITY OVER QUANTITY (BRIEF, SHARP, SIMPLE ENGLISH):',
+      `- Write ${pool.length >= 120 ? '3 to 4' : '2 to 3'} tight, punchy paragraphs (3–5 short, simple sentences each — **220 to 380 words total**). No padding, no repeating yourself!`,
+      '- Every paragraph should hit a real moment, show a real pattern across dates (silence, shift in effort, joke vs. real feeling, handles/side people), and end with one clean punchline.',
+      '- Weave **1 to 3 short verbatim `bubbles` stacks** (1–4 consecutive lines each) right after the sentence that sets them up.',
+      '- End on one crisp line that sticks with the reader (never "In conclusion").',
+      '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
       '',
       'Return ONLY valid JSON matching this exact schema:',
       '{',
@@ -1373,33 +1393,7 @@ export async function generateEditorialReportAI(
     try {
       const rawCh = await runPrompt(chapterPrompt, opts);
       const parsedCh = extractJson(rawCh);
-      let cleaned = cleanEditorialBlocks(parsedCh?.blocks, quoteExists, youName);
-
-      // Gentle single expansion pass if the model compressed the chapter too much
-      if (cleaned.length && countProseWords(cleaned) < minWordsPerChapter && !signal?.aborted) {
-        onProgress?.(`Deepening Chapter ${i + 1} of ${outline.length}: ${bp.title}…`, pctBase + Math.round(38 / outline.length), report);
-        const expandPrompt = [
-          `This draft of Chapter ${i + 1} ("${bp.title}") was too short (${countProseWords(cleaned)} words) and rushed between ideas. Rewrite it in FULL LENGTH (750–1,200 words across 6–8 unhurried paragraphs of 4–7 sentences each) using SIMPLE, EVERYDAY ENGLISH that anyone can understand on the first read (zero fancy/rare words!). Keep the exact same reader perspective ("you" = ${youName}), stay focused on "${bp.thesis}", unpack each moment clearly with humor and side characters, and keep 2–4 verbatim multi-line bubble stacks from the scenes below.`,
-          'Return ONLY valid JSON: {"summary":"1 sentence","blocks":[{"type":"p","text":"..."},{"type":"bubbles","items":[{"sender":"...","text":"...","isYou":true}]}]}',
-          '',
-          'DRAFT TO EXPAND:',
-          JSON.stringify(cleaned).slice(0, 6000),
-          '',
-          'SCENE TRANSCRIPTS:',
-          sceneEvidence.slice(0, 18000),
-        ].join('\n');
-        try {
-          const rawExp = await runPrompt(expandPrompt, opts);
-          const expParsed = extractJson(rawExp);
-          const expBlocks = cleanEditorialBlocks(expParsed?.blocks, quoteExists, youName);
-          if (countProseWords(expBlocks) > countProseWords(cleaned)) {
-            cleaned = expBlocks;
-            if (expParsed?.summary) parsedCh.summary = expParsed.summary;
-          }
-        } catch (expErr) {
-          if (expErr?.name === 'AbortError') throw expErr;
-        }
-      }
+      const cleaned = cleanEditorialBlocks(parsedCh?.blocks, quoteExists, youName);
 
       if (cleaned.length) {
         chapterObj = {
