@@ -32,7 +32,9 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=160';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=161';
+import { buildContextModalController } from './context-viewer.js?v=161';
+import { buildDeepReport } from './deep-patterns.js?v=161';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1056,7 +1058,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
     state.oracleLog = [];
     if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
     const elapsed = performance.now() - startedAt;
-    if (elapsed < 1150) await new Promise((r) => setTimeout(r, 1150 - elapsed));
+    if (elapsed < 1850) await new Promise((r) => setTimeout(r, 1850 - elapsed));
   } finally {
     state.parsingBusy = false;
     render();
@@ -1393,6 +1395,12 @@ function renderLanding() {
             <div class="ed-scan-line"></div>
           </div>
           <div class="ed-scan-progress"><i class="ed-scan-bar"></i></div>
+          <ol class="ed-scan-stages" aria-label="Analysis stages">
+            <li class="ed-stg ed-stg-1"><span class="ed-stg-dot" aria-hidden="true"></span><span>Indexing messages &amp; timelines</span></li>
+            <li class="ed-stg ed-stg-2"><span class="ed-stg-dot" aria-hidden="true"></span><span>Mapping silences, replies &amp; starters</span></li>
+            <li class="ed-stg ed-stg-3"><span class="ed-stg-dot" aria-hidden="true"></span><span>Catching rituals, shifts &amp; patterns</span></li>
+            <li class="ed-stg ed-stg-4"><span class="ed-stg-dot" aria-hidden="true"></span><span>Composing your deep report</span></li>
+          </ol>
           <div class="ed-scan-foot">
             <span>On-device only</span>
             <span>Local browser worker</span>
@@ -2300,6 +2308,156 @@ function renderEditorialBlock(ed, s, rawCount) {
   `;
 }
 
+function cvEvidenceBtn(ev, compact = false) {
+  if (!ev || !ev.text) return '';
+  const shown = compact && ev.text.length > 108 ? `${ev.text.slice(0, 105).replace(/\s+\S*$/, '')}…` : ev.text;
+  return `<button type="button" class="dp-ev-chip" data-cv-date="${esc(ev.date || '')}" data-cv-time="${esc(ev.time || '')}" data-cv-sender="${esc(ev.sender || '')}" data-cv-text="${esc(ev.text)}">
+    <span class="dp-ev-meta">${esc(ev.sender || 'Chat')}${ev.date ? ` · ${esc(ev.date)}` : ''}${ev.time ? ` · ${esc(ev.time)}` : ''}</span>
+    <q>${esc(shown)}</q>
+    <span class="dp-ev-cta">View context ↗</span>
+  </button>`;
+}
+
+function renderDeepReportSection(deep, s) {
+  if (!deep || (!deep.bigQuestions?.length && !deep.microPatterns?.length)) return '';
+  const qBadges = ['pink', 'mint', 'gold', 'lavender'];
+  return `
+    <div class="dp-wrap" aria-label="Deep forensic report">
+      <section class="ed-block dp-hero reveal-card">
+        <div class="dp-hero-top">
+          <span class="ed-kicker">Deep Reading · ${esc(deep.mode || s.meta.mode || 'chat')}</span>
+          <span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(deep.confidenceNote || 'Local forensic scan')}</span>
+        </div>
+        <h2 class="dp-headline">${esc(deep.headline)}</h2>
+        ${deep.subhead ? `<p class="dp-subhead">${esc(deep.subhead)}</p>` : ''}
+      </section>
+
+      ${deep.bigQuestions?.length ? `
+        <section class="dp-q-grid" aria-label="Four big questions">
+          ${deep.bigQuestions.map((q, i) => `
+            <article class="ed-block dp-q-card reveal-card">
+              <div class="dp-q-head">
+                <span class="dp-q-num dp-q-${qBadges[i % 4]}">${esc(q.num || i + 1)}</span>
+                <h3 class="dp-q-title">${esc(q.question)}</h3>
+              </div>
+              ${q.statPill ? `<div class="dp-stat-pill">${esc(q.statPill)}</div>` : ''}
+              <p class="dp-serif-prose">${esc(q.prose)}</p>
+              ${q.evidence?.length ? `<div class="dp-ev-list">${q.evidence.slice(0, 2).map((ev) => cvEvidenceBtn(ev, true)).join('')}</div>` : ''}
+            </article>
+          `).join('')}
+        </section>
+      ` : ''}
+
+      ${deep.keepStopAsk?.items?.length ? `
+        <section class="dp-ksa-card reveal-card" aria-label="${esc(deep.keepStopAsk.title || 'What to carry forward')}">
+          <div class="dp-ksa-head">
+            <span class="dp-ksa-badge" aria-hidden="true">✦</span>
+            <h3>${esc(deep.keepStopAsk.title || 'What to carry forward')}</h3>
+          </div>
+          <div class="dp-ksa-list">
+            ${deep.keepStopAsk.items.map((it) => `
+              <div class="dp-ksa-row">
+                <span class="dp-ksa-tag">${esc(it.tag)}</span>
+                <p class="dp-ksa-text">${esc(it.text)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${deep.shift?.rows?.length ? `
+        <section class="ed-block reveal-card" aria-label="How the chat shifted over time">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Trajectory</span>
+            <h2 class="ed-title">Early, middle, <span class="ed-mark">and now</span></h2>
+            ${deep.shift.shiftSummary ? `<p class="card-sub">${esc(deep.shift.shiftSummary)}</p>` : ''}
+          </div>
+          <div class="dp-shift-table">
+            <div class="dp-shift-row dp-shift-hdr">
+              <span>Signal</span>
+              <span>${esc(deep.shift.periods?.early || 'Early')}</span>
+              <span>${esc(deep.shift.periods?.middle || 'Middle')}</span>
+              <span>${esc(deep.shift.periods?.latest || 'Latest')}</span>
+            </div>
+            ${deep.shift.rows.map((r) => `
+              <div class="dp-shift-row">
+                <div class="dp-shift-lbl"><strong>${esc(r.label)}</strong>${r.takeaway ? `<small>${esc(r.takeaway)}</small>` : ''}</div>
+                <span class="dp-shift-val">${esc(r.early)}</span>
+                <span class="dp-shift-val">${esc(r.middle)}</span>
+                <span class="dp-shift-val dp-shift-latest">${esc(r.latest)}</span>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${deep.microPatterns?.length ? `
+        <section class="ed-block reveal-card" aria-label="Forensic micro-patterns">
+          <div class="ed-chapter-head">
+            <span class="ed-kicker">Detected Signals</span>
+            <h2 class="ed-title">Patterns in the <span class="ed-mark">fine print</span></h2>
+            <p class="card-sub">Tap any quoted line to open the full surrounding conversation.</p>
+          </div>
+          <div class="dp-mp-grid">
+            ${deep.microPatterns.map((p) => `
+              <article class="dp-mp-card">
+                <div class="dp-mp-top">
+                  <span class="dp-mp-cat">${esc(p.category || 'Pattern')}</span>
+                  ${p.metric ? `<span class="dp-mp-metric">${esc(p.metric)}</span>` : ''}
+                </div>
+                <h3 class="dp-mp-title">${esc(p.title)}</h3>
+                <p class="dp-mp-body">${esc(p.body)}</p>
+                ${p.evidence?.length ? `<div class="dp-ev-list">${p.evidence.slice(0, 2).map((ev) => cvEvidenceBtn(ev, true)).join('')}</div>` : ''}
+              </article>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${(deep.rituals?.length || deep.comeback) ? `
+        <div class="dp-split">
+          ${deep.rituals?.length ? `
+            <section class="ed-block reveal-card" aria-label="Recurring daily rituals">
+              <div class="ed-chapter-head">
+                <span class="ed-kicker">Daily Anchors</span>
+                <h2 class="ed-title">Recurring <span class="ed-mark">rituals</span></h2>
+              </div>
+              <div class="dp-ritual-list">
+                ${deep.rituals.map((r) => `
+                  <article class="dp-ritual-card">
+                    <div class="dp-ritual-top">
+                      <strong>${esc(r.label)}</strong>
+                      <span class="dp-mp-metric">${esc(r.hoursLabel)} · ${r.activeDays}d</span>
+                    </div>
+                    <p class="dp-mp-body">${esc(r.summary)}</p>
+                    ${r.evidence?.[0] ? cvEvidenceBtn(r.evidence[0], true) : ''}
+                  </article>
+                `).join('')}
+              </div>
+            </section>
+          ` : ''}
+          ${deep.comeback ? `
+            <section class="ed-block reveal-card" aria-label="Longest silence and comeback">
+              <div class="ed-chapter-head">
+                <span class="ed-kicker">Longest Gap</span>
+                <h2 class="ed-title">${deep.comeback.daysGap} days quiet, <span class="ed-mark">then back</span></h2>
+                <p class="card-sub">${esc(deep.comeback.note || '')}</p>
+              </div>
+              <div class="dp-comeback-stack">
+                <div class="dp-cb-label">Before the silence</div>
+                ${cvEvidenceBtn(deep.comeback.before, true)}
+                <div class="dp-cb-gap">${deep.comeback.daysGap} days later</div>
+                <div class="dp-cb-label">What broke the ice</div>
+                ${cvEvidenceBtn(deep.comeback.after, true)}
+              </div>
+            </section>
+          ` : ''}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 function renderStory() {
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   if (!rawMsgs.length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded) && !state.edMessagesLoading) {
@@ -2311,6 +2469,7 @@ function renderStory() {
   }
   const s = hydrateArchive(state.skeleton, rawMsgs);
   const ed = buildEditorialChapters(rawMsgs, s.days, s.meta);
+  const deep = rawMsgs.length ? buildDeepReport(rawMsgs, s.days, { ...s.meta, mode: state.modeOverride !== 'auto' ? state.modeOverride : (s.meta.modeOverride || s.meta.mode) }) : null;
   const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
@@ -2374,6 +2533,8 @@ function renderStory() {
     </section>
 
     ${renderEditorialBlock(ed, s, rawMsgs.length)}
+
+    ${renderDeepReportSection(deep, s)}
 
     ${renderConversationChapters(s.conversationChapters)}
 
@@ -2964,7 +3125,7 @@ function renderDailyReading(day) {
         <div class="scene-title"><span>${esc(scene.refs[0].time)}</span><strong>${esc(scene.title)}</strong></div>
         <p>${esc(describeDailyScene(scene))}</p>
         <div class="scene-quotes">${scene.refs.map(ref => `
-          <button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qkey="${esc(ref.text)}">
+          <button type="button" class="q-chip scene-quote" data-qdate="${esc(day.date)}" data-qtime="${esc(ref.time)}" data-qsender="${esc(ref.sender)}" data-qkey="${esc(ref.text)}">
             <span>${esc(ref.sender)} · ${esc(ref.time)}</span><q>${esc(ref.text)}</q>
           </button>`).join('')}</div>
       </li>`).join('')}</ol>
@@ -2975,7 +3136,7 @@ function renderDailyReading(day) {
             ${day.scenes.filter(scene => scene.refs.some(r => r.sender === sender)).map(scene => {
               const ref = scene.refs.find(r => r.sender === sender);
               return `<p>${esc(describePersonScene(scene, sender))}
-                <button type="button" class="q-chip" data-qdate="${esc(day.date)}" data-qkey="${esc(ref.text)}">${esc(ref.text)}</button></p>`;
+                <button type="button" class="q-chip" data-qdate="${esc(day.date)}" data-qtime="${esc(ref.time)}" data-qsender="${esc(ref.sender)}" data-qkey="${esc(ref.text)}">${esc(ref.text)}</button></p>`;
             }).join('')}
           </div>`).join('')}
       </details>` : ''}
@@ -3097,7 +3258,6 @@ function renderTimeline() {
 
     <div class="day-feed">
       ${visibleDays.map((d) => {
-        const youPct = d.total ? Math.round((d.you / d.total) * 100) : 50;
         return `
           <article class="day-entry ${d.date === state.selectedDate ? 'selected' : ''}" data-tier="${scoreTier(d.score)}" id="day-${d.date}">
             <div class="day-head">
@@ -3117,14 +3277,6 @@ function renderTimeline() {
             `}
             <details class="day-data"><summary>Day details &amp; statistics</summary>
             <p class="card-sub">${d.total} messages · peak ${esc(d.rhythm.peak_hour)}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media items not read as text` : ''}</p>
-            <div class="split-bar">
-              <div class="split-you" style="width:${youPct}%"></div>
-              <div class="split-partner" style="width:${100 - youPct}%"></div>
-            </div>
-            <div class="split-labels">
-              <span>${esc(s.meta.youName)} ${d.you} (${youPct}%)</span>
-              <span>${esc(s.meta.partnerName)} ${d.partner} (${100 - youPct}%)</span>
-            </div>
             ${d.matrices ? `
               <div class="matrix-strip" aria-label="Day matrices">
                 <span class="mx-pill" title="Activity & words compared to this chat's normal day">Activity <b>${d.matrices.volume}</b></span>
@@ -3133,12 +3285,6 @@ function renderTimeline() {
                 ${d.matrices.responsiveness !== null && d.matrices.responsiveness !== undefined ? `<span class="mx-pill" title="Reply speed compared to this chat's usual pace">Reply <b>${d.matrices.responsiveness}</b></span>` : ''}
                 <span class="mx-pill" title="Banter, laughs, teasing & expressive energy">Banter <b>${d.matrices.playfulness}</b></span>
                 <span class="mx-pill" title="Share of messages between midnight and 4:59 AM">Night <b>${d.matrices.nightOwl}%</b></span>
-              </div>
-            ` : ''}
-            ${d.psych ? `
-              <div class="psych-box" data-kind="${psychKind(d.psych.concept)}">
-                <div class="psych-head">${esc(d.psych.concept)}</div>
-                <div class="psych-body">${esc(d.psych.pattern)}</div>
               </div>
             ` : ''}
             </details>
@@ -3869,51 +4015,45 @@ function bindDashboardEvents() {
   document.getElementById('btn-cancel-ai')?.addEventListener('click', () => state.aiAbort?.abort());
   bindConsentButtons(appEl, '', executeAiPolish);
 
-  // Quote & Moment drawers
-  appEl.querySelectorAll('.q-chip').forEach((btn) => {
-    const drawerId = `qctx-${btn.dataset.qdate}`;
-    if (document.getElementById(drawerId)) {
-      btn.setAttribute('aria-controls', drawerId);
-      btn.setAttribute('aria-expanded', 'false');
+  // Full scrollable Conversation Context modal controller
+  const getLiveMessages = () => state.parsed?.messages || state.savedArchive?.messages || [];
+  const contextModal = window.__agContextModal || (window.__agContextModal = buildContextModalController({
+    getMessages: getLiveMessages,
+    getMeta: () => state.skeleton?.meta || {},
+    esc,
+  }));
+
+  async function openFullContext(opts) {
+    if (!getLiveMessages().length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded)) {
+      try { await ensureMessagesLoaded(); } catch {}
     }
+    contextModal.open(opts);
+  }
+
+  // Deep report evidence chips -> full scrollable context modal
+  appEl.querySelectorAll('[data-cv-text]').forEach((btn) => {
+    btn.onclick = () => openFullContext({
+      date: btn.dataset.cvDate || '',
+      time: btn.dataset.cvTime || '',
+      sender: btn.dataset.cvSender || '',
+      text: btn.dataset.cvText || '',
+    });
+  });
+
+  // Quote & Moment chips -> full scrollable context modal (fixes tiny 17-msg cramped drawer)
+  appEl.querySelectorAll('.q-chip').forEach((btn) => {
     btn.onclick = () => {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.qdate);
-      const drawer = document.getElementById(`qctx-${btn.dataset.qdate}`);
-      if (!d || !drawer) return;
-      const key = Object.keys(d.contexts || {}).find((k) => k === btn.dataset.qkey || k.includes(btn.dataset.qkey.slice(0, 24)));
-      const msgs = key ? d.contexts[key] : [];
-      if (!msgs.length) return;
-      if (drawer.dataset.openKey === key && !drawer.classList.contains('hidden')) {
-        drawer.classList.add('hidden');
-        appEl.querySelectorAll(`.q-chip[aria-controls="${drawerId}"]`).forEach(el => el.setAttribute('aria-expanded', 'false'));
-        return;
-      }
-      appEl.querySelectorAll(`.q-chip[aria-controls="${drawerId}"]`).forEach(el => el.setAttribute('aria-expanded', 'false'));
-      drawer.dataset.openKey = key;
-      const youName = state.skeleton?.meta?.youName || 'You';
-      drawer.innerHTML = `<div class="ctx-toolbar"><strong>Conversation context</strong><button type="button" class="ctx-close">Close</button></div>` + msgs.map((m) => `
-        <div class="ctx-bubble ${m.sender === youName || m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
-          <div class="ctx-meta">${esc(m.sender)} · ${esc(m.time)}</div>
-          <div>${esc(m.text)}</div>
-        </div>
-      `).join('');
-      const phone = window.matchMedia('(max-width: 640px)').matches;
-      if (phone) {
-        const anchor = btn.closest('p, .scene-quotes, .scene-person, .scene-item');
-        if (anchor && !anchor.contains(drawer)) anchor.after(drawer);
-      }
-      drawer.querySelector('.ctx-close').onclick = () => {
-        drawer.classList.add('hidden');
-        btn.setAttribute('aria-expanded', 'false');
-        btn.focus({ preventScroll: true });
-      };
-      drawer.classList.remove('hidden');
-      btn.setAttribute('aria-expanded', 'true');
-      if (phone) {
-        const hit = drawer.querySelector('.ctx-bubble.hit');
-        if (hit) drawer.scrollTop += hit.getBoundingClientRect().top - drawer.getBoundingClientRect().top - 48;
-      }
-      drawer.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+      const qkey = btn.dataset.qkey || '';
+      const ctxKey = d ? Object.keys(d.contexts || {}).find((k) => k === qkey || k.includes(qkey.slice(0, 24))) : null;
+      const fallbackMsgs = ctxKey ? (d.contexts[ctxKey] || []) : [];
+      openFullContext({
+        date: btn.dataset.qdate || '',
+        time: btn.dataset.qtime || '',
+        sender: btn.dataset.qsender || '',
+        text: qkey,
+        fallbackMsgs,
+      });
     };
   });
 
@@ -3921,18 +4061,12 @@ function bindDashboardEvents() {
     btn.onclick = () => {
       const d = state.skeleton.days.find((x) => x.date === btn.dataset.date);
       const label = d?.moments[Number(btn.dataset.idx)];
-      const drawer = document.getElementById(`ctx-${btn.dataset.date}-${btn.dataset.idx}`);
-      if (!drawer || !d || !label) return;
-      if (!drawer.classList.contains('hidden')) return drawer.classList.add('hidden');
-      const msgs = d.contexts[label] || [];
-      const youName = state.skeleton?.meta?.youName || 'You';
-      drawer.innerHTML = msgs.map((m) => `
-        <div class="ctx-bubble ${m.sender === youName || m.sender === 'You' ? 'you' : 'partner'} ${m.hit ? 'hit' : ''}">
-          <div class="ctx-meta">${esc(m.sender)} · ${esc(m.time)}</div>
-          <div>${esc(m.text)}</div>
-        </div>
-      `).join('');
-      drawer.classList.remove('hidden');
+      if (!d || !label) return;
+      openFullContext({
+        date: btn.dataset.date || '',
+        label,
+        fallbackMsgs: d.contexts[label] || [],
+      });
     };
   });
 
@@ -4178,7 +4312,7 @@ function render() {
 let glowObserver = null;
 function observeGlowReveals(root) {
   if (glowObserver) { glowObserver.disconnect(); glowObserver = null; }
-  const targets = [...root.querySelectorAll('.ed-block, .reveal-card, .story-magazine, .story-split, .wrapped-poster, .quiz-card')];
+  const targets = [...root.querySelectorAll('.ed-block, .dp-ksa-card, .reveal-card, .story-magazine, .story-split, .wrapped-poster, .quiz-card')];
   if (!targets.length) return;
   const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   if (reduced || typeof IntersectionObserver !== 'function') {
