@@ -1485,16 +1485,21 @@ function renderSetupWizard() {
   const pct = (step / 4) * 100;
   const dirCls = wiz.dir < 0 ? 'ag-wiz-prev' : 'ag-wiz-next';
 
-  const confettiHtml = !wiz.burstPlayed ? Array.from({ length: 14 }, (_, i) => {
-    const angle = (i / 14) * Math.PI * 2;
-    const dist = 76 + (i % 3) * 26;
+  const confettiHtml = !wiz.burstPlayed ? Array.from({ length: 24 }, (_, i) => {
+    const angle = (i / 24) * Math.PI * 2 + (i % 2 ? 0.14 : -0.09);
+    const dist = 165 + (i % 4) * 58;
     const tx = Math.round(Math.cos(angle) * dist);
-    const ty = Math.round(Math.sin(angle) * dist - 12);
-    const rot = (i * 53) % 360;
-    const colors = ['#ec4899', '#3b82f6', '#f59e0b', '#10b981', '#a855f7', '#fff'];
+    const ty = Math.round(Math.sin(angle) * dist * 0.72 - 18);
+    const rot = (i * 67) % 360;
+    const colors = ['#ff3e96', '#ff7b54', '#f7b733', '#3b82f6', '#a855f7', '#10b981', '#fde047'];
     const c = colors[i % colors.length];
-    return `<i style="--cx:${tx}px;--cy:${ty}px;--cr:${rot}deg;--cc:${c};animation-delay:${(i % 5) * 0.04}s"></i>`;
+    const shape = i % 4 === 0 ? 'is-star' : i % 4 === 1 ? 'is-dot' : i % 4 === 2 ? 'is-ribbon' : 'is-bubble';
+    return `<i class="${shape}" style="--cx:${tx}px;--cy:${ty}px;--cr:${rot}deg;--cc:${c};--cd:${(0.88 + (i % 3) * 0.09).toFixed(2)}s"></i>`;
   }).join('') : '';
+
+  const bubblesHtml = Array.from({ length: 8 }, (_, i) => `
+    <span class="ag-wiz-bub" style="--bx:${10 + ((i * 13) % 82)}%;--bs:${10 + (i % 3) * 5}px;--bd:${(3.4 + (i % 4) * 0.7).toFixed(1)}s;--bdelay:${-(i * 0.55).toFixed(2)}s"></span>
+  `).join('');
 
   let bodyHtml = '';
   if (step === 1) {
@@ -1502,8 +1507,8 @@ function renderSetupWizard() {
       <h2 class="ag-wiz-title">What kind of chat is this?</h2>
       <p class="ag-wiz-sub">Helps Afterglow tune tone, milestones, and patterns from the very first page.</p>
       <div class="ag-wiz-list">
-        ${SETUP_CHAT_TYPES.map((opt) => `
-          <button type="button" class="ag-wiz-opt ${wiz.chatTypeId === opt.id ? 'is-selected' : ''}" data-wiz-type="${opt.id}" data-wiz-mode="${opt.mode}">
+        ${SETUP_CHAT_TYPES.map((opt, i) => `
+          <button type="button" class="ag-wiz-opt ${wiz.chatTypeId === opt.id ? 'is-selected' : ''}" data-wiz-type="${opt.id}" data-wiz-mode="${opt.mode}" style="--oi:${i}">
             <span class="ag-wiz-icon" style="background:${opt.bg}" aria-hidden="true">${opt.emoji}</span>
             <span class="ag-wiz-opt-copy">
               <strong>${esc(opt.title)}</strong>
@@ -1516,17 +1521,23 @@ function renderSetupWizard() {
     `;
   } else if (step === 2) {
     bodyHtml = `
-      <div class="ag-wiz-liquid ${wiz.burstPlayed ? 'is-settled' : ''}" id="ag-wiz-liquid">
-        <div class="ag-wiz-wave-wrap" aria-hidden="true">
-          <div class="ag-wiz-wave ag-wiz-wave-a"></div>
-          <div class="ag-wiz-wave ag-wiz-wave-b"></div>
+      <div class="ag-wiz-liquid-stage">
+        <div class="ag-wiz-liquid ${wiz.burstPlayed ? 'is-settled' : 'is-filling'}" id="ag-wiz-liquid">
+          <div class="ag-wiz-wave-wrap" aria-hidden="true">
+            <div class="ag-wiz-wave ag-wiz-wave-a"></div>
+            <div class="ag-wiz-wave ag-wiz-wave-b"></div>
+            <div class="ag-wiz-bubbles">${bubblesHtml}</div>
+          </div>
+          <div class="ag-wiz-crest-spin" aria-hidden="true"><span></span></div>
+          <div class="ag-wiz-ripples" aria-hidden="true"><i class="r1"></i><i class="r2"></i></div>
+          <div class="ag-wiz-sheen" aria-hidden="true"></div>
+          <div class="ag-wiz-liquid-copy">
+            <span class="ag-wiz-count" id="ag-wiz-count">${wiz.burstPlayed ? totalMsgs.toLocaleString() : '0'}</span>
+            <span class="ag-wiz-count-lbl">messages found</span>
+            <span class="ag-wiz-count-note">100% local · ready to read</span>
+          </div>
         </div>
         <div class="ag-wiz-confetti" aria-hidden="true">${confettiHtml}</div>
-        <div class="ag-wiz-liquid-copy">
-          <span class="ag-wiz-count" id="ag-wiz-count">${wiz.burstPlayed ? totalMsgs.toLocaleString() : '0'}</span>
-          <span class="ag-wiz-count-lbl">messages found</span>
-          <span class="ag-wiz-count-note">100% local · ready to read</span>
-        </div>
       </div>
       <h2 class="ag-wiz-title" style="margin-top:22px">Who does the talking?</h2>
       <p class="ag-wiz-sub">Tap your name so we label your side of the story.</p>
@@ -1537,7 +1548,7 @@ function renderSetupWizard() {
           const isYou = wiz.youOrig === p.name;
           const display = wiz.nameEdits[p.name] || p.name;
           return `
-            <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" style="--sp-i:${i}">
+            <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" style="--sp-i:${i};--oi:${i}">
               <div class="ag-wiz-sp-top">
                 <span class="ag-wiz-sp-name">
                   <span class="ag-wiz-sp-dot" style="background:${color}" aria-hidden="true"></span>
@@ -1565,8 +1576,8 @@ function renderSetupWizard() {
           const initial = (Array.from(String(val || p.name || '?').trim())[0] || '?').toUpperCase();
           const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
           return `
-            <label class="ag-wiz-name-row">
-              <span class="ag-wiz-coin" style="background:${color}" aria-hidden="true">${esc(initial)}</span>
+            <label class="ag-wiz-name-row" style="--oi:${i}">
+              <span class="ag-wiz-coin" style="background:${color};--oi:${i}" aria-hidden="true">${esc(initial)}</span>
               <span class="ag-wiz-name-field">
                 <span class="ag-wiz-name-orig">${wiz.youOrig === p.name ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
                 <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" />
@@ -1584,8 +1595,8 @@ function renderSetupWizard() {
       <h2 class="ag-wiz-title">How should Afterglow read it?</h2>
       <p class="ag-wiz-sub">Pick the lens you care about most — everything stays private on this device.</p>
       <div class="ag-wiz-focus-grid">
-        ${SETUP_FOCUS_OPTIONS.map((f) => `
-          <button type="button" class="ag-wiz-focus ${wiz.focus === f.id ? 'is-selected' : ''}" data-wiz-focus="${f.id}">
+        ${SETUP_FOCUS_OPTIONS.map((f, i) => `
+          <button type="button" class="ag-wiz-focus ${wiz.focus === f.id ? 'is-selected' : ''}" data-wiz-focus="${f.id}" style="--oi:${i}">
             <span class="ag-wiz-focus-emo" aria-hidden="true">${f.emoji}</span>
             <strong>${esc(f.title)}</strong>
             <span>${esc(f.sub)}</span>
@@ -1658,11 +1669,15 @@ function renderSetupWizard() {
   } else if (step === 2) {
     if (!wiz.burstPlayed) {
       wiz.burstPlayed = true;
+      const liquidEl = document.getElementById('ag-wiz-liquid');
       const countEl = document.getElementById('ag-wiz-count');
       const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (countEl && !reduceMotion && totalMsgs > 0) {
+      const startCount = () => {
+        if (!countEl || !document.body.contains(countEl)) return;
+        liquidEl?.classList.remove('is-filling');
+        liquidEl?.classList.add('is-bursting');
         const start = performance.now();
-        const dur = 950;
+        const dur = 760;
         const tick = (now) => {
           if (!document.body.contains(countEl)) return;
           const p = Math.min(1, (now - start) / dur);
@@ -1671,8 +1686,19 @@ function renderSetupWizard() {
           if (p < 1) requestAnimationFrame(tick);
         };
         requestAnimationFrame(tick);
-      } else if (countEl) {
-        countEl.textContent = totalMsgs.toLocaleString();
+        setTimeout(() => {
+          if (liquidEl && document.body.contains(liquidEl)) {
+            liquidEl.classList.remove('is-bursting');
+            liquidEl.classList.add('is-settled');
+          }
+        }, 1250);
+      };
+      if (reduceMotion || totalMsgs === 0) {
+        liquidEl?.classList.remove('is-filling');
+        liquidEl?.classList.add('is-settled');
+        if (countEl) countEl.textContent = totalMsgs.toLocaleString();
+      } else {
+        setTimeout(startCount, 980);
       }
     }
     appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
@@ -1703,7 +1729,12 @@ function renderSetupWizard() {
         const coin = inp.closest('.ag-wiz-name-row')?.querySelector('.ag-wiz-coin');
         if (coin) {
           const ch = (Array.from(inp.value.trim() || orig || '?')[0] || '?').toUpperCase();
-          coin.textContent = ch;
+          if (coin.textContent !== ch) {
+            coin.textContent = ch;
+            coin.classList.remove('is-pop');
+            void coin.offsetWidth;
+            coin.classList.add('is-pop');
+          }
         }
       });
     });
