@@ -1530,10 +1530,10 @@ function renderChatTryCarousel() {
         <div class="chat-try-viewport" id="chat-try-viewport" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Chat type ideas">
           <div class="chat-try-track" id="chat-try-track">
             ${CHAT_TYPE_CARDS.map((c, idx) => `
-              <button type="button" class="chat-try-card${c.img2 ? ' has-cel-anim' : ''}" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
+              <button type="button" class="chat-try-card${c.video ? ' has-video' : ''}" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
                 <span class="ct-frame-wrap">
                   <img class="ct-frame-a" src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
-                  ${c.img2 ? `<img class="ct-frame-b" src="${c.img2}" alt="" aria-hidden="true" loading="lazy" decoding="async" draggable="false" />` : ''}
+                  ${c.video ? `<video class="ct-video" src="${c.video}" poster="${c.img}" autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>` : ''}
                 </span>
                 <span class="chat-try-fx" aria-hidden="true">
                   ${(c.fx || []).map((em, fi) => `<span class="ct-float ct-f${fi}">${em}</span>`).join('')}
@@ -1614,6 +1614,24 @@ function initChatTryCarousel() {
     if (e.key === 'ArrowRight') { e.preventDefault(); move(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
   });
+
+  // Pause off-screen card videos on phones/laptops to save battery and keep 60/120fps smooth
+  const cardVideos = [...track.querySelectorAll('.ct-video')];
+  if (cardVideos.length) {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      cardVideos.forEach((v) => { v.pause(); v.removeAttribute('autoplay'); });
+    } else if (typeof IntersectionObserver === 'function') {
+      const vidObs = new IntersectionObserver((entries) => {
+        for (const ent of entries) {
+          const v = ent.target;
+          if (ent.isIntersecting) v.play().catch(() => {});
+          else v.pause();
+        }
+      }, { root: viewport, threshold: 0.15 });
+      cardVideos.forEach((v) => vidObs.observe(v));
+    }
+  }
 
   // Smooth touch/pointer swipe with drag tracking and click suppression after drag
   let dragX = null;
