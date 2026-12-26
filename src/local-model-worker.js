@@ -8,7 +8,7 @@ let generating = false;
 async function initialize() {
   const webllm = await import('https://esm.run/@mlc-ai/web-llm@0.2.89');
   const entry = webllm.prebuiltAppConfig.model_list.find(item => item.model_id === MODEL);
-  if (!entry) throw new Error('Pinned model is unavailable in this runtime.');
+  if (!entry) throw new Error('Reader package is unavailable in this browser.');
   const model = 'https://huggingface.co/mlc-ai/' + MODEL + '/resolve/' + REVISION + '/';
   engine = await webllm.CreateMLCEngine(MODEL, {
     appConfig: { model_list: [{ ...entry, model }], cacheBackend: 'cache' },
@@ -23,7 +23,7 @@ self.onmessage = async ({ data }) => {
       await initialize();
       self.postMessage({ id, value: true });
     } else if (type === 'generate') {
-      if (!engine) throw new Error('Local model is not ready.');
+      if (!engine) throw new Error('Reader is not ready.');
       if (generating) throw new Error('A generation is already running.');
       generating = true;
       try {
@@ -35,8 +35,8 @@ self.onmessage = async ({ data }) => {
         });
         self.postMessage({ id, value: result.choices?.[0]?.message?.content || '' });
       } finally { generating = false; }
-    } else throw new Error('Unknown local model operation.');
+    } else throw new Error('Unknown reader operation.');
   } catch (error) {
-    self.postMessage({ id, error: error?.message || 'Local model failed.' });
+    self.postMessage({ id, error: error?.message || 'Background reader failed.' });
   }
 };

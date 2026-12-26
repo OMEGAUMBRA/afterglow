@@ -1,5 +1,5 @@
 // Deterministic archive search + narrative local intelligence + live RAG Oracle with [[YYYY-MM-DD]] citations.
-import { runPrompt } from './ai-engine.js?v=29';
+import { runPrompt } from './ai-engine.js?v=223';
 import { buildArchivePsychology } from './psych-engine.js?v=183';
 
 const MONTHS = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
@@ -471,6 +471,6 @@ export async function askOracle({ query, persona = 'oracle', skeleton, messages 
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
     const localReply = buildLocalAnswer(query, hydrated, messages, persona, lastDate);
-    return `[AI provider unavailable: ${err?.message || 'request failed'} — showing local archive summary instead]\n\n${localReply}`;
+    return `[Live lookup unavailable: ${err?.message || 'request failed'} — showing saved chat summary instead]\n\n${localReply}`;
   }
 }

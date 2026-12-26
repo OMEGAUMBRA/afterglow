@@ -1,4 +1,4 @@
-import { createLocalModel } from './local-model.js?v=140';
+import { createLocalModel } from './local-model.js?v=141';
 import {
   buildReadingPacket, applyReadingSynthesis, buildScenePrompt, buildPerspectivePrompt, applySceneParaphrases,
 } from './reading-synthesis.js?v=183';

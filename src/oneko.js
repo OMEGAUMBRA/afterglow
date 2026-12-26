@@ -140,8 +140,10 @@ export function initOneko() {
   };
 
   const onMove = (e) => {
-    mousePosX = e.clientX;
-    mousePosY = e.clientY;
+    const pt = e.touches?.[0] || e;
+    if (typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
+    mousePosX = pt.clientX;
+    mousePosY = pt.clientY;
   };
 
   const scheduleTick = () => {
@@ -177,6 +179,9 @@ export function initOneko() {
   nekoEl.style.display = enabled ? 'block' : 'none';
   document.body.appendChild(nekoEl);
   document.addEventListener('mousemove', onMove, { passive: true });
+  document.addEventListener('pointerdown', onMove, { passive: true });
+  document.addEventListener('touchstart', onMove, { passive: true });
+  document.addEventListener('touchmove', onMove, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('resize', onResize, { passive: true });
   scheduleTick();

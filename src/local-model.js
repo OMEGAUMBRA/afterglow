@@ -1,11 +1,11 @@
 // Optional, explicitly started on-device generation. No remote inference endpoints.
 export const LOCAL_MODEL_INFO = Object.freeze({
-  chrome: Object.freeze({ label: 'Chrome built-in model', download: 'Chrome manages the model download and device eligibility.' }),
-  webllm: Object.freeze({ label: 'Qwen 2.5 1.5B Instruct', download: 'Downloads the model and runtime to this browser. The model is roughly 1 GB or more.', runtime: '0.2.89', model: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC', revision: 'a822ee410075710c9673005eafa017b90136b85d' })
+  chrome: Object.freeze({ label: 'Built-in browser reader', download: 'Chrome manages the download and device eligibility.' }),
+  webllm: Object.freeze({ label: 'On-device reader', download: 'Downloads the reader package to this browser (roughly 1 GB or more).', runtime: '0.2.89', model: 'Qwen2.5-1.5B-Instruct-q4f32_1-MLC', revision: 'a822ee410075710c9673005eafa017b90136b85d' })
 });
 
 function abortError() {
-  return new DOMException('Local generation was cancelled.', 'AbortError');
+  return new DOMException('Reading was cancelled.', 'AbortError');
 }
 
 function checkSignal(signal) {
@@ -67,9 +67,9 @@ export async function getLocalModelCapabilities(environment = globalThis) {
 
 async function createChromeModel({ environment, onProgress, signal }) {
   const api = environment.LanguageModel;
-  if (!api?.create || !api?.availability) throw new Error('Chrome built-in model is unavailable.');
+  if (!api?.create || !api?.availability) throw new Error('Built-in browser reader is unavailable.');
   const availability = await withAbort(api.availability(), signal);
-  if (!['available', 'downloadable', 'downloading'].includes(availability)) throw new Error('Chrome built-in model is unavailable.');
+  if (!['available', 'downloadable', 'downloading'].includes(availability)) throw new Error('Built-in browser reader is unavailable.');
   checkSignal(signal);
   let abandoned = false;
   const creation = Promise.resolve(api.create({
@@ -77,7 +77,7 @@ async function createChromeModel({ environment, onProgress, signal }) {
     monitor(monitor) {
       monitor.addEventListener('downloadprogress', event => {
         const total = event.total || 1;
-        report(onProgress, event.loaded / total, 'Downloading Chrome model');
+        report(onProgress, event.loaded / total, 'Downloading browser reader');
       });
     }
   })).then(session => {
@@ -102,8 +102,8 @@ async function createChromeModel({ environment, onProgress, signal }) {
     async generate(prompt, options = {}) {
       checkSignal(signal);
       checkSignal(options.signal);
-      if (disposed) throw new Error('Local model has been disposed.');
-      if (busy) throw new Error('A generation is already running.');
+      if (disposed) throw new Error('Reader session has been disposed.');
+      if (busy) throw new Error('A reading is already running.');
       busy = true;
       let session;
       const combined = combineSignals([lifetime.signal, options.signal]);
@@ -129,7 +129,7 @@ async function createChromeModel({ environment, onProgress, signal }) {
 function createWebLLMModel({ environment, onProgress, signal }) {
   if (!environment.Worker) return Promise.reject(new Error('Web workers are unavailable.'));
   checkSignal(signal);
-  const worker = new environment.Worker(new URL('./local-model-worker.js?v=140', import.meta.url), { type: 'module' });
+  const worker = new environment.Worker(new URL('./local-model-worker.js?v=141', import.meta.url), { type: 'module' });
   let disposed = false;
   let nextId = 0;
   const pending = new Map();
@@ -151,9 +151,9 @@ function createWebLLMModel({ environment, onProgress, signal }) {
     if (data.error) request.reject(new Error(data.error));
     else request.resolve(data.value);
   };
-  worker.onerror = () => dispose(new Error('Local model worker failed.'));
+  worker.onerror = () => dispose(new Error('Background reader failed.'));
   function request(type, payload, requestSignal) {
-    if (disposed) return Promise.reject(new Error('Local model has been disposed.'));
+    if (disposed) return Promise.reject(new Error('Reader session has been disposed.'));
     if (requestSignal?.aborted) { dispose(); return Promise.reject(abortError()); }
     const id = ++nextId;
     return new Promise((resolve, reject) => {
@@ -181,5 +181,5 @@ export async function createLocalModel({ provider, onProgress, signal, environme
   checkSignal(signal);
   if (provider === 'chrome') return createChromeModel({ environment, onProgress, signal });
   if (provider === 'webllm') return createWebLLMModel({ environment, onProgress, signal });
-  throw new Error('Select a local model provider explicitly.');
+  throw new Error('Select a reading option explicitly.');
 }

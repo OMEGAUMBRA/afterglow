@@ -981,7 +981,7 @@
       const num = Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount.toLocaleString() : 'your';
       host.innerHTML = buildProcessingMarkup(
         'Building your scrapbook…',
-        `Reading ${num} messages inside a background worker. Nothing leaves your device.`,
+        `Reading ${num} messages right in your browser. Nothing leaves your device.`,
         'Processing locally'
       );
       const veil = host.querySelector('.ag-veil');
