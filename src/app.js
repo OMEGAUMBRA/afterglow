@@ -5409,7 +5409,7 @@ function renderEditorialReportTab() {
             ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
             <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : (statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
           </div>` : ''}
-        <p class="br-privacy-line">Selected conversation scenes were processed by AI chapter by chapter. Every quote bubble is verified verbatim against your chat.</p>
+        <p class="br-privacy-line">Every quote bubble is checked word-for-word against your chat. Already saved reports keep their earlier words — tap <strong>Rewrite</strong> to refresh in simpler everyday English.</p>
       </header>
 
       <section class="br-section br-intro">
