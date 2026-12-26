@@ -1114,7 +1114,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((w) => `--- ${w.label} ---\n${w.lines.join('\n')}`)
     .join('\n\n')
-    .slice(0, 25000);
+    .slice(0, 34000);
 
   const dossierHeader = [
     `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally into the story, NEVER dump as a dry stats list):`,
@@ -1286,16 +1286,20 @@ export async function generateEditorialReportAI(
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  // Scale chapter count naturally with real chat size so big chats never get squeezed or cut off
-  const targetChapters = pool.length >= 5000
-    ? '7 to 9'
-    : pool.length >= 1000
-      ? '6 to 7'
-      : pool.length >= 250
-        ? '5 to 6'
-        : pool.length >= 60
-          ? '4'
-          : '2 to 3';
+  // Scale chapter count generously with real chat size — never hold back important stories or eras!
+  const targetChapters = pool.length >= 10000
+    ? '12 to 15'
+    : pool.length >= 5000
+      ? '10 to 12'
+      : pool.length >= 2000
+        ? '8 to 10'
+        : pool.length >= 500
+          ? '6 to 8'
+          : pool.length >= 120
+            ? '5 to 6'
+            : pool.length >= 40
+              ? '4'
+              : '2 to 3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1361,7 +1365,7 @@ export async function generateEditorialReportAI(
         beats: Array.isArray(ch?.beats) ? ch.beats.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 6) : [],
       }))
       .filter((ch) => ch.title)
-      .slice(0, 10);
+      .slice(0, 16);
 
     if (!outline.length) {
       throw new Error('The AI returned an empty chapter plan. Please try again.');
@@ -1428,7 +1432,7 @@ export async function generateEditorialReportAI(
         bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
         'FULL DEPTH, CATCHY HINDSIGHT & SIMPLE ENGLISH:',
-        `- Do NOT cap yourself short or summarize! Write ${pool.length >= 120 ? '5 to 8' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **650 to 1,200 words** when the chat has real material, and zero fluff on tiny chats).`,
+        `- Do NOT cap yourself short or summarize! Write ${pool.length >= 120 ? '6 to 9' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **750 to 1,400 words** when the chat has rich material, and zero fluff on tiny chats).`,
         '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
         '- Catch the tiny facts most people miss: reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
         '- Weave **2 to 4 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the line that sets them up.',
