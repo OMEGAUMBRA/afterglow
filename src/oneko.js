@@ -109,7 +109,8 @@ export function initOneko() {
     nekoPosX -= (diffX / dist) * step;
     nekoPosY -= (diffY / dist) * step;
     nekoPosX = Math.min(Math.max(16, nekoPosX), vpW - 16);
-    nekoPosY = Math.min(Math.max(16, nekoPosY), vpH - 16);
+    const maxY = vpW <= 860 ? vpH - 102 : vpH - 16;
+    nekoPosY = Math.min(Math.max(16, nekoPosY), Math.max(16, maxY));
     applyPos();
   };
 

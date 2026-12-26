@@ -34,7 +34,7 @@ import {
 } from './ai-engine.js?v=242';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
-import { initOneko } from './oneko.js?v=171';
+import { initOneko } from './oneko.js?v=245';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=241';
