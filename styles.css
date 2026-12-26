@@ -185,23 +185,19 @@
   --hero-grad: linear-gradient(135deg, rgba(224, 122, 95, 0.26), rgba(242, 204, 143, 0.18), rgba(129, 178, 154, 0.14));
   --card-border-style: 1px solid rgba(245, 232, 216, 0.16);
   --btn-pop-shadow: none;
-  --tier-high: #34d399; --tier-high-bg: rgba(52, 211, 153, 0.16); --tier-high-bd: rgba(52, 211, 153, 0.38);
-  --tier-mid:  #60a5fa; --tier-mid-bg:  rgba(96, 165, 250, 0.16); --tier-mid-bd:  rgba(96, 165, 250, 0.38);
-  --tier-low:  #fbbf24; --tier-low-bg:  rgba(251, 191, 36, 0.16); --tier-low-bd:  rgba(251, 191, 36, 0.38);
-  --tier-dip:  #fb7185; --tier-dip-bg:  rgba(251, 113, 133, 0.16); --tier-dip-bd: rgba(251, 113, 133, 0.38);
 }
 
 [data-theme="anime"],
 [data-theme="bubblegum"] {
-  --tier-high: #059669; --tier-high-bg: rgba(5, 150, 105, 0.13); --tier-high-bd: rgba(5, 150, 105, 0.38);
-  --tier-mid:  #2563eb; --tier-mid-bg:  rgba(37, 99, 235, 0.12); --tier-mid-bd:  rgba(37, 99, 235, 0.34);
-  --tier-low:  #d97706; --tier-low-bg:  rgba(217, 119, 6, 0.13); --tier-low-bd:  rgba(217, 119, 6, 0.38);
-  --tier-dip:  #dc2626; --tier-dip-bg:  rgba(220, 38, 38, 0.12); --tier-dip-bd:  rgba(220, 38, 38, 0.36);
+  --tier-high: #059669; --tier-high-bg: rgba(5, 150, 105, 0.13); --tier-high-bd: rgba(5, 150, 105, 0.36);
+  --tier-mid:  #db2777; --tier-mid-bg:  rgba(236, 72, 153, 0.14); --tier-mid-bd:  rgba(236, 72, 153, 0.34);
+  --tier-low:  #d97706; --tier-low-bg:  rgba(217, 119, 6, 0.13); --tier-low-bd:  rgba(217, 119, 6, 0.36);
+  --tier-dip:  #dc2626; --tier-dip-bg:  rgba(220, 38, 38, 0.12); --tier-dip-bd:  rgba(220, 38, 38, 0.34);
 }
 
 [data-theme="cafe"] {
   --tier-high: #4ade80; --tier-high-bg: rgba(74, 222, 128, 0.16); --tier-high-bd: rgba(74, 222, 128, 0.36);
-  --tier-mid:  #60a5fa; --tier-mid-bg:  rgba(96, 165, 250, 0.16); --tier-mid-bd:  rgba(96, 165, 250, 0.36);
+  --tier-mid:  #f472b6; --tier-mid-bg:  rgba(244, 114, 182, 0.18); --tier-mid-bd:  rgba(244, 114, 182, 0.40);
   --tier-low:  #f2c14e; --tier-low-bg:  rgba(242, 193, 78, 0.16); --tier-low-bd:  rgba(242, 193, 78, 0.36);
   --tier-dip:  #fb7185; --tier-dip-bg:  rgba(251, 113, 133, 0.16); --tier-dip-bd: rgba(251, 113, 133, 0.38);
 }
@@ -10149,7 +10145,7 @@ body.ag-tab-hidden .ag-wiz-bub {
 /* A softly moving color line around each timeline reading. */
 .view-shell[data-view="timeline"] .day-entry[data-tier] {
   position: relative;
-  border-left-color: transparent;
+  border: 0;
   --flow-delay: 0s;
   --flow-colors: linear-gradient(90deg, #ef5269, #f39848, #d6c747, #48ba83, #43a9d8, #8267dc, #d65baf, #ef5269);
 }
@@ -10169,19 +10165,20 @@ body.ag-tab-hidden .ag-wiz-bub {
 .view-shell[data-view="timeline"] .day-entry[data-tier]::before {
   inset: 0;
   border-radius: inherit;
-  padding: 2px;
-  opacity: .8;
+  padding: 3.5px;
+  opacity: 1;
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
   -webkit-mask-composite: xor;
   mask-composite: exclude;
 }
 .view-shell[data-view="timeline"] .day-entry[data-tier]::after {
-  left: 12px;
-  right: 12px;
-  bottom: 1px;
-  height: 12px;
-  opacity: .2;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  opacity: .22;
   -webkit-mask-image: linear-gradient(transparent, #fff);
   mask-image: linear-gradient(transparent, #fff);
 }
@@ -10351,4 +10348,213 @@ body.ag-tab-hidden .ag-wiz-bub {
   .brand-name { font-size: 13px; }
   .dock-select { max-width: 64px; }
   .ed-odo-digits { font-size: clamp(20px, 6vw, 25px); }
+}
+
+/* =====================================================================
+   CALENDAR APPLE-GRADE FROSTED GLASS (Anime Sakura & Bubblegum themes)
+   One real backdrop-filter platter; nested glass cubes use pure alpha +
+   specular bevel optics for locked 60/120fps scrolling.
+   ===================================================================== */
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-wall-card {
+  position: relative;
+  backdrop-filter: blur(30px) saturate(185%);
+  -webkit-backdrop-filter: blur(30px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+}
+[data-theme="anime"] .cube-wall-card {
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.62) 0%,
+    rgba(255, 240, 249, 0.40) 52%,
+    rgba(255, 255, 255, 0.54) 100%
+  );
+  box-shadow:
+    0 24px 56px -26px rgba(157, 23, 77, 0.18),
+    0 6px 20px -10px rgba(45, 27, 46, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.44);
+}
+[data-theme="bubblegum"] .cube-wall-card {
+  background: linear-gradient(
+    152deg,
+    rgba(255, 255, 255, 0.64) 0%,
+    rgba(242, 244, 252, 0.42) 52%,
+    rgba(255, 255, 255, 0.56) 100%
+  );
+  box-shadow:
+    0 24px 56px -26px rgba(29, 29, 31, 0.16),
+    0 6px 20px -10px rgba(29, 29, 31, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.46);
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .stamp-tray,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-preview-bar {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.58) 0%,
+    rgba(255, 255, 255, 0.34) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(29, 29, 31, 0.03),
+    0 2px 6px -2px rgba(29, 29, 31, 0.05);
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .stamp-pick {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(255, 255, 255, 0.44) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 2px 6px -3px rgba(29, 29, 31, 0.12);
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .tl-dot {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c) 10%, rgba(255, 255, 255, 0.76)) 0%,
+    color-mix(in srgb, var(--c) 16%, rgba(255, 255, 255, 0.44)) 100%
+  );
+  border: 1px solid color-mix(in srgb, var(--c) 30%, rgba(255, 255, 255, 0.86));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 3px 10px -5px color-mix(in srgb, var(--c) 45%, transparent);
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube {
+  border-radius: 19px;
+  border: 1px solid color-mix(in srgb, var(--cube-c) 24%, rgba(255, 255, 255, 0.88));
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    color-mix(in srgb, var(--cube-c) 12%, rgba(255, 255, 255, 0.40)) 44%,
+    color-mix(in srgb, var(--cube-c) 19%, rgba(255, 255, 255, 0.28)) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    inset -1px 0 0 rgba(255, 255, 255, 0.36),
+    inset 0 -1px 0 color-mix(in srgb, var(--cube-c) 20%, rgba(255, 255, 255, 0.38)),
+    0 1px 2px rgba(29, 29, 31, 0.04),
+    0 10px 22px -13px color-mix(in srgb, var(--cube-c) 40%, rgba(29, 29, 31, 0.16));
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="high"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="mid"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="low"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="dip"] {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    color-mix(in srgb, var(--cube-c) 13%, rgba(255, 255, 255, 0.38)) 44%,
+    color-mix(in srgb, var(--cube-c) 21%, rgba(255, 255, 255, 0.26)) 100%
+  );
+  border-color: color-mix(in srgb, var(--cube-c) 28%, rgba(255, 255, 255, 0.9));
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube::before {
+  opacity: 0.45;
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.48) 0%, transparent 42%),
+    radial-gradient(circle at var(--gx) var(--gy),
+      color-mix(in srgb, var(--cube-c) 22%, rgba(255, 255, 255, 0.95)) 0%,
+      color-mix(in srgb, var(--cube-c) 12%, transparent) 34%,
+      transparent 70%);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube::after {
+  opacity: 0.78;
+  inset: 0.5px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -1px 1px color-mix(in srgb, var(--cube-c) 20%, transparent);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:hover,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:focus-visible {
+  transform: translate3d(0, -2px, 0);
+  border-color: color-mix(in srgb, var(--cube-c) 56%, #ffffff);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    inset 0 -1px 0 color-mix(in srgb, var(--cube-c) 28%, rgba(255, 255, 255, 0.48)),
+    0 2px 4px rgba(29, 29, 31, 0.05),
+    0 14px 28px -12px color-mix(in srgb, var(--cube-c) 52%, rgba(29, 29, 31, 0.16));
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:hover::before,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:focus-visible::before,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:hover::after,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:focus-visible::after {
+  opacity: 1;
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:active {
+  transform: translate3d(0, 0, 0) scale(0.975);
+  transition-duration: 90ms;
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-dot {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    0 0 8px color-mix(in srgb, var(--cube-c) 58%, transparent);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-score {
+  color: var(--text);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-meter {
+  height: 5px;
+  background: rgba(29, 29, 31, 0.075);
+  box-shadow: inset 0 1px 1px rgba(29, 29, 31, 0.08), 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .cube-meter i {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+:is([data-theme="anime"], [data-theme="bubblegum"]) .view-shell[data-view="days"] .month-pill,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .view-shell[data-view="days"] .mini-day {
+  background: linear-gradient(
+    158deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.42) 100%
+  );
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    0 10px 26px -16px rgba(29, 29, 31, 0.14);
+}
+:is([data-theme="anime"], [data-theme="bubblegum"]) .view-shell[data-view="days"] .month-pill.active {
+  background: linear-gradient(
+    158deg,
+    color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.76)) 0%,
+    color-mix(in srgb, var(--accent) 20%, rgba(255, 255, 255, 0.48)) 100%
+  );
+  border-color: color-mix(in srgb, var(--accent) 42%, #ffffff);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.92),
+    0 8px 20px -10px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .cube-wall-card,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .stamp-tray,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .cube-preview-bar,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .tl-dot,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .view-shell[data-view="days"] .month-pill,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .view-shell[data-view="days"] .mini-day {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface-solid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:hover,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:focus-visible,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube:active {
+    transform: none;
+  }
 }
