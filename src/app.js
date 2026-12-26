@@ -22,13 +22,14 @@ import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FA
 import {
   generateAfterglowAI,
   generateUnifiedInsightsAI,
+  generateEditorialReportAI,
   inferMissingNamesWithAI,
   buildClipboardPacket,
   applyAiDayReadings,
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=186';
+} from './ai-engine.js?v=190';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -1572,6 +1573,19 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
           await saveArchive(skel, rawMsgs, state.parsed?.mediaIndex);
         },
       });
+    }
+    // Call 3: Literary, humor-aware Brandon-style Chaptered Editorial Report!
+    if (!state.skeleton.meta?.editorialReport?.chapters?.length && !ac.signal.aborted) {
+      onScanProgress?.('Writing your full chaptered report…', 93);
+      const edRep = await generateEditorialReportAI(
+        rawMsgs,
+        state.skeleton.days || [],
+        { ...state.skeleton.meta, mode: state.skeleton.meta.mode || effectiveMode },
+        { engine: eng, workerUrl: state.workerUrl, geminiKey: state.geminiKey, signal: ac.signal },
+      ).catch(() => null);
+      if (edRep && state.skeleton?.meta) {
+        state.skeleton.meta.editorialReport = edRep;
+      }
     }
     state.mirrorStatus = 'AI reading ready';
     state.cachedReportKey = '';
@@ -5194,47 +5208,106 @@ function renderQuiz() {
   `;
 }
 
-/* ---------- VIEW 6: FULL STUDIO ORACLE ---------- */
-function renderOracle() {
-  const pInfo = providerInfo();
-  const starters = ['What patterns do you see?', 'Give us a guided reflection prompt', 'How did our chat change over time?', 'What was our busiest day?', 'Who texts more?'];
-  return `
-    <div class="oracle-studio">
-      <div class="oracle-header">
-        <div class="row-between">
-          <div>
-            <h1 class="wrapped-title" style="font-size:28px;margin:0">Ask your chat</h1>
-            <div class="card-sub">${esc(pInfo.badge)} · Ask about any day, vibe shift, quote, or get a prompt to talk through.</div>
+function formatEditorialProse(text) {
+  return esc(String(text || ''))
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
+    .replace(/`([^`\n]+)`/g, '<code class="br-code-pill">$1</code>');
+}
+
+function renderEditorialBlocks(blocks = []) {
+  return (blocks || []).map((b) => {
+    if (!b) return '';
+    if (b.type === 'bubbles' && Array.isArray(b.items) && b.items.length) {
+      return `<div class="br-bubbles">${b.items.map((it) => `
+        <div class="br-bub-row ${it.isYou ? 'is-out' : 'is-in'}">
+          <div class="br-bub ${it.isYou ? 'is-out' : 'is-in'}">
+            ${!it.isYou && it.sender ? `<span class="br-bub-who">${esc(it.sender)}</span>` : ''}
+            <span>${esc(it.text)}</span>
           </div>
-          <select class="select" id="sel-persona">
-            <option value="oracle" ${state.oraclePersona === 'oracle' ? 'selected' : ''}>Chat Detective</option>
-            <option value="coach" ${state.oraclePersona === 'coach' ? 'selected' : ''}>Reflection Coach</option>
-            <option value="analyst" ${state.oraclePersona === 'analyst' ? 'selected' : ''}>Stats Nerd</option>
-            <option value="friend" ${state.oraclePersona === 'friend' ? 'selected' : ''}>Honest Friend</option>
-          </select>
+        </div>`).join('')}</div>`;
+    }
+    return `<p class="br-prose">${formatEditorialProse(b.text)}</p>`;
+  }).join('');
+}
+
+/* ---------- VIEW 6: BRANDON-STYLE CHAPTERED EDITORIAL REPORT + EMAIL/OTP ---------- */
+function renderEditorialReportTab() {
+  const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+  const s = hydrateArchive(state.skeleton, rawMsgs);
+  const rep = s?.meta?.editorialReport;
+  const activeMirror = s?.meta?.mirrorAiReport;
+  const deep = state.cachedDeepReport || null;
+  const busy = Boolean(state.editorialBusy);
+
+  if (!rep?.chapters?.length) {
+    return `
+      <div class="br-report-page">
+        <div class="br-gen-card">
+          <div class="br-chapter-badge" aria-hidden="true">🎭</div>
+          <h1 class="br-hero-title" style="text-align:center">${esc(activeMirror?.headline || `${s.meta.messageCount.toLocaleString()} Messages & Every Story Inside`)}</h1>
+          <p class="br-byline-sub" style="text-align:center;max-width:480px;margin:0 auto 20px">Turn your entire chat — the jokes, contradictions, side characters, and quiet endings — into a sharp, chaptered magazine essay.</p>
+          <div class="rgb-cta-wrap" style="max-width:340px;margin:0 auto">
+            <button type="button" class="rgb-cta-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>
+              ${busy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
+              <span>${busy ? 'Reading every chapter…' : 'Write my full report'}</span>
+            </button>
+          </div>
         </div>
-        <div class="prompt-chips">
-          ${starters.map((q) => `<button type="button" class="prompt-chip" data-ask="${esc(q)}">${esc(q)}</button>`).join('')}
+        ${renderEmailReportSection(s, activeMirror, deep)}
+      </div>`;
+  }
+
+  return `
+    <article class="br-report-page">
+      <header class="br-hero">
+        <h1 class="br-hero-title">${esc(rep.title)}</h1>
+        <div class="br-byline">
+          <div class="br-avatar" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
+              <path d="M8 34h12l6-16 8 30 7-22 5 8h10" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="br-byline-copy">
+            <strong>Afterglow</strong>
+            <span>${esc(rep.tagline || 'An AI with no filter that catches the jokes, the silence, and everything in between.')}</span>
+          </div>
         </div>
-      </div>
+        <div class="br-hero-actions">
+          <button type="button" class="br-share-btn" id="btn-share-editorial">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            <span>Share the report</span>
+          </button>
+          <button type="button" class="br-regen-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Rewriting…' : 'Rewrite'}</button>
+        </div>
+        <p class="br-privacy-line">Selected excerpts were processed by AI to write this essay. Quotes are checked verbatim against your chat.</p>
+      </header>
 
-      <div class="oracle-log" id="oracle-log">
-        ${state.oracleLog.length ? state.oracleLog.map((m) => `
-          <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
-        `).join('') : `<div class="oracle-empty">Ask anything about <strong>${esc(state.skeleton?.meta?.youName)} &amp; ${esc(state.skeleton?.meta?.partnerName)}</strong> — every answer cites real clickable dates.</div>`}
-        ${state.oracleBusy ? typingBubbleHtml('Looking through your chat') : ''}
-      </div>
+      <section class="br-section br-intro">
+        ${renderEditorialBlocks(rep.intro_blocks)}
+      </section>
 
-      ${state.pendingAiAction?.type === 'oracle' ? renderConsentBanner(pInfo) : ''}
+      ${rep.chapters.map((ch) => `
+        <section class="br-chapter reveal-card">
+          <div class="br-chapter-head">
+            <div class="br-chapter-badge" aria-hidden="true">${esc(ch.emoji || '✨')}</div>
+            <h2 class="br-chapter-title">${esc(ch.title)}</h2>
+            <div class="br-ornament" aria-hidden="true"><span></span><i>◆</i><span></span></div>
+          </div>
+          <div class="br-chapter-body">
+            ${renderEditorialBlocks(ch.blocks)}
+          </div>
+        </section>
+      `).join('')}
 
-      <form id="oracle-form" class="oracle-form">
-        <input type="text" class="input" id="oracle-input" style="flex:1" placeholder="Ask about a day, pattern, or quote..." ${state.oracleBusy ? 'disabled' : ''} />
-        ${state.oracleBusy
-          ? `<button type="button" class="btn-secondary" id="btn-cancel-oracle">Cancel</button>`
-          : `<button type="submit" class="btn-primary">Ask</button>`}
-      </form>
-    </div>
+      ${renderEmailReportSection(s, activeMirror, deep)}
+    </article>
   `;
+}
+
+/* ---------- VIEW 6 (LEGACY ORACLE DRAWER STILL LIVES IN MUSE) ---------- */
+function renderOracle() {
+  return renderEditorialReportTab();
 }
 
 /* ---------- Event Binding ---------- */
@@ -5418,6 +5491,7 @@ function bindDashboardEvents() {
       if (meta.mirrorAiReport && next?.meta) next.meta.mirrorAiReport = meta.mirrorAiReport;
       if (meta.aiExtras && next?.meta) next.meta.aiExtras = meta.aiExtras;
       if (meta.inferredLabel && next?.meta) next.meta.inferredLabel = meta.inferredLabel;
+      if (meta.editorialReport && next?.meta) next.meta.editorialReport = meta.editorialReport;
       state.skeleton = next;
     } else {
       const res = buildArchivePsychology(state.skeleton.days, [], meta.youName, meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
@@ -5922,6 +5996,40 @@ function bindDashboardEvents() {
     state.walkthroughExpanded = {};
     render();
   });
+  document.getElementById('btn-gen-editorial')?.addEventListener('click', async () => {
+    if (state.editorialBusy || !state.skeleton) return;
+    state.editorialBusy = true;
+    render();
+    try {
+      const rawMsgs = await ensureMessagesLoaded();
+      const edRep = await generateEditorialReportAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
+        engine: state.engine === 'local' ? 'auto' : (state.engine || 'auto'),
+        workerUrl: state.workerUrl || DEFAULT_WORKER_URL,
+        geminiKey: state.geminiKey,
+      });
+      if (edRep && state.skeleton?.meta) {
+        state.skeleton.meta.editorialReport = edRep;
+        await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+        showToast('Your chaptered report is ready.');
+      } else {
+        showToast('Need more text messages to write the full essay.', 'error');
+      }
+    } catch (e) {
+      showToast(e?.message || 'Could not write report right now.', 'error');
+    } finally {
+      state.editorialBusy = false;
+      render();
+    }
+  });
+  document.getElementById('btn-share-editorial')?.addEventListener('click', async () => {
+    const rep = state.skeleton?.meta?.editorialReport;
+    const url = window.location.href;
+    try {
+      if (navigator.share) await navigator.share({ title: rep?.title || 'Afterglow Report', text: rep?.tagline || '', url });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(`${rep?.title || 'Afterglow Report'}\n${url}`); showToast('Report link copied!'); }
+    } catch {}
+  });
+
   document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));
 
   // Email My Report + Colorful 6-Digit OTP + Flowing RGB Beam

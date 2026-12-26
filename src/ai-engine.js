@@ -819,6 +819,136 @@ function buildMediaOnlyDayNote(day) {
   };
 }
 
+export async function generateEditorialReportAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+  const cleanAll = (messages || []).filter((m) => isUsableConversationMessage(m) && cleanTextForPrompt(m.text, 220).length >= 3);
+  if (cleanAll.length < 4) return null;
+
+  const youName = meta?.youName || 'You';
+  const partnerName = meta?.partnerName || 'Partner';
+  const dayCount = days?.length || meta?.dayCount || 1;
+  const totalMsgs = meta?.messageCount || messages.length;
+  const youCount = messages.filter((m) => m?.sender === youName).length;
+  const partnerCount = messages.filter((m) => m?.sender === partnerName).length;
+  const startDate = meta?.startDate || days?.[0]?.date || '';
+  const endDate = meta?.endDate || days?.[days.length - 1]?.date || '';
+
+  // Sample richly across the ENTIRE timeline: opening + early + mid + energetic/funny bursts + closing days
+  const picked = [];
+  const seen = new Set();
+  const addMsg = (m) => {
+    const k = `${m.date}|${m.time}|${m.sender}|${String(m.text).slice(0, 40)}`;
+    if (seen.has(k)) return;
+    seen.add(k);
+    picked.push(m);
+  };
+  cleanAll.slice(0, 26).forEach(addMsg);
+  const midTarget = 92;
+  const buckets = Math.min(8, Math.max(1, Math.floor(cleanAll.length / 4)));
+  const per = Math.max(2, Math.floor(midTarget / buckets));
+  for (let b = 0; b < buckets; b++) {
+    const start = Math.min(cleanAll.length - 1, Math.floor((cleanAll.length * 0.1) + ((cleanAll.length * 0.72) * (b / buckets))));
+    cleanAll.slice(start, start + per).forEach(addMsg);
+  }
+  const livelyRe = /\b(?:haha+|lol+|lmao+|wtf|bro|bhai|mummy|papa|didi|bhaiya|yaar|sorry|miss|love|exam|college|hostel|block|text|call|sleep|khana|code|bhej|gussa|pagal|dream|promise|trust|always|never|birthday)\b|[😂🤣😭💀❤️🥹😱😡]/i;
+  cleanAll.filter((m) => livelyRe.test(m.text) || String(m.text).length >= 75).slice(0, 32).forEach(addMsg);
+  cleanAll.slice(-26).forEach(addMsg);
+
+  picked.sort((a, b) => `${a.date || ''} ${a.time || ''}`.localeCompare(`${b.date || ''} ${b.time || ''}`));
+  const transcript = picked
+    .slice(0, 175)
+    .map((m) => `[${m.date || ''}${m.time ? ` ${m.time}` : ''}] ${m.sender}: ${cleanTextForPrompt(m.text, 165)}`)
+    .join('\n')
+    .slice(0, 28000);
+
+  const relHint = meta?.inferredLabel || meta?.mode || 'infer honestly from the chat';
+  const prompt = [
+    `You are writing a breathtaking, brutally honest, funny, novel-quality editorial report about the real chat between "${youName}" (You) and "${partnerName}".`,
+    `Archive facts: ${totalMsgs.toLocaleString()} total messages (${youName}: ${youCount.toLocaleString()}, ${partnerName}: ${partnerCount.toLocaleString()}) across ${dayCount} active days (${startDate} to ${endDate}). Relationship hint: ${relHint}.`,
+    '',
+    'STYLE & VOICE (THIS IS EVERYTHING — READ CAREFULLY):',
+    '- Write like a brilliant, witty, deeply observant magazine essayist who ACTUALLY read the entire chat — zero robotic templates, zero corporate jargon, zero therapy-speak, zero stat recitation.',
+    '- CATCH THE HUMOR, IRONY, SARCASM, RUNNING JOKES, CONTRADICTIONS, HINGLISH SLANG, AND SIDE CHARACTERS mentioned in the messages (friends, siblings, accounts, handles, habits).',
+    '- Start at the sharpest possible hook (e.g., the ending, a hilarious running bit, an unspoken gap, or a crazy contradiction) — NEVER start with "Here is an analysis of..." or "Across X days...".',
+    '- Match the TRUE relationship faithfully:',
+    '  * Family / Mother-Son: warm, wry, affectionately funny about check-ins, hostel meals, exams, late-night sleep reminders. NEVER imply romance.',
+    '  * Best friends / Friend group: hilarious, sharp, fond roasting of their inside jokes and chaos.',
+    '  * Work / Study: witty observations on deadlines, procrastination, and quiet solidarity.',
+    '  * Romantic / Ex / Situationship: cinematic, razor-sharp, emotionally literate, candid about contradictions and shifts.',
+    '- Write LONG, vivid, effortless prose paragraphs — let the story breathe! Use inline **bold** for punchlines, *italics* for tone/emphasis, and `backticks` only for handles/accounts/exact slang keywords.',
+    '- Between paragraphs, weave exact verbatim chat bubble stacks using {"type":"bubbles","items":[{"sender":"exact name","text":"exact verbatim quote","isYou":true/false}]}. ONLY use lines copied verbatim from the transcript below. Never invent quotes, dates, or events.',
+    '- Divide the report into an opening hook (intro_blocks) PLUS 3 to 4 unforgettable named chapters (each with a fitting single emoji, a witty literary title like "The Swiss Med Student and the Pocket Boyfriend" or "Hostel Food and the 1 AM Audit", and 3-5 blocks mixing p paragraphs and bubbles receipts).',
+    '',
+    'Return ONLY valid JSON matching this exact schema:',
+    '{',
+    '  "title": "evocative editorial headline (4-8 words, e.g. 194,450 Messages and an Empty Room)",',
+    '  "tagline": "1 witty candid subtitle describing this exact report",',
+    '  "intro_blocks": [',
+    '    {"type":"p","text":"opening paragraph with **bold** and *italic* emphasis"},',
+    '    {"type":"bubbles","items":[{"sender":"exact sender","text":"verbatim line","isYou":true}]}',
+    '  ],',
+    '  "chapters": [',
+    '    {',
+    '      "emoji": "🎭",',
+    '      "title": "Memorable Literary Chapter Title",',
+    '      "blocks": [',
+    '        {"type":"p","text":"rich multi-sentence storytelling paragraph catching context and humor..."},',
+    '        {"type":"bubbles","items":[{"sender":"exact sender","text":"verbatim line","isYou":false}]}',
+    '      ]',
+    '    }',
+    '  ]',
+    '}',
+    '',
+    'TRANSCRIPT EXCERPTS:',
+    transcript,
+  ].join('\n');
+
+  const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
+  const parsed = extractJson(raw);
+  if (!parsed || typeof parsed !== 'object' || (!parsed.intro_blocks?.length && !parsed.chapters?.length)) return null;
+
+  // Verify every chat bubble verbatim against real messages so zero fabricated quotes survive
+  const norm = (t) => String(t || '').toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const hay = (messages || []).filter((m) => m && !m.isMediaOnly && m.text).map((m) => norm(m.text)).filter((s) => s.length >= 2);
+  const exists = (q) => {
+    const nq = norm(q);
+    if (nq.length < 2) return false;
+    return hay.some((h) => h === nq || h.includes(nq) || (nq.length >= 16 && nq.includes(h) && h.length >= 10));
+  };
+  const cleanBlocks = (blocks) => (Array.isArray(blocks) ? blocks : [])
+    .map((b) => {
+      if (!b || typeof b !== 'object') return null;
+      if (b.type === 'bubbles' && Array.isArray(b.items)) {
+        const kept = b.items
+          .filter((it) => it && it.text && exists(it.text))
+          .slice(0, 6)
+          .map((it) => ({
+            sender: String(it.sender || ''),
+            text: String(it.text).slice(0, 260),
+            isYou: typeof it.isYou === 'boolean' ? it.isYou : String(it.sender || '') === youName,
+          }));
+        return kept.length ? { type: 'bubbles', items: kept } : null;
+      }
+      const text = String(b.text || '').trim();
+      return text ? { type: 'p', text } : null;
+    })
+    .filter(Boolean);
+
+  return {
+    title: String(parsed.title || `${totalMsgs.toLocaleString()} Messages`).trim(),
+    tagline: String(parsed.tagline || 'An AI with no filter that reads the jokes, the silence, and everything in between.').trim(),
+    intro_blocks: cleanBlocks(parsed.intro_blocks),
+    chapters: (Array.isArray(parsed.chapters) ? parsed.chapters : [])
+      .map((ch) => ({
+        emoji: String(ch?.emoji || '✨').slice(0, 6),
+        title: String(ch?.title || 'Chapter').trim(),
+        blocks: cleanBlocks(ch?.blocks),
+      }))
+      .filter((ch) => ch.blocks.length)
+      .slice(0, 5),
+    generatedAt: new Date().toISOString(),
+  };
+}
+
 export function buildClipboardPacket(skeleton, messages = []) {
   const byDateMsgs = new Map();
   for (const m of messages || []) {
