@@ -2,10 +2,11 @@
 // Supports instant offline forensic synthesis, 3 distinct voices (mirror, warmth, coach),
 // full-timeline stratified AI packets, copy-paste JSON import, and verbatim quote verification.
 import { runPrompt, extractJson, describeProvider } from './ai-engine.js';
-import { buildDeepReport } from './deep-patterns.js';
+import { buildDeepReport } from './deep-patterns.js?v=183';
+import { summarizeConversationTopics } from './conversation-semantics.js?v=183';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
-import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js';
-import { detectChatMode } from './psych-engine.js';
+import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
+import { detectChatMode } from './psych-engine.js?v=183';
 
 export const MIRROR_REPORT_VERSION = 1;
 export const MIRROR_VOICES = ['mirror', 'warmth', 'coach'];
@@ -235,11 +236,6 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
 
   const deep = clean.length ? buildDeepReport(messages, days, { ...meta, mode, youName: A, partnerName: B || A }) : null;
 
-  const nameTokens = new Set();
-  for (const s of [A, B].filter(Boolean)) {
-    for (const p of String(s).toLocaleLowerCase().match(/[\p{L}]{2,24}/gu) || []) nameTokens.add(p);
-  }
-
   const per = {
     [A]: { count: 0, chars: 0, words: 0, starts4h: 0, reinit12h: 0, reinit24h: 0, replies: [], turns: 0, doubleTurns: 0, maxBurst: 0, questions: 0, apologies: 0, warmth: 0, friction: 0, late: 0, unansweredQ: 0 },
   };
@@ -252,9 +248,6 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
     return null;
   };
 
-  const wordCounts = new Map();
-  const bigramCounts = new Map();
-  const wordBySender = new Map();
   const dayCounts = new Map();
   const dateSet = new Set();
 
@@ -356,33 +349,6 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
       }
     }
 
-    // Track meaningful repeated words & bigrams
-    const toks = m.text.toLocaleLowerCase().match(/[\p{L}]{3,22}/gu);
-    if (toks?.length) {
-      let prevTok = '';
-      for (let k = 0; k < toks.length; k++) {
-        const tok = toks[k];
-        if (nameTokens.has(tok) || MIRROR_STOPWORDS.has(tok) || /(.)\1{3,}/u.test(tok)) {
-          prevTok = '';
-          continue;
-        }
-        if (wordCounts.has(tok) || wordCounts.size < 12000) {
-          wordCounts.set(tok, (wordCounts.get(tok) || 0) + 1);
-          let ws = wordBySender.get(tok);
-          if (!ws) { ws = { a: 0, b: 0 }; wordBySender.set(tok, ws); }
-          if (m.sender === A) ws.a++;
-          else if (!isSolo && m.sender === B) ws.b++;
-        }
-        if (prevTok && prevTok !== tok) {
-          const bi = `${prevTok} ${tok}`;
-          if (bigramCounts.has(bi) || bigramCounts.size < 8000) {
-            bigramCounts.set(bi, (bigramCounts.get(bi) || 0) + 1);
-          }
-        }
-        prevTok = tok;
-      }
-    }
-
     prev = m;
   }
 
@@ -404,22 +370,14 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
   const startAPct = isSolo ? 100 : Math.round((spA.starts4h / totalStarts) * 100);
   const startBPct = isSolo ? 0 : 100 - startAPct;
 
-  const topWords = [...wordCounts.entries()]
-    .filter(([, c]) => c >= 3)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 10)
-    .map(([word, count]) => ({
-      word,
-      count,
-      byYou: wordBySender.get(word)?.a || 0,
-      byPartner: wordBySender.get(word)?.b || 0,
-    }));
-
-  const topBigrams = [...bigramCounts.entries()]
-    .filter(([, c]) => c >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6)
-    .map(([phrase, count]) => ({ phrase, count }));
+  const themes = summarizeConversationTopics(clean, { minDays: 2 });
+  const topical = themes.length ? themes : summarizeConversationTopics(clean, { minDays: 1 });
+  // Keep the existing packet field for compatibility with saved reports.
+  const topWords = topical.map(t => ({
+    word: t.label, count: t.total, dayCount: t.dayCount,
+    byYou: t.speakers[A] || 0, byPartner: t.speakers[B] || 0
+  }));
+  const topBigrams = [];
 
   // Key turning points from days + clean messages
   const dayList = Array.isArray(days) ? days.filter((d) => d && d.date) : [];
@@ -682,7 +640,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
   const mptB = stats.burstiness.partnerMsgsPerTurn ?? 0;
   const latePct = stats.lateNightPct;
   const gapDays = stats.silenceGaps.longestDays;
-  const topW = topWords[0] || null;
+  const topW = topWords.find(t => t.dayCount >= 2) || null;
   const topBi = a.topBigrams[0] || null;
 
   // Determine clear asymmetric patterns without inventing drama
@@ -748,7 +706,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
   if (isSolo) {
     dynamicParts.push(`Across ${stats.activeDays} active days (${stats.dateRange.start} to ${stats.dateRange.end}), you logged ${stats.cleanCount.toLocaleString()} readable entries averaging ${avgChA} characters (${stats.avgWords.you} words) with a peak streak of ${stats.longestStreak} days.`);
     if (latePct >= 20) dynamicParts.push(`${latePct}% landed between 10 PM and 4 AM, where thoughts tend to run sharper and less filtered.`);
-    if (topW) dynamicParts.push(`The word "${topW.word}" resurfaced ${topW.count} times, making it the clearest recurring anchor in your notes.`);
+    if (topW) dynamicParts.push(`The subject of ${topW.word} appeared in ${topW.count} entries across ${topW.dayCount} days.`);
   } else {
     dynamicParts.push(`Between ${stats.dateRange.start} and ${stats.dateRange.end} (${stats.activeDays} active days, ${stats.longestStreak}-day peak streak), ${A} sent ${youPct}% of clean messages (${spA.count.toLocaleString()}) and ${B} sent ${partnerPct}% (${spB.count.toLocaleString()}).`);
     if (longerWriter) {
@@ -915,9 +873,9 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
       sender: ap.sender,
       quote: clipText(ap.text, 140),
     });
-  } else if (topW && topW.count >= 4) {
+  } else if (topW && topW.count >= 4 && topW.dayCount >= 2) {
     green_flags.push({
-      point: `Shared recurring thread around "${topW.word}" (${topW.count}×${!isSolo ? ` — ${A} ${topW.byYou}, ${B} ${topW.byPartner}` : ''}) gives the ${noun} continuity.`,
+      point: `The subject of ${topW.word} appeared in ${topW.count} messages across ${topW.dayCount} days${!isSolo && topW.byYou && topW.byPartner ? `, with contributions from both ${A} and ${B}` : ''}.`,
       date: turningPoints.busiestDay?.date || '',
       sender: '',
       quote: '',
@@ -1033,13 +991,13 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     });
   }
   if (topW && a.clean.length) {
-    const hit = a.clean.find((m) => m.text.toLocaleLowerCase().includes(topW.word) && msgRichnessScore(m) >= 1.5);
+    const hit = summarizeConversationTopics(a.clean, { minDays: 1 }).find(t => t.label === topW.word)?.evidence[0];
     if (hit) {
       rawReceipts.push({
         date: hit.date,
         sender: hit.sender,
         quote: clipText(hit.text, 170),
-        note: `Recurring word "${topW.word}" (${topW.count}× total).`,
+        note: `Example of the subject: ${topW.word}.`,
         count: topW.count,
       });
     }

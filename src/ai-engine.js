@@ -94,7 +94,7 @@ async function callChromeNano(prompt) {
 
 async function callDirectGemini(prompt, apiKey, signal) {
   if (!apiKey) throw new Error('No Gemini API key configured.');
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetchWithRetry(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -140,7 +140,7 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
       external: true,
       configured: Boolean(geminiKey),
       badge: geminiKey ? 'External AI · Gemini' : 'External AI · Needs key',
-      providerName: 'Google Gemini API (gemini-2.5-flash-lite)',
+      providerName: 'Google Gemini API (gemini-3.5-flash-lite)',
       destination: 'generativelanguage.googleapis.com',
       dataShared: 'Selected day summaries, counts, or relevant excerpts for this request.',
     };

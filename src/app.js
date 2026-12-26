@@ -1,8 +1,8 @@
 import { getLocalModelCapabilities } from './local-model.js?v=140';
-import { runLocalReadings } from './local-reading-runner.js?v=140';
-import { addIllustrativeStoryReading } from './story-example-reading.js?v=140';
-import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=157';
-import { buildDailySceneReading } from './reader.js?v=157';
+import { runLocalReadings } from './local-reading-runner.js?v=183';
+import { addIllustrativeStoryReading } from './story-example-reading.js?v=183';
+import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=183';
+import { buildDailySceneReading } from './reader.js?v=183';
 import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -17,8 +17,8 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=154';
-import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=149';
+} from './parser.js?v=183';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=183';
 import {
   generateAfterglowAI,
   inferMissingNamesWithAI,
@@ -27,21 +27,21 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=156';
-import { askOracle } from './oracle.js?v=140';
+} from './ai-engine.js?v=184';
+import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=169';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { buildContextModalController } from './context-viewer.js?v=169';
-import { buildDeepReport } from './deep-patterns.js?v=181';
+import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
   buildMirrorEvidencePacket,
   buildLocalMirrorReport,
   buildMirrorAiPrompt,
   generateMirrorReportAI,
   parsePastedMirrorReport,
-} from './mirror-report.js?v=181';
+} from './mirror-report.js?v=183';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -283,9 +283,10 @@ function cancelVerdictEffects() {
   if (activeSparklerStop) { activeSparklerStop(); activeSparklerStop = null; }
 }
 
+const DEFAULT_WORKER_URL = 'https://afterglow-ai-worker.afterglow-web.workers.dev';
 const persistSavedGemini = localStorage.getItem('ag_persist_gemini_key') === 'true';
 const savedEngine = localStorage.getItem('ag_engine');
-const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'local';
+const defaultEngine = savedEngine && savedEngine !== 'auto' ? savedEngine : 'auto';
 const rawSavedTheme = localStorage.getItem('ag_theme_v90');
 const initialTheme = BASE_THEME_IDS.includes(rawSavedTheme) ? rawSavedTheme : 'bubblegum';
 
@@ -312,7 +313,7 @@ const state = {
   graphRange: 'all',
   urlBusy: false,
   engine: defaultEngine,
-  workerUrl: localStorage.getItem('ag_worker_url') || '',
+  workerUrl: localStorage.getItem('ag_worker_url') || DEFAULT_WORKER_URL,
   persistGeminiKey: persistSavedGemini,
   geminiKey: (persistSavedGemini ? localStorage.getItem('ag_gemini_key') : '') || '',
   localReadingBusy: false,
@@ -481,7 +482,13 @@ function hydrateArchive(skel, rawMessages = []) {
       d.contexts ||= {};
       const prior = d.synthesis;
       Object.assign(d, buildDailySceneReading(messages, skel.meta.youName, skel.meta.partnerName, d.contexts));
-      if (prior?.source === 'local-model') d.synthesis = prior;
+      if (prior?.source === 'local-model') {
+        d.synthesis = prior;
+        d.reading = prior.summary || d.reading;
+        d.you_text = prior.perspectives?.find(p => p.sender === skel.meta.youName)?.text || d.you_text;
+        d.partner_text = prior.perspectives?.find(p => p.sender === skel.meta.partnerName)?.text || d.partner_text;
+        if (prior.takeaways?.length) d.takeaways = prior.takeaways.map(t => t.text);
+      }
     }
     skel.sceneVersion = SCENE_VERSION;
   }
@@ -1509,17 +1516,17 @@ function renderMuseDrawer() {
 }
 
 const CHAT_TYPE_CARDS = [
-  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', video: 'assets/chats/relationship.mp4?v=180', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
-  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', video: 'assets/chats/friend-group.mp4?v=180', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
-  { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', video: 'assets/chats/mum.mp4?v=180', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
-  { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', video: 'assets/chats/sibling.mp4?v=180', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
-  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', video: 'assets/chats/ex.mp4?v=180', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
-  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', video: 'assets/chats/family-group.mp4?v=180', bg: '#8fa284', fx: ['🏡', '💛', '✨'], alt: 'Family gathered around a dinner table laughing at a phone' },
-  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', video: 'assets/chats/crush.mp4?v=180', bg: '#f6bfa0', fx: ['✨', '💓', '🌸'], alt: 'Two people at separate café tables blushing over their phones' },
-  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', video: 'assets/chats/situationship.mp4?v=180', bg: '#2f3f58', fx: ['❓', '💬', '✨'], alt: 'Two people in separate beds under a giant question mark texting' },
-  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', video: 'assets/chats/best-friend.mp4?v=180', bg: '#95dfad', fx: ['✨', '🤣', '🎉'], alt: 'Two best friends in pajamas laughing hard under fairy lights' },
-  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', video: 'assets/chats/long-distance.mp4?v=180', bg: '#6f91a6', fx: ['✈️', '🌙', '💫'], alt: 'Day and night split bedrooms connected by a paper airplane' },
-  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', video: 'assets/chats/work-chat.mp4?v=180', bg: '#bcc6c9', fx: ['💬', '📌', '⚡'], alt: 'Three coworkers peeking anxiously at a phone across desks' },
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', video: 'assets/chats/relationship.mp4?v=183', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', video: 'assets/chats/friend-group.mp4?v=183', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', video: 'assets/chats/mum.mp4?v=183', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
+  { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', video: 'assets/chats/sibling.mp4?v=183', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
+  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', video: 'assets/chats/ex.mp4?v=183', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
+  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', video: 'assets/chats/family-group.mp4?v=183', bg: '#8fa284', fx: ['🏡', '💛', '✨'], alt: 'Family gathered around a dinner table laughing at a phone' },
+  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', video: 'assets/chats/crush.mp4?v=183', bg: '#f6bfa0', fx: ['✨', '💓', '🌸'], alt: 'Two people at separate café tables blushing over their phones' },
+  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', video: 'assets/chats/situationship.mp4?v=183', bg: '#2f3f58', fx: ['❓', '💬', '✨'], alt: 'Two people in separate beds under a giant question mark texting' },
+  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', video: 'assets/chats/best-friend.mp4?v=183', bg: '#95dfad', fx: ['✨', '🤣', '🎉'], alt: 'Two best friends in pajamas laughing hard under fairy lights' },
+  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', video: 'assets/chats/long-distance.mp4?v=183', bg: '#6f91a6', fx: ['✈️', '🌙', '💫'], alt: 'Day and night split bedrooms connected by a paper airplane' },
+  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', video: 'assets/chats/work-chat.mp4?v=183', bg: '#bcc6c9', fx: ['💬', '📌', '⚡'], alt: 'Three coworkers peeking anxiously at a phone across desks' },
 ];
 
 function renderChatTryCarousel() {

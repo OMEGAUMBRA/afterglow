@@ -1,8 +1,10 @@
 // Local narrative synthesis. Model output is accepted only with resolvable evidence IDs.
 // Evidence is drawn from the source messages and never authored by the model.
-import { buildDailyScenes, isMetaNoiseText, scoreMessageSubstance, FILLER_RE } from './daily-scenes.js';
+import { buildDailyScenes, isMetaNoiseText, scoreMessageSubstance, FILLER_RE } from './daily-scenes.js?v=183';
 
-export const SYNTHESIS_VERSION = 2;
+import { describeContribution } from './conversation-semantics.js?v=183';
+
+export const SYNTHESIS_VERSION = 3;
 const MAX_EVIDENCE = 16;
 const MAX_TEXT = 260;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
@@ -320,94 +322,53 @@ export function buildFallbackReading(packet) {
   }
   const takeaways = events.map(e => ({ text: describeEvent(e, byId), evidenceIds: e.evidenceIds })).filter(t => t.text);
 
-  // Flowing, elaborate journal-style story summary — ZERO raw timestamps, ZERO bullet dumps
-  let summary = '';
-  if (!allEv.length) {
-    summary = 'There were no readable text messages on this day — only media or system notices showed up in the export.';
-  } else {
-    const first = allEv[0];
-    const last = allEv[allEv.length - 1];
-    const startMood = dayPeriodLabel(first.time);
-    const endMood = dayPeriodLabel(last.time);
-    const qCount = allEv.filter(e => /[?？]/.test(e.text)).length;
-    const warmCount = allEv.filter(e => /(?:love|miss|proud|sweet|cute|thank|pyaar|yaad|khana|take care|sleep)/i.test(e.text)).length;
-    const jokeCount = allEv.filter(e => /[😂🤣💀]|(?:haha|lol|lmao|joke|funny)/i.test(e.text)).length;
-    const spanText = startMood === endMood
-      ? `during ${startMood}`
-      : `from ${startMood} into ${endMood}`;
-    const who = packet.participants.length > 1 ? packet.participants.join(' and ') : first.sender;
-    const cleanQ = (e) => {
-      const t = e.text.replace(/[“”]/g, '"').trim();
-      return `“${t}”${/[.!?？]$/.test(t) ? '' : '.'}`;
-    };
-    const topFlow = pickSubstantive(allEv, 4);
-    const opening = `${who} spent time catching up ${spanText}, easing into the kind of back-and-forth that sets its own pace.`;
-    const beat1 = topFlow[0]
-      ? `The conversation really opened up when ${topFlow[0].sender} set the tone by ${toneCue(topFlow[0].text)} — ${cleanQ(topFlow[0])}`
-      : '';
-    const beat2 = topFlow[1]
-      ? `That naturally carried the thread into the next moment, with ${topFlow[1].sender} ${toneCue(topFlow[1].text)}: ${cleanQ(topFlow[1])}`
-      : '';
-    const beat3 = topFlow[2]
-      ? `As things kept flowing, ${topFlow[2].sender} kept the energy personal by ${toneCue(topFlow[2].text)} — ${cleanQ(topFlow[2])}`
-      : '';
-    const beat4 = topFlow[3]
-      ? `Before the day wound down, ${topFlow[3].sender} left the conversation on a clear note with ${cleanQ(topFlow[3])}`
-      : '';
-    const vibeClose = warmCount >= 2 && jokeCount >= 1
-      ? 'Overall, it felt warm and genuinely playful — easy affection mixed with real banter.'
-      : warmCount >= 2
-        ? 'The tone stayed genuinely warm and caring, with both sides actually paying attention to each other.'
-        : jokeCount >= 2
-          ? 'The whole stretch ran on light teasing, laughs, and unfiltered comfort.'
-          : qCount >= 2
-            ? 'The energy stayed engaged and curious, with questions pulling the conversation forward.'
-            : endMood === 'night' || endMood === 'late night'
-              ? 'It carried comfortably into the quieter hours of the night before settling down.'
-              : 'It felt unhurried and grounded — just two people picking up right where they left off.';
-    summary = [opening, beat1, beat2, beat3, beat4, vibeClose].filter(Boolean).join(' ');
+  // Build a chronological account from actual turns. Keep unfamiliar wording
+  // intact so the reader can inspect it in its original language.
+  const describe = (e) => {
+    const paraphrase = describeContribution(e);
+    if (paraphrase) return `${paraphrase}.`;
+    const quote = e.text.replace(/[‘’]/g, "'").trim();
+    return `${e.sender} ${/[?？]$/.test(quote) ? 'asked' : 'wrote'}: “${quote}”${/[.!?？]$/.test(quote) ? '' : '.'}`;
+  };
+  const substantive = allEv.filter(e => scoreMessageSubstance(e.text) > 0 && !FILLER_RE.test(clean(e.text)));
+  const pool = substantive.length ? substantive : allEv;
+  const selectTurns = (list, limit) => {
+    if (list.length <= limit) return list;
+    const chosen = new Set([0, list.length - 1]);
+    for (let n = 1; n < limit - 1; n++) {
+      const at = Math.round(n * (list.length - 1) / (limit - 1));
+      chosen.add(at);
+    }
+    return [...chosen].sort((a, b) => a - b).map(i => list[i]);
+  };
+  const turns = selectTurns(pool, 5);
+  const sentences = [];
+  for (let i = 0; i < turns.length; i++) {
+    const current = turns[i], next = turns[i + 1];
+    const first = describeContribution(current);
+    const second = next && describeContribution(next);
+    const closeReply = next && next.sender !== current.sender &&
+      next.dayIndex === current.dayIndex + 1 && mins(next.time) - mins(current.time) <= 30;
+    const mealExchange = closeReply && /asked whether .* had eaten$/.test(first) && / said they had eaten$/.test(second);
+    const sendExchange = closeReply && / asked for .+/.test(first) && /\b(?:bhej\s+(?:denge|dunga|dungi)|bhejunga|bhejungi)\b/i.test(next.text);
+    if (mealExchange || sendExchange) {
+      const reply = sendExchange ? `${next.sender} said they would send it` : second;
+      sentences.push(`${first}, and ${reply}.`);
+      i++;
+      continue;
+    }
+    const sentence = describe(current);
+    const gap = i ? mins(current.time) - mins(turns[i - 1].time) : 0;
+    sentences.push(gap >= 60 ? `Later, ${sentence}` : sentence);
   }
-  const summaryEvidenceIds = [...new Set([...takeaways.slice(0, 3).flatMap(t => t.evidenceIds), ...pickSubstantive(allEv, 4).map(e => e.id)])].slice(0, 6);
-
-  // Elaborate per-person journal paragraphs — natural transitions, ZERO timestamps
+  const summary = sentences.length
+    ? sentences.join(' ')
+    : 'Only system notices or media appeared in the readable export for this day.';
+  const summaryEvidenceIds = turns.map(e => e.id);
   const perspectives = packet.participants.map(sender => {
-    const ownAll = allEv.filter(e => e.sender === sender);
-    if (!ownAll.length) return null;
-    const own = pickSubstantive(ownAll, 4);
-    const quoteLine = (e) => `“${e.text.replace(/[“”]/g, '"').trim()}”`;
-    const endDot = (e) => /[.!?？]$/.test(e.text.trim()) ? '' : '.';
-    const qCnt = ownAll.filter(e => /[?？]/.test(e.text)).length;
-    const first = own[0];
-    const parts = [];
-    parts.push(
-      `${sender} came into the day during ${dayPeriodLabel(first.time)}, ${toneCue(first.text)} — ${quoteLine(first)}${endDot(first)}`
-    );
-    if (own[1]) {
-      const m1 = own[1];
-      parts.push(
-        `As the exchange settled into a rhythm, ${sender} kept building on it by ${toneCue(m1.text)}, saying ${quoteLine(m1)}${endDot(m1)}`
-      );
-    }
-    if (own[2]) {
-      const m2 = own[2];
-      parts.push(
-        `Later in the conversation, ${sender} shifted slightly — ${toneCue(m2.text)} with ${quoteLine(m2)}${endDot(m2)}`
-      );
-    }
-    if (own[3]) {
-      const m3 = own[3];
-      parts.push(
-        `Toward the end of the stretch, ${sender} wrapped up their side with ${quoteLine(m3)}${endDot(m3)}`
-      );
-    }
-    if (qCnt >= 2) {
-      parts.push(`Across the day, ${sender} leaned in with ${qCnt} questions, keeping the other person talking rather than letting the thread go dry.`);
-    } else if (qCnt === 1) {
-      parts.push(`Along the way, ${sender} also checked in directly with a question to keep things moving.`);
-    } else if (ownAll.length >= 4) {
-      parts.push(`Most of ${sender}’s energy went into reacting, sharing updates, and keeping the conversation flowing naturally.`);
-    }
-    return { sender, text: parts.join(' '), evidenceIds: own.map(e => e.id) };
+    const own = selectTurns(pool.filter(e => e.sender === sender), 3);
+    if (!own.length) return null;
+    return { sender, text: own.map(describe).join(' '), evidenceIds: own.map(e => e.id) };
   }).filter(Boolean);
 
   const moments = [...new Set([...takeaways.flatMap(t => t.evidenceIds), ...pickSubstantive(allEv, 4).map(e => e.id)])].slice(0, 8).map(id => ({ id }));

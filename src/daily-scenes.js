@@ -1,6 +1,6 @@
 // Evidence-linked daily scenes. Every quotation points to an original message index.
 import { stripUrls } from './url-utils.js';
-export const SCENE_VERSION = 4;
+export const SCENE_VERSION = 5;
 const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
 const short = s => {
   const t = clean(s);
@@ -10,7 +10,10 @@ export const META_NOISE_RE = /^(?:.+?\s+sent an attachment\.?|you sent an attach
 export const FILLER_RE = /^(?:yeah?|yep|yup|nope|no+|nah+|ok(?:ay)?|k+|kk+|hm+|hmm+|ha+|haa+n?|accha|acha|theek|thik|very|same|cmon|come on|lol+|lmao+|bro|dude|bruh|fr+|tbh|omg|damn|oof|wow|nice|cool|good|great|true|fair|idk|ikr|brb|gtg|gn|gm|bye|pls|plz|ty|tnx|thanks|np|in existing|maybe|sure|right|wait|oh+|ah+|ugh+)\W*$/i;
 export function isMetaNoiseText(text) {
   const t = clean(text);
-  return !t || META_NOISE_RE.test(t) || /\bsent an attachment\.?$/i.test(t) || /^reacted\b.+\bto your message$/i.test(t);
+  return !t || META_NOISE_RE.test(t) || !stripUrls(t) ||
+    /\bsent an attachment\.?$/i.test(t) || /^reacted\b.+\bto your message$/i.test(t) ||
+    /^.+?\s+(?:liked|loved|laughed at|emphasized|disliked|questioned)\s+(?:a|an|your)\s+(?:message|story|reel|post)\.?$/i.test(t) ||
+    /^.+?\s+has invited you to join (?:a|the) (?:blend|playlist|group|jam|session|room)\b/i.test(t);
 }
 export function scoreMessageSubstance(text) {
   const t = stripUrls(clean(text));

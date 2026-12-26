@@ -49,8 +49,10 @@ const ROMANTIC_EMOJI_RE = /[❤️💕😘🥰💋😍]/u;
 export function detectChatMode(messages, youName, partnerName) {
   if (!messages?.length) return 'friends';
   const namesText = `${youName || ''} ${partnerName || ''}`;
-  const hasStrongFamilyName = FAMILY_STRONG_NAME_RE.test(namesText);
-  const hasSoftFamilyName = FAMILY_SOFT_NAME_RE.test(namesText);
+  // Generic contact labels such as Home and Bro are also used by friends.
+  const kinName = /\b(?:mom|mum|mummy|mumma|mamma|mama|maa|amma|ammi|aai|papa|pappa|appa|dad|daddy|pitaji|mataji|abbu|nani|dadi|didi|bhaiya|bhaiyya|behen|behna|bahen|sis|sister|brother|aunty|uncle|chacha|chachi|mami|mausi|bua|bhabhi)(?:ji)?\b/i;
+  const hasStrongFamilyName = kinName.test(namesText);
+  const hasSoftFamilyName = /\b(?:di|bhai|anna|akka|bhau)\b/i.test(namesText);
 
   const youCount = messages.filter((m) => m.sender === youName).length;
   const partnerCount = messages.length - youCount;
@@ -78,11 +80,17 @@ export function detectChatMode(messages, youName, partnerName) {
   let romanticStrongHits = 0;
   let romanticAmbigHits = 0;
   let romanticEmojiHits = 0;
+  let familyAddressHits = 0;
+  let directedRomanceHits = 0;
 
   for (const m of messages) {
     const t = m.text || '';
     const isFamGuard = FAMILY_AFFECTION_GUARD_RE.test(t);
     const hasFamCue = FAMILY_STRONG_CUE_RE.test(t);
+    if (/\b(?:beta|beti|mummy|mumma|papa|ammi|abbu|didi|bhaiya|behen|nani|dadi|chacha|mausi|bua)\b/i.test(t)) familyAddressHits++;
+    // Require relationship-specific language directed at the other speaker.
+    // Affection, hearts and food check-ins are common in many relationships.
+    if (/\b(?:date night|our anniversary|you(?:'re| are) my (?:love|boyfriend|girlfriend|husband|wife)|(?:kiss|cuddle) (?:you|me)|(?:love|miss) you (?:babe|baby|sweetheart|jaaneman)|(?:babe|baby|sweetheart|jaaneman)[, ]+ (?:i )?(?:love|miss) you)\b/i.test(t) && !isFamGuard) directedRomanceHits++;
     if (hasFamCue) familyStrongHits++;
     else if (FAMILY_SOFT_CUE_RE.test(t)) familySoftHits++;
     if (WORK_CUE_RE.test(t)) workHits++;
@@ -97,30 +105,17 @@ export function detectChatMode(messages, youName, partnerName) {
   // Require real romantic words (never flip a chat on hearts/emojis alone!)
   const romanticPhraseHits = romanticStrongHits * 2 + romanticAmbigHits;
 
-  // 1. Text-driven family detection (e.g. parent saved by real name)
-  if (familyStrongHits >= Math.max(2, Math.floor(total * 0.02)) && familyTotal >= romanticPhraseHits) {
-    return 'family';
-  }
+  // Repeated kinship address is useful even when a parent is saved by name.
+  if (familyAddressHits >= 2 && familyTotal >= romanticPhraseHits) return 'family';
 
-  // 2. Soft family name hints (e.g. "Rohan Bhai", "Priya Di", "Sam Bro")
-  if (hasSoftFamilyName) {
-    const strongWorkDominates = workHits >= Math.max(3, Math.floor(total * 0.08)) && familyStrongHits === 0 && workHits > familyTotal * 2;
-    const strongRomanticDominates = romanticStrongHits >= 2 && familyStrongHits === 0;
-    if (!strongWorkDominates && !strongRomanticDominates) return 'family';
-  }
+  // A nickname alone is insufficient to identify a family relationship.
+  if (hasSoftFamilyName && familyAddressHits > 0 && directedRomanceHits === 0) return 'family';
 
-  // 3. Work / study dominance (don't override parent-student chats!)
-  if (workHits >= Math.max(2, Math.floor(total * 0.03)) && workHits > romanticPhraseHits * 1.5 && familyTotal < workHits) {
-    return 'work';
-  }
+  if (workHits >= Math.max(2, Math.floor(total * 0.03)) &&
+      workHits > romanticPhraseHits * 1.5 && familyAddressHits === 0) return 'work';
 
-  // 4. Genuine romantic cues: require >= 2 phrase hits (or 1 strong romantic term + another affection cue), NEVER emojis alone
-  if (romanticStrongHits >= 1 && (romanticStrongHits >= 2 || romanticAmbigHits >= 1 || romanticEmojiHits >= 2)) {
-    return 'romantic';
-  }
-  if (romanticAmbigHits >= Math.max(2, Math.floor(total * 0.025)) && familyStrongHits === 0) {
-    return 'romantic';
-  }
+  // General affection and emojis never establish a romantic relationship.
+  if (directedRomanceHits >= 2 && familyAddressHits === 0) return 'romantic';
 
   return 'friends';
 }

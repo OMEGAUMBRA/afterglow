@@ -1,6 +1,6 @@
 // Pure local editorial report chapters (no server, no uploads, zero extra dependencies).
 import { stripUrls } from './url-utils.js';
-import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=157';
+import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
 
 const ODO_TONES = new Set(['navy', 'lavender', 'yellow', 'peach', 'coral']);
 

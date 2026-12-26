@@ -1,7 +1,8 @@
 // Deep forensic conversation pattern engine (100% local, zero external deps, O(n) single-pass).
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
-import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js';
-import { detectChatMode } from './psych-engine.js';
+import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
+import { conversationTopics, summarizeConversationTopics } from './conversation-semantics.js?v=183';
+import { detectChatMode } from './psych-engine.js?v=183';
 
 export const DEEP_PATTERNS_VERSION = 1;
 
@@ -481,6 +482,7 @@ function makePeriodAcc() {
 }
 
 export function buildDeepReport(messages = [], days = [], meta = {}) {
+  const topicCache = new Map();
   if (!Array.isArray(messages) || !messages.length) {
     return emptyReport('0 readable messages — add a chat export with conversation text to unlock pattern analysis.');
   }
@@ -528,13 +530,6 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
   const isSolo = mode === 'solo' || !B;
   const copy = modeCopy(mode);
 
-  const nameTokens = new Set();
-  for (const s of rankedSpeakers.slice(0, 8)) {
-    for (const part of String(s).toLocaleLowerCase().match(/[\p{L}]{2,24}/gu) || []) {
-      nameTokens.add(part);
-    }
-  }
-
   // Single linear pass accumulators
   const spMap = new Map();
   const getSp = (name) => {
@@ -560,7 +555,6 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
   const mid = Math.floor(total / 2);
   const periods = [makePeriodAcc(), makePeriodAcc(), makePeriodAcc()];
 
-  const wordStats = new Map(); // word -> { total, early, late, countA, countB, dayCount, lastDayIdx, dayCountA, lastDayA, dayCountB, lastDayB }
   const nightMood = new Map();
   const dayMood = new Map();
   const nightSamples = [];
@@ -786,62 +780,11 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
     if (isApol && qScore >= 0.5) pushTopCandidate(sp.apologyCandidates, { ...m, score: qScore + 1.5 }, 6);
     if ((isSoft || isApol) && qScore >= 1.5) pushTopCandidate(sp.softCandidates, { ...m, score: qScore + (isQ ? 1 : 0) }, 8);
 
-    // Tokenize once for word stats, mood maps, and rituals
-    const rawTokens = txt.toLocaleLowerCase().match(/[\p{L}]{3,24}/gu);
-    let prevTok = '';
-    let bandBigram = '';
-    if (rawTokens && rawTokens.length) {
-      const seenInMsg = new Set();
-      for (let k = 0; k < rawTokens.length; k++) {
-        const tok = rawTokens[k];
-        if (!isMeaningfulToken(tok, nameTokens)) {
-          prevTok = '';
-          continue;
-        }
-        if (prevTok && prevTok !== tok && !bandBigram) {
-          bandBigram = `${prevTok} ${tok}`;
-        }
-        prevTok = tok;
-
-        if (!seenInMsg.has(tok)) {
-          seenInMsg.add(tok);
-          let ws = wordStats.get(tok);
-          if (!ws) {
-            if (wordStats.size < MAX_TRACKED_WORDS) {
-              ws = { total: 0, early: 0, late: 0, countA: 0, countB: 0, dayCount: 0, lastDayIdx: -1, dayCountA: 0, lastDayA: -1, dayCountB: 0, lastDayB: -1 };
-              wordStats.set(tok, ws);
-            }
-          }
-          if (ws) {
-            ws.total++;
-            if (isSecondHalf) ws.late++;
-            else ws.early++;
-            if (ws.lastDayIdx !== dayIdx) {
-              ws.lastDayIdx = dayIdx;
-              ws.dayCount++;
-            }
-            if (m.sender === A) {
-              ws.countA++;
-              if (ws.lastDayA !== dayIdx) {
-                ws.lastDayA = dayIdx;
-                ws.dayCountA++;
-              }
-            } else if (m.sender === B) {
-              ws.countB++;
-              if (ws.lastDayB !== dayIdx) {
-                ws.lastDayB = dayIdx;
-                ws.dayCountB++;
-              }
-            }
-          }
-        }
-
-        if (isNight23 && (nightMood.has(tok) || nightMood.size < MAX_BAND_WORDS) && MOOD_WORD_RE.test(tok)) {
-          nightMood.set(tok, (nightMood.get(tok) || 0) + 1);
-        } else if (isDay && (dayMood.has(tok) || dayMood.size < MAX_BAND_WORDS) && MOOD_WORD_RE.test(tok)) {
-          dayMood.set(tok, (dayMood.get(tok) || 0) + 1);
-        }
-      }
+    // Mood words describe observed language. Topic anchors use whole concepts.
+    const rawTokens = txt.toLocaleLowerCase().match(/[\p{L}]{3,24}/gu) || [];
+    for (const tok of rawTokens) {
+      if (isNight23 && MOOD_WORD_RE.test(tok)) nightMood.set(tok, (nightMood.get(tok) || 0) + 1);
+      else if (isDay && MOOD_WORD_RE.test(tok)) dayMood.set(tok, (dayMood.get(tok) || 0) + 1);
     }
 
     // Time-of-day ritual bands
@@ -854,17 +797,8 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
         band.activeDays++;
       }
       if (qScore >= 2) pushTopCandidate(band.samples, { ...m, score: qScore }, 6);
-      if (rawTokens && rawTokens.length) {
-        for (let k = 0; k < rawTokens.length; k++) {
-          const tok = rawTokens[k];
-          if (!isMeaningfulToken(tok, nameTokens)) continue;
-          if (band.words.has(tok) || band.words.size < MAX_BAND_WORDS) {
-            band.words.set(tok, (band.words.get(tok) || 0) + 1);
-          }
-        }
-      }
-      if (bandBigram && (band.bigrams.has(bandBigram) || band.bigrams.size < MAX_BAND_WORDS)) {
-        band.bigrams.set(bandBigram, (band.bigrams.get(bandBigram) || 0) + 1);
+      for (const topic of conversationTopics(txt, topicCache)) {
+        band.words.set(topic, (band.words.get(topic) || 0) + 1);
       }
       break;
     }
@@ -943,54 +877,29 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
     };
   }
 
-  // Pick recurring topic (Q3) and mutual callback word (MicroPattern #8)
-  let bestTopic = null;
-  let bestTopicScore = -1;
-  let bestCallback = null;
-  let bestCallbackScore = -1;
-
-  for (const [word, ws] of wordStats) {
-    if (ws.total < 4 || ws.dayCount < 2) continue;
-    const bothHalves = ws.early >= 1 && ws.late >= 1;
-    const changeRatio = ws.early > 0 ? Math.abs(ws.late - ws.early) / ws.early : 1;
-    const topicScore = ws.dayCount * 3 + Math.min(20, ws.total * 0.6) + (bothHalves ? 4 : 0) + (changeRatio >= 0.4 ? 2.5 : 0);
-    if (topicScore > bestTopicScore) {
-      bestTopicScore = topicScore;
-      bestTopic = { word, ...ws };
-    }
-
-    if (!isSolo && ws.countA >= 2 && ws.countB >= 2 && ws.dayCount >= 3) {
-      const balance = Math.min(ws.countA, ws.countB) / Math.max(ws.countA, ws.countB);
-      const cbScore = ws.dayCount * 4 + ws.total * 0.5 + balance * 6;
-      if (cbScore > bestCallbackScore) {
-        bestCallbackScore = cbScore;
-        bestCallback = { word, ...ws };
-      }
-    }
-  }
-
-  // Fast targeted scan for best verbatim quotes containing winning words (Q3 & callback)
-  const targetWords = new Set();
-  if (bestTopic) targetWords.add(bestTopic.word);
-  if (bestCallback) targetWords.add(bestCallback.word);
-  const wordQuotes = new Map(); // word -> { early: [], late: [], byA: [], byB: [] }
-  if (targetWords.size) {
-    for (const tw of targetWords) wordQuotes.set(tw, { early: [], late: [], byA: [], byB: [] });
-    const reList = [...targetWords].map((w) => ({ w, re: new RegExp(`(?<![\\p{L}])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'iu') }));
-    for (let i = 0; i < total; i++) {
+  // Prefer concepts supported across days and speakers. Each message counts once
+  // per concept even when it contains several synonymous terms.
+  const themes = summarizeConversationTopics(clean, { cache: topicCache });
+  const asTopic = (t) => t ? {
+    word: t.label, total: t.total, dayCount: t.dayCount,
+    early: t.early, late: t.late, countA: t.speakers[A] || 0, countB: t.speakers[B] || 0,
+  } : null;
+  const bestTopic = asTopic(themes[0]);
+  const bestCallback = isSolo ? null : asTopic(themes.find(t =>
+    t.dayCount >= 3 && (t.speakers[A] || 0) >= 2 && (t.speakers[B] || 0) >= 2));
+  const wordQuotes = new Map();
+  for (const topic of [bestTopic, bestCallback].filter(Boolean)) {
+    if (wordQuotes.has(topic.word)) continue;
+    const bucket = { early: [], late: [], byA: [], byB: [] };
+    wordQuotes.set(topic.word, bucket);
+    for (let i = 0; i < clean.length; i++) {
       const m = clean[i];
-      const low = m.text.toLocaleLowerCase();
-      for (const { w, re } of reList) {
-        if (!low.includes(w) || !re.test(low)) continue;
-        const wc = countWords(m.text);
-        const sc = quoteQuality(m.text, wc, m.text.includes('?'));
-        if (sc < 0.5) continue;
-        const bucket = wordQuotes.get(w);
-        if (i < mid) pushTopCandidate(bucket.early, { ...m, score: sc }, 4);
-        else pushTopCandidate(bucket.late, { ...m, score: sc }, 4);
-        if (m.sender === A) pushTopCandidate(bucket.byA, { ...m, score: sc }, 3);
-        else if (m.sender === B) pushTopCandidate(bucket.byB, { ...m, score: sc }, 3);
-      }
+      if (!conversationTopics(m.text, topicCache).includes(topic.word)) continue;
+      const score = quoteQuality(m.text, countWords(m.text), m.text.includes('?'));
+      const candidate = { ...m, score };
+      pushTopCandidate(i < mid ? bucket.early : bucket.late, candidate, 4);
+      if (m.sender === A) pushTopCandidate(bucket.byA, candidate, 3);
+      else if (m.sender === B) pushTopCandidate(bucket.byB, candidate, 3);
     }
   }
 
@@ -1145,14 +1054,14 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
             : bestTopic.early >= bestTopic.late * 1.35
               ? 'gradually quieted down'
               : 'stayed remarkably steady';
-      prose = `"${bestTopic.word}" kept showing up across ${bestTopic.dayCount} separate days (${bestTopic.total} messages total), moving from ${bestTopic.early} mentions in the first half to ${bestTopic.late} in the second — it ${trend}.`;
+      prose = `The thread on ${bestTopic.word} appeared across ${bestTopic.dayCount} separate days in ${bestTopic.total} messages. It ${trend} (${bestTopic.early} messages in the first half and ${bestTopic.late} in the second).`;
       if (earlyQ) prose += ` Early on, ${earlyQ.sender} wrote "${inlineQuote(earlyQ.text)}".`;
       if (lateQ && lateQ.text !== earlyQ?.text) prose += ` Later in the archive, ${lateQ.sender} came back to it with "${inlineQuote(lateQ.text)}".`;
       statPill = `"${bestTopic.word}" · ${bestTopic.early} → ${bestTopic.late}`;
       ev = dedupeEvidence([evidenceItem(earlyQ), evidenceItem(lateQ)], 2);
     } else {
       const fallback = bestFrom(daySamples) || bestFrom(spA.peakCandidates);
-      prose = `No single keyword repeated heavily across enough separate days to dominate the archive — the conversation moved from topic to topic instead of circling one fixed thread.`;
+      prose = `No supported subject appeared across enough separate days to identify a recurring thread in the archive.`;
       if (fallback) prose += ` One representative note reads "${inlineQuote(fallback.text)}".`;
       statPill = 'Wide topic spread';
       ev = dedupeEvidence([evidenceItem(fallback)], 1);
@@ -1437,7 +1346,7 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
       category: 'Language',
       title: 'Inside-Word Signature',
       metric: `"${bestCallback.word}" · ${bestCallback.dayCount} days (${A} ${bestCallback.countA} / ${B} ${bestCallback.countB})`,
-      body: `Both of you kept circling back to "${bestCallback.word}" across ${bestCallback.dayCount} separate days — a shared shorthand built right into the thread.`,
+      body: `Both of you contributed to the thread on ${bestCallback.word} across ${bestCallback.dayCount} separate days. The linked messages show how each person brought it up.`,
       evidence: dedupeEvidence([evidenceItem(bestFrom(cbq?.byA)), evidenceItem(bestFrom(cbq?.byB))], 2),
     });
   }
@@ -1448,10 +1357,9 @@ export function buildDeepReport(messages = [], days = [], meta = {}) {
   const minBandCount = total >= 40 ? 4 : 3;
   for (const band of bandAcc) {
     if (band.activeDays < minBandDays || band.count < minBandCount) continue;
-    const topBi = topWordFromMap(band.bigrams, 2);
-    const topUni = topWordFromMap(band.words, 2);
-    const phrase = topBi ? topBi.word : topUni ? topUni.word : '';
-    const phraseHits = topBi ? topBi.count : topUni ? topUni.count : 0;
+    const topic = topWordFromMap(band.words, 2);
+    const phrase = topic?.word || '';
+    const phraseHits = topic?.count || 0;
     const ev = dedupeEvidence(
       band.samples.slice().sort((a, b) => b.score - a.score).map(evidenceItem),
       2

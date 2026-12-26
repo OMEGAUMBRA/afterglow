@@ -1,5 +1,6 @@
-import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=157';
-import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=157';
+import { summarizeConversationTopics } from './conversation-semantics.js?v=183';
+import { buildDailyScenes, summarizeDailyScenes } from './daily-scenes.js?v=183';
+import { buildReadingPacket, buildFallbackReading, applyReadingSynthesis } from './reading-synthesis.js?v=183';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 // Personalized 3-voice chat reading engine + Hinglish micro-topics + 6-matrix scoring + cross-day pattern detector.
 import {
@@ -11,7 +12,7 @@ import {
   STOP_WORDS,
   canonicalizeToken,
   HINGLISH_PHRASE_GLOSSES,
-} from './psych-engine.js?v=149';
+} from './psych-engine.js?v=183';
 
 const STOP = STOP_WORDS;
 
@@ -213,73 +214,13 @@ function extractDayEntities(dayMsgs) {
 }
 
 export function extractChatTopics(messages, limit = 6) {
-  const counts = new Map();
-  const surfCounts = new Map();
-  const bigramCounts = new Map();
-  let links = 0;
-  const isShort = (messages?.length || 0) <= 20;
-
-  for (const m of messages || []) {
-    if (!m || !m.text) continue;
-    if (/https?:\/\//i.test(m.text)) links++;
-    const rawWords = stripUrls(m.text).toLowerCase().match(/[a-z][a-z0-9_]{1,}/g) || [];
-    const kept = [];
-    for (const raw of rawWords) {
-      const canon = canonicalizeToken(raw);
-      const keepShort = KEEP_SHORT_TOKENS.has(raw) || KEEP_SHORT_TOKENS.has(canon);
-      if (!canon || (!keepShort && (canon.length < 3 || STOP.has(raw) || STOP.has(canon)))) {
-        kept.push(null);
-        continue;
-      }
-      // Push CANON into kept[] so "bhej paye" and "bhej paaye" merge cleanly
-      kept.push(canon);
-      if (canon.length >= 4 || keepShort) {
-        counts.set(canon, (counts.get(canon) || 0) + 1);
-        let sMap = surfCounts.get(canon);
-        if (!sMap) { sMap = new Map(); surfCounts.set(canon, sMap); }
-        sMap.set(raw, (sMap.get(raw) || 0) + 1);
-      }
-    }
-    for (let i = 0; i < kept.length - 1; i++) {
-      const a = kept[i];
-      const b = kept[i + 1];
-      if (!a || !b || a === b) continue;
-      if (a.length < 2 || b.length < 2) continue;
-      const pair = `${a} ${b}`;
-      bigramCounts.set(pair, (bigramCounts.get(pair) || 0) + 1);
-    }
-  }
-
-  const bigrams = [...bigramCounts.entries()]
-    .filter(([, c]) => c >= 2)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([word, count]) => ({ word, count }));
-
-  const unigrams = [...counts.entries()]
-    .filter(([canon, c]) => c >= 2 || (isShort && KEEP_SHORT_TOKENS.has(canon) && c >= 1))
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit * 2)
-    .map(([canon, count]) => {
-      const sMap = surfCounts.get(canon);
-      const word = sMap ? [...sMap.entries()].sort((a, b) => b[1] - a[1])[0][0] : canon;
-      return { word, count };
-    });
-
-  const topWords = [];
-  const used = new Set();
-  for (const bi of bigrams.slice(0, Math.min(2, limit))) {
-    topWords.push(bi);
-    used.add(bi.word);
-  }
-  for (const uni of unigrams) {
-    if (topWords.length >= limit) break;
-    if (used.has(uni.word)) continue;
-    if (topWords.some((t) => t.word.includes(uni.word) && t.count >= uni.count * 0.4)) continue;
-    topWords.push(uni);
-    used.add(uni.word);
-  }
-  return { topWords: topWords.slice(0, limit), bigrams, links };
+  const rows = Array.isArray(messages) ? messages : [];
+  const themes = summarizeConversationTopics(rows, { minDays: 1, limit: limit * 2 });
+  const topWords = themes.filter(t => t.total >= 2 || rows.length <= 20)
+    .slice(0, limit).map(t => ({ word: t.label, count: t.total }));
+  const bigrams = topWords.filter(t => t.word.includes(' '));
+  const links = rows.filter(m => /https?:\/\//i.test(m?.text || '')).length;
+  return { topWords, bigrams, links };
 }
 
 function pickQuotesForPerson(dayMsgs, targetSender, themeRe, limit = 2, usedTexts = new Set(), archiveCtx = null, dayIdx = 0) {
@@ -365,7 +306,7 @@ export function buildDailySceneReading(messages, youName, partnerName, contexts 
   const reading = buildFallbackReading(packet);
   Object.assign(contexts, reading.contexts);
   const applied = applyReadingSynthesis(base, reading);
-  return { ...base, synthesis: applied.synthesis };
+  return { ...applied, contexts };
 }
 
 function hasPositiveOverride(txt, phraseOverrides = {}) {
@@ -895,14 +836,24 @@ export function analyzeDayBehavior(dayMsgs, youName, partnerName, archiveAvg, co
     maxBurstLen: metrics.maxBurstLen,
   });
 
-    return {
+  const sceneReading = buildDailySceneReading(dayMsgs, youName, partnerName, contexts);
+  const story = sceneReading.synthesis;
+  const storyParts = [];
+  if (total <= 3) storyParts.push('This is a short snapshot of the messages.');
+  if (story?.summary) storyParts.push(`The day contained ${total} messages. ${story.summary}`);
+  else storyParts.push(...readingParts);
+  if (exchange) {
+    storyParts.push(`${exchange.question.sender} asked about ${displayThemeLabel(exchange.topic)} at ${exchange.question.time}; ${exchange.reply.sender}'s next message at ${exchange.reply.time} mentioned the same topic.`);
+  }
+  if (transition) storyParts.push(`The earlier messages focused more on ${displayThemeLabel(transition.early)}; after roughly ${transition.at}, ${displayThemeLabel(transition.late)} appeared more often.`);
+  return {
     score,
     tone_tag,
+    ...sceneReading,
     you_text,
     partner_text,
-    ...buildDailySceneReading(dayMsgs, youName, partnerName, contexts),
-    reading: readingParts.join(' '),
-    takeaways,
+    reading: storyParts.join(' '),
+    takeaways: story?.takeaways?.map(t => t.text) || takeaways,
     topics,
     psych,
     opener: metrics.openerName,
@@ -1182,11 +1133,11 @@ export function buildLocalArc(days, story, meta, messages = [], mode = 'friends'
 
   const summary = mode === 'solo'
     ? [
-        `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), you logged ${meta.messageCount.toLocaleString()} entries. Overall, the busiest hour across all days was ${peakHourLabel} (${peakHourCount} entries)${topWords.length ? `, with common words including ${topWords.join(', ')}` : ''}. Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} entries).`,
+        `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), you logged ${meta.messageCount.toLocaleString()} entries. Overall, the busiest hour across all days was ${peakHourLabel} (${peakHourCount} entries)${topWords.length ? `, with recurring subjects including ${topWords.join(', ')}` : ''}. Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} entries).`,
         bookAnchor,
       ].filter(Boolean).join(' ')
     : [
-        `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), ${meta.youName} (${youPct}%) and ${meta.partnerName} (${100 - youPct}%) exchanged ${meta.messageCount.toLocaleString()} messages${topWords.length ? `, with common topics including ${topWords.join(', ')}` : ''}.`,
+        `Across ${meta.dayCount} active days (${meta.startDate} to ${meta.endDate}), ${meta.youName} (${youPct}%) and ${meta.partnerName} (${100 - youPct}%) exchanged ${meta.messageCount.toLocaleString()} messages${topWords.length ? `, with recurring subjects including ${topWords.join(', ')}` : ''}.`,
         `Across all days combined, ${peakHourLabel} was the busiest hour (${peakHourCount} msgs total), while individual days peaked at their own times.`,
         `Busiest calendar day was ${busiest.date} (${busiest.total.toLocaleString()} msgs; ${best.date === busiest.date ? `day rating ${best.score}/10` : `highest day rating on ${best.date} at ${best.score}/10`}).`,
         bookAnchor,

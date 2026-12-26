@@ -52,7 +52,7 @@ function checkRateLimit(ip, limit) {
   return true;
 }
 
-async function callGemini(prompt, apiKey, model = 'gemini-2.5-flash-lite') {
+async function callGemini(prompt, apiKey, model = 'gemini-3.5-flash-lite') {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url, {
     method: 'POST',
@@ -139,7 +139,7 @@ export default {
     // Try configured providers in priority order; keep client error generic.
     if (env.GEMINI_API_KEY) {
       try {
-        const out = await callGemini(prompt, env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-2.5-flash-lite');
+        const out = await callGemini(prompt, env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
         return Response.json(out, { headers });
       } catch (e) { console.warn('Provider error:', e.message); }
     }
