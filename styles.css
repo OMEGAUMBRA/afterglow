@@ -255,10 +255,7 @@ a { color: var(--accent); }
   z-index: 0;
   transform: translate3d(0, 0, 0);
   contain: strict;
-  background:
-    radial-gradient(ellipse 68% 52% at 10% -5%, var(--aura-1), transparent 70%),
-    radial-gradient(ellipse 58% 48% at 92% 8%, var(--aura-2), transparent 68%),
-    radial-gradient(ellipse 55% 45% at 52% 102%, var(--aura-3), transparent 72%);
+  background: radial-gradient(ellipse 90% 60% at 50% -10%, var(--aura-1), transparent 68%);
   transition: opacity 0.5s ease;
 }
 
@@ -299,11 +296,8 @@ a { color: var(--accent); }
 }
 [data-theme="bubblegum"] .aura {
   background:
-    radial-gradient(ellipse 92% 86% at 50% 40%, transparent 52%, rgba(184, 188, 206, 0.30) 100%),
-    radial-gradient(46% 38% at 22% 18%, rgba(194, 221, 246, 0.56) 0%, transparent 70%),
-    radial-gradient(42% 36% at 78% 26%, rgba(220, 201, 242, 0.50) 0%, transparent 70%),
-    radial-gradient(52% 34% at 50% 88%, rgba(251, 224, 141, 0.25) 0%, transparent 72%),
-    radial-gradient(120% 80% at 50% -12%, #f1effa 0%, #fbfbfd 58%);
+    radial-gradient(110% 70% at 50% -14%, rgba(214, 224, 245, 0.38) 0%, transparent 64%),
+    linear-gradient(180deg, #f7f7fb 0%, #fbfbfd 100%);
 }
 [data-theme="bubblegum"] .theme-side-art {
   background-image: url('assets/bg-bubblegum.webp?v=228');
@@ -6143,28 +6137,18 @@ html[data-theme="cafe"] .ed-bar-track > i::before {
   0%, 100% { opacity: 1; }
   50% { opacity: 1; }
 }
-@keyframes agAuraDrift {
-  0%   { transform: translate3d(-3%, 1%, 0) scale(1); opacity: 0.85; }
-  50%  { transform: translate3d(3%, -2%, 0) scale(1.05); opacity: 1; }
-  100% { transform: translate3d(-2%, 2%, 0) scale(1.02); opacity: 0.88; }
-}
 
-/* Calm page horizon aura — dark/clean upper canvas, soft deep glow along bottom */
+/* Subtle bottom horizon wash — calm single-tone ambient glow */
 .aura::before {
   content: '';
   position: absolute;
-  inset: -8%;
+  inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 74% 50% at 50% 98%, var(--hero-flow-1), transparent 72%),
-    radial-gradient(ellipse 56% 42% at 22% 94%, var(--hero-flow-2), transparent 74%),
-    radial-gradient(ellipse 52% 40% at 82% 92%, var(--hero-flow-3), transparent 76%);
-  opacity: 0.72;
-  will-change: transform, opacity;
-  animation: agAuraDrift 42s ease-in-out infinite alternate;
+  background: radial-gradient(ellipse 80% 44% at 50% 104%, var(--hero-flow-1), transparent 70%);
+  opacity: 0.42;
 }
-[data-theme="bubblegum"] .aura::before { opacity: 0.65; }
-[data-theme="cafe"] .aura::before      { opacity: 0.88; }
+[data-theme="bubblegum"] .aura::before { opacity: 0.26; }
+[data-theme="cafe"] .aura::before      { opacity: 0.32; }
 
 /* Gallery-calm hero banners: quiet upper half, velvety horizon rising from bottom */
 .mood-hero-banner,
@@ -9305,20 +9289,16 @@ body.ag-tab-hidden .ag-wiz-bub {
 .rgb-cta-wrap::before {
   content: "";
   position: absolute;
-  left: 6%;
-  right: 6%;
+  left: 8%;
+  right: 8%;
   bottom: -4px;
-  height: 16px;
+  height: 14px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #3b82f6, #ec4899, #f59e0b, #10b981, #8b5cf6, #3b82f6);
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
+  background: var(--accent);
   filter: blur(12px);
-  opacity: 0.78;
+  opacity: 0.38;
   z-index: -1;
   pointer-events: none;
-  animation: agGradDrift 5.2s linear infinite;
-  will-change: background-position;
 }
 .rgb-cta-btn {
   position: relative;
@@ -9347,12 +9327,9 @@ body.ag-tab-hidden .ag-wiz-bub {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3.5px;
-  background: linear-gradient(90deg, #3b82f6, #ec4899, #f59e0b, #10b981, #8b5cf6, #3b82f6);
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
+  height: 2.5px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 40%, transparent), var(--accent), color-mix(in srgb, var(--accent) 40%, transparent));
   pointer-events: none;
-  animation: agGradDrift 5.2s linear infinite;
 }
 .rgb-cta-btn:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.05); }
 .rgb-cta-btn:active:not(:disabled) { transform: translateY(1px); }
@@ -9693,8 +9670,8 @@ body.ag-tab-hidden .ag-wiz-bub {
   aspect-ratio: 1;
   border-radius: 3.5px;
   background: var(--wk-heat-empty);
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), filter 0.14s ease;
-  animation: wkCellWave 0.28s cubic-bezier(0.34, 1.35, 0.64, 1) var(--d, 0ms) backwards;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.18s ease;
+  animation: wkCellWave 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards;
   will-change: transform, opacity;
 }
 .wk-cell.is-pad { background: transparent; animation: none; pointer-events: none; }
@@ -9712,9 +9689,8 @@ body.ag-tab-hidden .ag-wiz-bub {
   box-shadow: 0 0 9px var(--wk-l5-glow);
 }
 .wk-cell.lvl-5 {
-  animation:
-    wkCellWave 0.28s cubic-bezier(0.34, 1.35, 0.64, 1) var(--d, 0ms) backwards,
-    wkPeakBreath 2.6s ease-in-out calc(var(--d, 0ms) + var(--sd, 0s) + 320ms) infinite;
+  /* Static soft glow only — no infinite pulsing or live color cycling */
+  animation: wkCellWave 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards;
 }
 .wk-heat-legend {
   display: flex;
@@ -10229,7 +10205,7 @@ body.ag-tab-hidden .ag-wiz-bub {
 @keyframes wkFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wkStepOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-10px); } }
 @keyframes wkRiseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes wkCellWave { from { opacity: 0; transform: scale(0.55); } to { opacity: 1; transform: scale(1); } }
+@keyframes wkCellWave { from { opacity: 0; transform: scale(0.84); } to { opacity: 1; transform: scale(1); } }
 @keyframes wkPeakBreath {
   0%, 100% { filter: brightness(1); box-shadow: 0 0 8px rgba(255, 122, 182, 0.48), 0 0 4px rgba(255, 224, 102, 0.42); }
   50% { filter: brightness(1.18); box-shadow: 0 0 13px rgba(255, 122, 182, 0.78), 0 0 7px rgba(255, 224, 102, 0.72); }
@@ -10709,7 +10685,11 @@ body.ag-tab-hidden .ag-wiz-bub {
   position: relative;
   border: 0;
   --flow-delay: 0s;
-  --flow-colors: linear-gradient(90deg, #ef5269, #f39848, #d6c747, #48ba83, #43a9d8, #8267dc, #d65baf, #ef5269);
+  --flow-colors: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 55%, var(--border)),
+    color-mix(in srgb, var(--accent) 85%, transparent),
+    color-mix(in srgb, var(--accent-2) 62%, var(--border)),
+    color-mix(in srgb, var(--accent) 55%, var(--border)));
 }
 .view-shell[data-view="timeline"] .day-entry:nth-child(4n + 2) { --flow-delay: -2s; }
 .view-shell[data-view="timeline"] .day-entry:nth-child(4n + 3) { --flow-delay: -4s; }
@@ -11660,13 +11640,13 @@ body.ag-tab-hidden .ag-wiz-bub {
   transform: translateY(-0.5px);
 }
 
-/* 3. Calendar cube meters get live glossy gradient + soft glow */
+/* 3. Calendar cube meters keep a calm, static glowy gradient (no distracting live color cycling) */
 .cube-meter i {
-  background-image: linear-gradient(90deg, var(--cube-c) 0%, color-mix(in srgb, var(--cube-c) 65%, #ffffff) 50%, var(--cube-c) 100%);
-  background-size: 200% 100%;
-  background-repeat: repeat-x;
+  background-image: linear-gradient(90deg, var(--cube-c) 0%, color-mix(in srgb, var(--cube-c) 72%, #ffffff) 100%);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   box-shadow: 0 0 8px color-mix(in srgb, var(--cube-c) 46%, transparent);
-  animation: agBorderFlowX 6s linear infinite;
+  animation: none !important;
 }
 
 /* 4. Live dots, badges & status indicators across every tab */
@@ -13058,18 +13038,20 @@ body.ag-tab-hidden .ag-wiz-bub {
 
 /* Color-tuned palettes per card role */
 .mr-section {
-  --ring-w: 2px;
+  --ring-w: 1.5px;
   --ring-glow: var(--accent);
-  --ring-grad: linear-gradient(125deg,
-    color-mix(in srgb, var(--accent) 68%, #fff),
-    color-mix(in srgb, var(--accent-2) 60%, #fff),
-    color-mix(in srgb, var(--accent-3) 58%, #fff),
-    color-mix(in srgb, var(--accent) 68%, #fff));
+  --ring-grad: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 46%, var(--border)),
+    color-mix(in srgb, var(--border-strong) 80%, transparent),
+    color-mix(in srgb, var(--accent) 46%, var(--border)));
 }
 .mr-turning-card {
-  --ring-w: 2.25px;
+  --ring-w: 1.5px;
   --ring-glow: var(--accent);
-  --ring-grad: linear-gradient(128deg, #f472b6, #a78bfa, #60a5fa, #fbbf24, #f472b6);
+  --ring-grad: linear-gradient(135deg,
+    color-mix(in srgb, var(--accent) 70%, transparent),
+    color-mix(in srgb, var(--accent-2) 55%, transparent),
+    color-mix(in srgb, var(--accent) 70%, transparent));
 }
 .mr-flag-item {
   --ring-w: 2.25px;
@@ -13172,6 +13154,145 @@ body.ag-tab-hidden .ag-wiz-bub {
     .view-shell:not([data-view="timeline"]) .day-entry[data-tier]
   )::before {
     animation: none !important;
+  }
+}
+
+/* =====================================================================
+   v229 — Mobile Compositor & Visual Hygiene + Cohesive Editorial Report
+   Fixes diagonal/vertical white overlay seam on Android Chrome scroll,
+   hides desktop-only pet selector on mobile, and keeps Report clean.
+   ===================================================================== */
+.br-report-page {
+  max-width: 760px;
+  margin: 0 auto;
+}
+.br-hero,
+.br-intro,
+.br-chapter,
+.br-gen-card {
+  background: var(--surface-solid);
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px -22px rgba(0, 0, 0, 0.28);
+}
+[data-theme="cafe"] :is(.br-hero, .br-intro, .br-chapter, .br-gen-card) {
+  background: #1b1920;
+  border-color: rgba(246, 226, 204, 0.12);
+  box-shadow: 0 18px 42px -24px rgba(0, 0, 0, 0.65);
+}
+.br-bub.is-out {
+  background: color-mix(in srgb, var(--accent) 88%, #18141c);
+  color: var(--accent-ink, #ffffff);
+  box-shadow: none;
+}
+.br-q-chip.is-active {
+  background: var(--accent);
+  color: var(--accent-ink, #ffffff);
+  box-shadow: none;
+}
+.br-progress-bar > i {
+  background: var(--accent);
+}
+.br-avatar {
+  background: var(--accent);
+  color: var(--accent-ink, #ffffff);
+  box-shadow: none;
+}
+
+@media (max-width: 860px) {
+  /* Hide desktop-only companion pet selector (oneko is hidden on mobile) */
+  #sel-pet { display: none !important; }
+
+  /* Keep top bar cleanly opaque so scrolled layers never bleed behind it */
+  .top-dock-wrap {
+    background: var(--bg) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .top-dock {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background: var(--surface-solid) !important;
+  }
+
+  /* Kill tall preserve-3d + blended/diagonal sweeps that tear into a
+     vertical/diagonal white band in mobile Chromium / Skia compositors */
+  .verdict-tilt-frame,
+  .verdict-poster-card {
+    transform-style: flat !important;
+    transform: none !important;
+    perspective: none !important;
+    isolation: isolate;
+  }
+  .verdict-glare,
+  .verdict-foil,
+  .verdict-poster-card::before,
+  .verdict-poster-card.reveal-pop::after,
+  .verdict-poster-card.reveal-pop .verdict-foil::after,
+  .verdict-locked-card::before,
+  .view-shell.mi-handoff-sweep::after {
+    display: none !important;
+    content: none !important;
+    animation: none !important;
+  }
+
+  /* Prevent animated radial horizon overlays from creating hazy seams */
+  .aura::before,
+  .mood-hero-banner::before,
+  .mood-hero-banner::after,
+  .wrapped-poster::before,
+  .wrapped-poster::after {
+    animation: none !important;
+    will-change: auto !important;
+  }
+  .theme-side-art {
+    mix-blend-mode: normal !important;
+    opacity: 0.14 !important;
+  }
+  [data-theme="cafe"] .theme-side-art {
+    opacity: 0.08 !important;
+  }
+
+  /* Replace heavy stacked card blurs on mobile with crisp solid/tinted planes */
+  .panel,
+  .card,
+  .mr-section,
+  .mr-half-card,
+  .mr-turning-card,
+  .br-hero,
+  .br-intro,
+  .br-chapter,
+  .br-gen-card,
+  .verdict-poster-card,
+  .verdict-locked-card,
+  .day-entry {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+  .verdict-poster-card {
+    background: var(--surface-solid) !important;
+  }
+  .verdict-receipt,
+  .verdict-dyn-card,
+  .verdict-arc-card,
+  .verdict-quiet-truth,
+  .verdict-full-read {
+    background: var(--bg-2) !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Ensure zero horizontal overflow anywhere in header or Verdict */
+  .top-dock,
+  .dock-left,
+  .dock-right {
+    min-width: 0;
+  }
+  .verdict-stage,
+  .verdict-tilt-frame,
+  .verdict-poster-card {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
   }
 }
 

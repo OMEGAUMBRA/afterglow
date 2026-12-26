@@ -124,9 +124,9 @@ function buildHeatmapGrid(days) {
       const key = `${year}-${mm}-${String(day).padStart(2, '0')}`;
       const info = byDate.get(key) || { count: 0, score: null };
       const lvl = levelFor(info.count, info.score);
-      // Smooth cascade wave across months & days (~0.85s total ripple)
-      const delay = mi * 28 + (day - 1) * 10;
-      const sd = ((mi * 7 + day * 13) % 18) * 0.12;
+      // Silky left-to-right column sweep across months (matches reference recording entrance)
+      const delay = mi * 22 + (day - 1) * 14;
+      const sd = 0;
       cells.push({ lvl, date: key, count: info.count, score: info.score, delay, sd });
     }
     return { letter, cells };

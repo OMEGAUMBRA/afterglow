@@ -37,7 +37,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=211';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=232';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -303,7 +303,9 @@ const VERDICT_3D_ICONS = {
 // Live animated Google Noto WebP catalog matched to custom AI verdict titles, vibes & ambient scenes
 const VERDICT_SMART_3D = [
   { re: /ghost|vanish|disappear|left on read|ignored|phantom|silent|👻/i, url: notoAnim('1f47b'), fallback: fluent3d('Ghost', 'ghost_3d.png'), emoji: '👻', motion: 'stk-bob' },
-  { re: /heartbreak|broken|breakup|split|apart|hurt|crash|ended|💔/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), emoji: '💔', motion: 'stk-beat' },
+  { re: /\b(?:money|cash|expense|expenses|bill|bills|rent|ticket|tickets|upi|paid|pay|payment|transfer|funds|budget|rupee|dollar|kharcha|wallet|bank|owe|owed)\b|[💸💰💵₹$]/i, url: notoAnim('1f4b8'), fallback: fluent3d('Money with wings', 'money_with_wings_3d.png'), emoji: '💸', motion: 'stk-bob' },
+  { re: /\b(?:birthday|bday|cake|anniversary)\b|[🎂🧁]/i, url: notoAnim('1f382'), fallback: fluent3d('Birthday cake', 'birthday_cake_3d.png'), emoji: '🎂', motion: 'stk-wobble' },
+  { re: /\b(?:heartbreak|broken\s*heart|break[- ]?up|broke\s+up|split\s+up|drifting\s+apart|falling\s+apart|hurt|crash|ended\s+it)\b|[💔]/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), emoji: '💔', motion: 'stk-beat' },
   { re: /heal|mend|closure|moving on|recover|forgiveness|❤️‍🩹/i, url: notoAnim('2764_fe0f_200d_1fa79'), fallback: fluent3d('Mending heart', 'mending_heart_3d.png'), emoji: '❤️‍🩹', motion: 'stk-beat' },
   { re: /fire|passion|obsession|intense|burn|spicy|electric|❤️‍🔥/i, url: notoAnim('2764_fe0f_200d_1f525'), fallback: fluent3d('Heart on fire', 'heart_on_fire_3d.png'), emoji: '❤️‍🔥', motion: 'stk-beat' },
   { re: /ring|marry|wedding|forever|soulmate|endgame|wifey|husband|💍/i, url: notoAnim('1f48d'), fallback: fluent3d('Ring', 'ring_3d.png'), emoji: '💍', motion: 'stk-flicker' },
@@ -344,7 +346,7 @@ const VERDICT_SMART_3D = [
   { re: /bullseye|target|accurate|spot.?on|💯|🎯/i, url: notoAnim('1f3af'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), emoji: '🎯', motion: 'stk-flicker' },
   { re: /crown|king|queen|royalty|legend|iconic|goat|👑/i, url: notoAnim('1f451'), fallback: fluent3d('Crown', 'crown_3d.png'), emoji: '👑', motion: 'stk-wobble' },
   { re: /trophy|winner|champion|mvp|prize|best|🏆/i, url: notoAnim('1f3c6'), fallback: fluent3d('Trophy', 'trophy_3d.png'), emoji: '🏆', motion: 'stk-wobble' },
-  { re: /party|celebrat|birthday|confetti|🎉|🎊/i, url: notoAnim('1f389'), fallback: fluent3d('Party popper', 'party_popper_3d.png'), emoji: '🎉', motion: 'stk-wobble' },
+  { re: /\b(?:party|celebrat\w*|confetti)\b|[🎉🎊]/i, url: notoAnim('1f389'), fallback: fluent3d('Party popper', 'party_popper_3d.png'), emoji: '🎉', motion: 'stk-wobble' },
   { re: /cool|chill|unbother|swag|😎/i, url: notoAnim('1f60e'), fallback: fluent3d('Smiling face with sunglasses', 'smiling_face_with_sunglasses_3d.png'), emoji: '😎', motion: 'stk-wobble' },
   { re: /melt|awkward|overwhelm|cringe|embarrass|🫠/i, url: notoAnim('1fae0'), fallback: fluent3d('Melting face', 'melting_face_3d.png'), emoji: '🫠', motion: 'stk-bob' },
   { re: /salute|respect|loyal|brother|bro|🫡/i, url: notoAnim('1fae1'), fallback: fluent3d('Saluting face', 'saluting_face_3d.png'), emoji: '🫡', motion: 'stk-wobble' },
@@ -456,39 +458,50 @@ function verdictCornerStickersHtml(verdictObj = null, theme = state.theme) {
 
 // Live animated Google Noto WebP stickers for Report chapter headings (with static Fluent 3D fallback)
 const CHAPTER_3D_MAP = [
-  { re: /yarn|thread|knot|tangle|web|string|mess|twist|story|loop|🧶/i, url: notoAnim('1f4ab'), fallback: fluent3d('Yarn', 'yarn_3d.png'), motion: 'stk-spin-slow' },
-  { re: /clock|alarm|time|late|wait|delay|hour|minute|schedule|⏰|🕒|⌚/i, url: notoAnim('23f0'), fallback: fluent3d('Alarm clock', 'alarm_clock_3d.png'), motion: 'stk-wobble' },
-  { re: /hourglass|slow|fade|patien|forever|countdown|endless|pending|⏳|⌛/i, url: notoAnim('23f3'), fallback: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png'), motion: 'stk-wobble' },
-  { re: /moon|night|sleep|3\s*am|2\s*am|midnight|insomnia|late-night|🌙|😴/i, url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), motion: 'stk-bob' },
-  { re: /mask|theater|drama|lie|fake|act|pretend|persona|stage|secret|🎭/i, url: notoAnim('1f440'), fallback: fluent3d('Performing arts', 'performing_arts_3d.png'), motion: 'stk-wobble' },
-  { re: /fire|fight|burn|chaos|wild|explosion|hot|intense|roast|🔥/i, url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), motion: 'stk-flicker' },
-  { re: /broken|break|split|end|goodbye|hurt|apart|crash|💔/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), motion: 'stk-beat' },
-  { re: /heart|love|crush|romance|miss|obsession|passion|feel|❤️|💕|💗|💘|💖/i, url: notoAnim('2764_fe0f_200d_1f525'), fallback: fluent3d('Heart on fire', 'heart_on_fire_3d.png'), motion: 'stk-beat' },
-  { re: /lock|block|vanish|ghost|silent|silence|closed|door|trust|🔒|🔐|🚪/i, url: notoAnim('1f47b'), fallback: fluent3d('Locked', 'locked_3d.png'), motion: 'stk-bob' },
-  { re: /key|unlock|truth|reveal|clue|answer|honest|open|🔑|🗝/i, url: notoAnim('1f4a1'), fallback: fluent3d('Key', 'key_3d.png'), motion: 'stk-flicker' },
-  { re: /phone|call|text|whatsapp|app|screen|chat|dm|mobile|account|burner|📱|☎️/i, url: notoAnim('1f4ab'), fallback: fluent3d('Mobile phone', 'mobile_phone_3d.png'), motion: 'stk-spin-slow' },
-  { re: /speech|talk|word|say|quote|reply|message|convo|💬|💭|🗨/i, url: notoAnim('1f48c'), fallback: fluent3d('Speech balloon', 'speech_balloon_3d.png'), motion: 'stk-bob' },
-  { re: /book|exam|study|college|class|note|viva|school|📚|📖|📝/i, url: notoAnim('1f4da'), fallback: fluent3d('Books', 'books_3d.png'), motion: 'stk-bob' },
-  { re: /work|project|code|laptop|deadline|build|job|office|💻|💼/i, url: notoAnim('1f680'), fallback: fluent3d('Laptop', 'laptop_3d.png'), motion: 'stk-bob' },
-  { re: /chai|coffee|tea|cafe|morning|mug|☕|🍵/i, url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), motion: 'stk-wobble' },
-  { re: /food|khana|dinner|eat|paneer|hostel|cook|meal|hungry|🍲|🍛|🍕|🍜/i, url: notoAnim('1f35c'), fallback: fluent3d('Pot of food', 'pot_of_food_3d.png'), motion: 'stk-wobble' },
-  { re: /laugh|funny|joke|meme|reel|lol|humor|sarcasm|😂|🤣|😆/i, url: notoAnim('1f602'), fallback: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), motion: 'stk-wobble' },
-  { re: /music|song|spotify|playlist|blend|vibe|🎵|🎶|🎧/i, url: notoAnim('1f3b6'), fallback: fluent3d('Musical notes', 'musical_notes_3d.png'), motion: 'stk-bob' },
-  { re: /gift|birthday|party|celebrat|wish|present|🎁|🎉|🎂/i, url: notoAnim('1f381'), fallback: fluent3d('Wrapped gift', 'wrapped_gift_3d.png'), motion: 'stk-wobble' },
-  { re: /movie|film|scene|cinema|show|episode|plot|🎬|🍿/i, url: notoAnim('1f37f'), fallback: fluent3d('Clapper board', 'clapper_board_3d.png'), motion: 'stk-wobble' },
-  { re: /map|trip|travel|distance|city|country|timezone|world|home|🗺|✈️|🏡/i, url: notoAnim('1f308'), fallback: fluent3d('World map', 'world_map_3d.png'), motion: 'stk-bob' },
-  { re: /friend|team|squad|trust|promise|bond|support|rescue|hand|🤝/i, url: notoAnim('1f91d'), fallback: fluent3d('Handshake', 'handshake_3d.png'), motion: 'stk-wobble' },
-  { re: /star|spark|bright|magic|dream|hope|🌟|⭐/i, url: notoAnim('1f31f'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), motion: 'stk-flicker' },
-  { re: /mail|letter|email|send|envelope|📩|✉️/i, url: notoAnim('1f48c'), fallback: fluent3d('Envelope with arrow', 'envelope_with_arrow_3d.png'), motion: 'stk-beat' },
+  // Money / finance first so "never-ending money" never falls into breakup/end/heart
+  { re: /\b(?:money|cash|expense|expenses|bill|bills|rent|ticket|tickets|upi|paytm|gpay|phonepe|paid|pay|payment|payments|transfer|transfers|fund|funds|budget|salary|debt|owe|owed|lend|loan|split|spend|spending|spent|cost|price|rupee|rupees|dollar|dollars|bucks|paisa|paise|kharcha|wallet|bank|refund|balance|due|pending\s+funds|finances?|financial)\b|[💸💰💵🤑₹$€£]/i, url: notoAnim('1f4b8'), fallback: fluent3d('Money with wings', 'money_with_wings_3d.png'), motion: 'stk-bob' },
+  // Birthday / cake distinct from gift and party
+  { re: /\b(?:birthday|bday|b-day|cake|candles?|wish\s+you\s+a\s+happy|anniversary)\b|[🎂🧁]/i, url: notoAnim('1f382'), fallback: fluent3d('Birthday cake', 'birthday_cake_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:gift|gifts|present|presents|surprise|unbox)\b|[🎁]/i, url: notoAnim('1f381'), fallback: fluent3d('Wrapped gift', 'wrapped_gift_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:party|celebrat\w*|confetti|toast|cheers|festiv\w*|diwali|holi|eid|christmas|new\s+year)\b|[🎉🎊🥳]/i, url: notoAnim('1f389'), fallback: fluent3d('Party popper', 'party_popper_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:travel\w*|trip|trips|flight|flights|airport|train|road\s*trip|drive|vacation|holiday|city|country|distance|timezone|abroad|luggage|map)\b|[✈️🛫🌍🗺️]/i, url: notoAnim('2708_fe0f'), fallback: fluent3d('Airplane', 'airplane_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:food|khana|dinner|lunch|breakfast|eat|eating|ate|paneer|hostel|cook|cooking|meal|hungry|pizza|pasta|maggi|biryani|snack|restaurant|treat)\b|[🍲🍛🍕🍜🍽️]/i, url: notoAnim('1f35c'), fallback: fluent3d('Steaming bowl', 'steaming_bowl_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:chai|coffee|tea|cafe|café|latte|matcha|espresso|morning|mug)\b|[☕🍵]/i, url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:moon|night|nights|sleep|sleeping|asleep|insomnia|midnight|late[- ]night|3\s*am|2\s*am|4\s*am|1\s*am|awake)\b|[🌙😴🌃]/i, url: notoAnim('1f319'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:clock|alarm|time|timing|late|wait|waiting|delay|delays|hour|hours|minute|minutes|schedule|deadline|overdue)\b|[⏰🕒⌚]/i, url: notoAnim('23f0'), fallback: fluent3d('Alarm clock', 'alarm_clock_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:hourglass|slow|fade|fading|patient|patience|countdown|endless|waiting\s+game)\b|[⏳⌛]/i, url: notoAnim('23f3'), fallback: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:loop|loops|cycle|cycles|repeat|repeating|pattern|patterns|habit|habits|routine|ritual)\b|[🔁🔄]/i, url: notoAnim('1f504'), fallback: fluent3d('Counterclockwise arrows button', 'counterclockwise_arrows_button_3d.png'), motion: 'stk-spin-slow' },
+  { re: /\b(?:yarn|thread|knot|tangle|tangled|web|string|mess|messy|twist|twisted)\b|[🧶]/i, url: notoAnim('1f9f6'), fallback: fluent3d('Yarn', 'yarn_3d.png'), motion: 'stk-spin-slow' },
+  { re: /\b(?:heartbreak|broken\s*heart|break[- ]?up|broke\s+up|split\s+up|goodbye|farewell|falling\s+apart|drifting\s+apart|walked\s+away|ended\s+it|hurt|ache)\b|[💔]/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), motion: 'stk-beat' },
+  { re: /\b(?:fight|fights|fighting|argu\w*|conflict|tension|heated|flame|roast|intense|clash|explod\w*|burn|burning)\b|[🔥]/i, url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), motion: 'stk-flicker' },
+  { re: /\b(?:mask|masks|theater|theatre|drama|dramatic|pretend|persona|stage|secret|secrets|acting|double\s+life)\b|[🎭]/i, url: notoAnim('1f3ad'), fallback: fluent3d('Performing arts', 'performing_arts_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:ghost|ghosted|ghosting|vanish|vanished|disappear\w*|silent|silence|unseen|read\s+receipt|left\s+on\s+read)\b|[👻]/i, url: notoAnim('1f47b'), fallback: fluent3d('Ghost', 'ghost_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:lock|locked|block|blocked|boundary|boundaries|closed|guard|guarded|trust|safe|privacy|private)\b|[🔒🔐]/i, url: notoAnim('1f512'), fallback: fluent3d('Locked', 'locked_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:key|keys|unlock|truth|reveal|clue|clues|answer|honest|honesty|open\s+up|real\s+talk)\b|[🔑🗝️]/i, url: notoAnim('1f511'), fallback: fluent3d('Key', 'key_3d.png'), motion: 'stk-flicker' },
+  { re: /\b(?:laugh|laughs|laughing|funny|joke|jokes|meme|memes|reel|reels|lol|humor|humour|sarcasm|banter|comedy|teas\w*)\b|[😂🤣😆]/i, url: notoAnim('1f602'), fallback: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:music|song|songs|spotify|playlist|blend|lyric|lyrics|concert|sing|singing)\b|[🎵🎶🎧]/i, url: notoAnim('1f3b6'), fallback: fluent3d('Musical notes', 'musical_notes_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:movie|movies|film|films|cinema|show|shows|series|episode|netflix|watch\s+party|plot|scene|scenes)\b|[🎬🍿]/i, url: notoAnim('1f37f'), fallback: fluent3d('Popcorn', 'popcorn_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:book|books|exam|exams|study|studying|college|school|class|classes|notes|viva|homework|test|tests|revision)\b|[📚📖📝]/i, url: notoAnim('1f4da'), fallback: fluent3d('Books', 'books_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:work|working|project|projects|code|coding|laptop|build|building|job|office|career|startup|meeting)\b|[💻💼]/i, url: notoAnim('1f4bb'), fallback: fluent3d('Laptop', 'laptop_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:phone|call|calls|calling|voice\s+note|facetime|video\s+call|screen|whatsapp|instagram|telegram|dm|dms|app|burner)\b|[📱☎️📞]/i, url: notoAnim('1f4f1'), fallback: fluent3d('Mobile phone', 'mobile_phone_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:family|home|mom|mum|mother|dad|father|sister|brother|sibling|parents?|ghar|beta|beti|household)\b|[🏡🏠]/i, url: notoAnim('1f3e1'), fallback: fluent3d('House with garden', 'house_with_garden_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:friend|friends|bestie|besties|squad|team|crew|trust|promise|promises|bond|support|rescue|repair|makeup|sorry|apolog\w*)\b|[🤝]/i, url: notoAnim('1f91d'), fallback: fluent3d('Handshake', 'handshake_3d.png'), motion: 'stk-wobble' },
+  { re: /\b(?:mail|letter|letters|email|emails|envelope|note)\b|[📩✉️]/i, url: notoAnim('1f4e9'), fallback: fluent3d('Envelope with arrow', 'envelope_with_arrow_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:speech|talk|talking|words?|say|saying|quote|quotes|reply|replies|message|messages|convo|conversation|chat|chats|text|texts|texting)\b|[💬💭🗨️]/i, url: notoAnim('1f4ac'), fallback: fluent3d('Speech balloon', 'speech_balloon_3d.png'), motion: 'stk-bob' },
+  { re: /\b(?:heart|love|loving|crush|romance|romantic|affection|miss\s+you|missing|obsession|passion|adore|sweetheart|care|caring|warmth|feeling|feelings)\b|[❤️💕💗💘💖💞🥰😍]/i, url: notoAnim('2764_fe0f'), fallback: fluent3d('Red heart', 'red_heart_3d.png'), motion: 'stk-beat' },
+  { re: /\b(?:star|stars|spark|magic|dream|dreams|hope|bright|future|wish|wishes|glow)\b|[🌟⭐✨]/i, url: notoAnim('1f31f'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), motion: 'stk-flicker' },
 ];
 
 function chapter3dStickerHtml(emoji = '✨', title = '') {
-  const hay = `${emoji || ''} ${title || ''}`;
-  const hit = CHAPTER_3D_MAP.find((item) => item.re.test(hay));
+  // Always match the chapter TITLE first so a generic AI emoji (like ❤️) never overrides e.g. Birthday or Money
+  const titleText = String(title || '').trim();
+  const emojiText = String(emoji || '').trim();
+  const hit = (titleText && CHAPTER_3D_MAP.find((item) => item.re.test(titleText)))
+    || (emojiText && CHAPTER_3D_MAP.find((item) => item.re.test(emojiText)));
   const url = hit ? hit.url : notoAnim('2728');
   const fallback = hit ? hit.fallback : fluent3d('Sparkles', 'sparkles_3d.png');
   const motion = hit ? hit.motion : 'stk-spin-slow';
-  const emo = esc(emoji || '✨');
+  const emo = esc(emojiText || '✨');
   return `<img class="br-chapter-sticker ${motion}" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-src="${esc(fallback)}" data-fallback-cls="br-chapter-sticker-fallback" data-fallback-emoji="${emo}" />`;
 }
 
@@ -3332,75 +3345,6 @@ function renderAiPanel() {
   `;
 }
 
-function renderAiPanelLegacyUnused() {
-  const s = state.skeleton;
-  const pInfo = providerInfo();
-  const enrichedCount = s.days.filter((d) => d.aiEnriched).length;
-  const statusLine = state.aiStatus || (enrichedCount
-    ? `${enrichedCount} of ${s.days.length} days refreshed with AI · ${pInfo.badge}`
-    : `${pInfo.badge} · AI summaries are off unless you turn them on`);
-  return `
-    <div class="ai-bar">
-      <div class="row-gap" style="min-width:0">
-        <span class="ai-dot" aria-hidden="true"></span>
-        <span class="card-sub" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(statusLine)}</span>
-      </div>
-      <div class="row-gap">
-        <button type="button" class="btn-ghost" id="btn-ai-cfg" style="padding:5px 11px;font-size:12px">AI &amp; privacy</button>
-        ${state.aiBusy
-          ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>`
-          : `<button type="button" class="btn-primary" id="btn-run-ai" style="padding:5px 12px;font-size:12px">✦ Upgrade with AI (₹0)</button>`}
-      </div>
-      ${state.aiBusy || state.aiPct > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
-      ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
-      ${state.showAiSettings ? `
-        <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:12px">
-          <div class="row-gap">
-            <label class="mono" style="min-width:110px">AI option</label>
-            <select class="select" id="sel-engine" style="max-width:340px">
-              <option value="local" ${state.engine === 'local' ? 'selected' : ''}>On this device only (default · private)</option>
-              <option value="auto" ${state.engine === 'auto' ? 'selected' : ''}>Auto free tier (Worker → Gemini → Chrome AI)</option>
-              <option value="gemini" ${state.engine === 'gemini' ? 'selected' : ''}>Google Gemini 2.5 Flash-Lite (free key)</option>
-              <option value="nano" ${state.engine === 'nano' ? 'selected' : ''}>Built-in Chrome AI (on-device · private)</option>
-              <option value="worker" ${state.engine === 'worker' ? 'selected' : ''}>Your Cloudflare Worker (Gemini + Groq + OR)</option>
-            </select>
-          </div>
-          <div class="card-sub" style="font-size:12px">Currently using: <strong>${esc(pInfo.destination)}</strong> — ${esc(pInfo.dataShared)} <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" style="font-weight:700;margin-left:4px">Get a free Gemini key (no card) ↗</a></div>
-          <div class="card-sub" style="font-size:11.5px;opacity:.82">No analytics, heatmaps, or session replay. If you are under 18, please use external AI providers only with parent or guardian consent.</div>
-          <div style="display:grid;gap:6px">
-            <div class="row-gap">
-              <label class="mono" style="min-width:110px">Gemini key</label>
-              <input class="input" id="inp-gemini" type="password" style="flex:1;min-width:180px" placeholder="Optional key (clears when tab closes)" value="${esc(state.geminiKey)}" />
-              ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button type="button" class="btn-xs" id="btn-clear-gemini">Clear key</button>` : ''}
-            </div>
-            <label class="card-sub" style="display:flex;align-items:center;gap:8px;font-size:12px;cursor:pointer">
-              <input type="checkbox" id="chk-persist-gemini" ${state.persistGeminiKey ? 'checked' : ''} />
-              Keep this key saved on this device (unchecked = forgotten when you close this tab)
-            </label>
-          </div>
-          <div class="row-gap">
-            <label class="mono" style="min-width:110px">Server link</label>
-            <input class="input" id="inp-worker" style="flex:1;min-width:180px" placeholder="Optional custom server link" value="${esc(state.workerUrl)}" />
-          </div>
-          <div class="row-gap">
-            <button type="button" class="btn-ghost" id="btn-copy-json">${state.showClipboardModal ? 'Hide' : 'Use'} manual copy &amp; paste (no key needed)</button>
-          </div>
-        </div>
-      ` : ''}
-      ${state.showClipboardModal ? `
-        <div style="width:100%;margin-top:8px;padding-top:12px;border-top:1px solid var(--border);display:grid;gap:10px">
-          <div class="card-sub">Copy the prompt manually, inspect it before pasting elsewhere, then paste the JSON reply below.</div>
-          <div class="row-gap">
-            <button type="button" class="btn-secondary" id="btn-copy-packet">Copy prompt</button>
-            <button type="button" class="btn-primary" id="btn-apply-json">Apply reply</button>
-          </div>
-          <textarea class="textarea" id="txt-paste-json" rows="4" placeholder="Paste the reply here..."></textarea>
-        </div>
-      ` : ''}
-    </div>
-  `;
-}
-
 async function hydrateLazyPhotos(container) {
   const media = state.parsed?.mediaIndex;
   if (!media) return;
@@ -4264,47 +4208,6 @@ function renderMirrorReportSection(mirror, s) {
         ` : ''}
       </div>
 
-      <div class="mr-ai-bar">
-        <div class="mr-ai-copy">
-          <strong>${isExternal ? 'Deep AI Mirror ready' : 'Want an even sharper AI read? (₹0)'}</strong>
-          <span>${state.mirrorStatus ? esc(state.mirrorStatus) : esc(hasKeyOrWorker ? `Ready via ${pInfo.providerName} · stratified full-timeline packet` : 'Use a free Google AI Studio key OR copy prompt into ChatGPT / Claude / Gemini.')}</span>
-        </div>
-        <div class="mr-ai-actions">
-          ${state.mirrorBusy
-            ? `<button type="button" class="btn-secondary" id="btn-mirror-cancel">Cancel</button>`
-            : `<button type="button" class="btn-primary" id="btn-mirror-run-ai">✦ Run Deep AI Mirror</button>`}
-          <button type="button" class="btn-secondary" id="btn-mirror-setup">${state.mirrorSetupOpen ? 'Hide options' : 'Free AI / Copy prompt'}</button>
-          ${isExternal ? `<button type="button" class="btn-ghost" id="btn-mirror-reset-local">Offline version</button>` : ''}
-        </div>
-      </div>
-
-      ${state.mirrorSetupOpen ? `
-        <div class="mr-setup-drawer">
-          <div class="mr-setup-grid">
-            <div class="mr-setup-pane">
-              <div class="mr-setup-kicker">Option 1 · Free Gemini API Key</div>
-              <p class="card-sub">Paste your free key from <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio ↗</a> (no card). Runs directly from your browser — zero Afterglow server.</p>
-              <div class="row-gap" style="margin-top:8px">
-                <input class="input" id="inp-mirror-gemini" type="password" style="flex:1;min-width:170px" placeholder="AIza… (clears on tab close)" value="${esc(state.geminiKey)}" autocomplete="off" />
-                ${(state.geminiKey || localStorage.getItem('ag_gemini_key')) ? `<button type="button" class="btn-xs" id="btn-mirror-clear-gemini">Clear</button>` : ''}
-              </div>
-              <label class="mr-persist-lbl">
-                <input type="checkbox" id="chk-mirror-persist-gemini" ${state.persistGeminiKey ? 'checked' : ''} />
-                Keep key saved on this device (unchecked = forgotten when tab closes)
-              </label>
-            </div>
-            <div class="mr-setup-pane">
-              <div class="mr-setup-kicker">Option 2 · Zero-key Copy &amp; Paste</div>
-              <p class="card-sub">Copy the stratified prompt into free ChatGPT, Claude, or Gemini — then paste the JSON reply back. Quotes are auto-verified and hallucinations dropped.</p>
-              <div class="row-gap" style="margin-top:8px">
-                <button type="button" class="btn-secondary" id="btn-mirror-copy-prompt">Copy ${esc(voiceLabels[voice][0])} prompt</button>
-                <button type="button" class="btn-primary" id="btn-mirror-apply-json">Apply JSON reply</button>
-              </div>
-              <textarea class="textarea mr-textarea" id="txt-mirror-paste-json" rows="4" placeholder="Paste JSON reply here (fenced JSON blocks work too)…"></textarea>
-            </div>
-          </div>
-        </div>
-      ` : ''}
     </section>
   `;
 }
@@ -4365,7 +4268,6 @@ function renderEmailReportSection(s, activeMirror, deep) {
         ${state.mailStatus ? `<p class="mail-status-note${noteCls}">${esc(state.mailStatus)}</p>` : ''}
         ${state.mailUnconfigured ? `
           <div class="mail-demo-actions">
-            <button type="button" class="btn-secondary" id="btn-mail-preview-otp" style="padding:7px 14px;font-size:12.5px">Preview OTP animation</button>
             <button type="button" class="btn-ghost" id="btn-mail-dl-html" style="padding:7px 14px;font-size:12.5px">Download HTML report</button>
           </div>
         ` : ''}
@@ -5497,7 +5399,7 @@ function renderVerdict() {
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
               : `<button type="button" class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
-            <button type="button" class="btn-xs" id="btn-reveal-verdict">Re-spin AI</button>
+            <button type="button" class="btn-xs" id="btn-reveal-verdict">Re-spin</button>
             <button type="button" class="btn-xs" id="btn-hide-verdict">Hide</button>
           </div>
         </div>
@@ -6269,70 +6171,6 @@ function bindDashboardEvents() {
   });
   appEl.querySelectorAll('[data-month]').forEach((btn) => { btn.onclick = () => { state.monthFilter = btn.dataset.month; render(); }; });
 
-  // AI settings & polish
-  document.getElementById('btn-ai-cfg')?.addEventListener('click', () => { state.showAiSettings = !state.showAiSettings; render(); });
-  document.getElementById('btn-copy-json')?.addEventListener('click', () => { state.showClipboardModal = !state.showClipboardModal; render(); });
-  document.getElementById('sel-engine')?.addEventListener('change', (e) => {
-    state.engine = e.target.value;
-    state.pendingAiAction = null;
-    localStorage.setItem('ag_engine', state.engine);
-    render();
-  });
-  document.getElementById('inp-worker')?.addEventListener('change', (e) => {
-    const raw = e.target.value.trim();
-    if (raw) {
-      try {
-        state.workerUrl = validateWorkerUrl(raw);
-      } catch (err) {
-        showToast(err.message, 'error');
-        e.target.value = state.workerUrl;
-        return;
-      }
-    } else {
-      state.workerUrl = '';
-    }
-    localStorage.setItem('ag_worker_url', state.workerUrl);
-    render();
-  });
-  document.getElementById('inp-gemini')?.addEventListener('change', (e) => {
-    state.geminiKey = e.target.value.trim();
-    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
-    else localStorage.removeItem('ag_gemini_key');
-    render();
-  });
-  document.getElementById('chk-persist-gemini')?.addEventListener('change', (e) => {
-    state.persistGeminiKey = e.target.checked;
-    localStorage.setItem('ag_persist_gemini_key', state.persistGeminiKey ? 'true' : 'false');
-    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
-    else localStorage.removeItem('ag_gemini_key');
-    render();
-  });
-  document.getElementById('btn-clear-gemini')?.addEventListener('click', () => {
-    state.geminiKey = '';
-    state.persistGeminiKey = false;
-    localStorage.removeItem('ag_gemini_key');
-    localStorage.removeItem('ag_persist_gemini_key');
-    render();
-  });
-  document.getElementById('btn-copy-packet')?.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(buildClipboardPacket(state.skeleton));
-    state.aiStatus = 'Prompt copied to clipboard.';
-    render();
-  });
-  document.getElementById('btn-apply-json')?.addEventListener('click', () => {
-    try {
-      const raw = document.getElementById('txt-paste-json').value;
-      const arr = extractJson(raw);
-      const n = applyAiDayReadings(state.skeleton, Array.isArray(arr) ? arr : [arr]);
-      saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex);
-      state.aiStatus = `Updated ${n} day(s).`;
-      state.showClipboardModal = false;
-      render();
-    } catch (err) {
-      alert(err.message);
-    }
-  });
-
   const executeAiPolish = async (useLocalFallback = false) => {
     state.pendingAiAction = null;
     if (useLocalFallback) {
@@ -6445,106 +6283,6 @@ function bindDashboardEvents() {
     state.mirrorStatus = 'Off-chat context cleared.';
     render();
     try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
-  });
-  document.getElementById('btn-mirror-setup')?.addEventListener('click', () => {
-    state.mirrorSetupOpen = !state.mirrorSetupOpen;
-    render();
-  });
-  document.getElementById('btn-mirror-reset-local')?.addEventListener('click', async () => {
-    if (state.skeleton?.meta) delete state.skeleton.meta.mirrorAiReport;
-    state.mirrorStatus = 'Switched back to offline forensic Mirror.';
-    render();
-    try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
-  });
-  document.getElementById('inp-mirror-gemini')?.addEventListener('change', (e) => {
-    state.geminiKey = e.target.value.trim();
-    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
-    else localStorage.removeItem('ag_gemini_key');
-    render();
-  });
-  document.getElementById('chk-mirror-persist-gemini')?.addEventListener('change', (e) => {
-    state.persistGeminiKey = e.target.checked;
-    localStorage.setItem('ag_persist_gemini_key', state.persistGeminiKey ? 'true' : 'false');
-    if (state.persistGeminiKey && state.geminiKey) localStorage.setItem('ag_gemini_key', state.geminiKey);
-    else localStorage.removeItem('ag_gemini_key');
-    render();
-  });
-  document.getElementById('btn-mirror-clear-gemini')?.addEventListener('click', () => {
-    state.geminiKey = '';
-    state.persistGeminiKey = false;
-    localStorage.removeItem('ag_gemini_key');
-    localStorage.removeItem('ag_persist_gemini_key');
-    render();
-  });
-  document.getElementById('btn-mirror-copy-prompt')?.addEventListener('click', async () => {
-    const rawMsgs = await ensureMessagesLoaded();
-    const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
-    const packet = buildMirrorEvidencePacket(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }, state.skeleton.meta.mirrorContext || '');
-    const prompt = buildMirrorAiPrompt(packet, state.mirrorVoice || 'mirror');
-    await navigator.clipboard.writeText(prompt);
-    state.mirrorStatus = `Copied ${state.mirrorVoice || 'mirror'} prompt — paste into ChatGPT, Claude, or Gemini free.`;
-    showToast('Mirror prompt copied to clipboard.');
-    render();
-  });
-  document.getElementById('btn-mirror-apply-json')?.addEventListener('click', async () => {
-    try {
-      const rawJson = document.getElementById('txt-mirror-paste-json')?.value || '';
-      const rawMsgs = await ensureMessagesLoaded();
-      const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
-      const parsed = parsePastedMirrorReport(rawJson, rawMsgs, { ...state.skeleton.meta, mode: effectiveMode });
-      parsed.mode = effectiveMode;
-      if (state.skeleton?.meta) state.skeleton.meta.mirrorAiReport = parsed;
-      state.mirrorSetupOpen = false;
-      state.mirrorStatus = `Applied pasted Mirror · ${parsed.quoteAudit.verified}/${parsed.quoteAudit.total} quotes verified${parsed.quoteAudit.dropped ? ` (${parsed.quoteAudit.dropped} dropped)` : ''}.`;
-      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-      showToast('Mirror Report updated & verified.');
-      render();
-    } catch (err) {
-      showToast(err.message || 'Could not parse Mirror JSON.', 'error');
-    }
-  });
-  document.getElementById('btn-mirror-cancel')?.addEventListener('click', () => state.mirrorAbort?.abort());
-  document.getElementById('btn-mirror-run-ai')?.addEventListener('click', async () => {
-    const rawMsgs = await ensureMessagesLoaded();
-    if (!rawMsgs.length) {
-      showToast('Load a chat export first.', 'error');
-      return;
-    }
-    const effectiveEngine = state.engine === 'local' ? 'auto' : state.engine;
-    const pInfo = describeProvider(effectiveEngine, state.workerUrl, state.geminiKey);
-    if (!pInfo.configured) {
-      state.mirrorSetupOpen = true;
-      state.mirrorStatus = 'Add a free Gemini key below OR use Copy prompt + Paste JSON.';
-      render();
-      return;
-    }
-    state.mirrorAbort = new AbortController();
-    state.mirrorBusy = true;
-    state.mirrorStatus = `Generating ${state.mirrorVoice || 'mirror'} reading via ${pInfo.providerName}…`;
-    render();
-    try {
-      const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (state.skeleton.meta.modeOverride || state.skeleton.meta.mode);
-      const aiReport = await generateMirrorReportAI(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }, {
-        voice: state.mirrorVoice || 'mirror',
-        extraContext: state.skeleton.meta.mirrorContext || '',
-        engine: effectiveEngine,
-        workerUrl: state.workerUrl,
-        geminiKey: state.geminiKey,
-        signal: state.mirrorAbort.signal,
-      });
-      if (state.skeleton?.meta) state.skeleton.meta.mirrorAiReport = aiReport;
-      state.mirrorStatus = `Verified ${aiReport.quoteAudit.verified}/${aiReport.quoteAudit.total} quotes${aiReport.quoteAudit.dropped ? ` · dropped ${aiReport.quoteAudit.dropped} unverified` : ''}.`;
-      state.mirrorSetupOpen = false;
-      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-      showToast('Deep AI Mirror ready.');
-    } catch (err) {
-      state.mirrorStatus = err.name === 'AbortError' ? 'AI Mirror cancelled.' : (err.message || 'Mirror AI failed.');
-      if (err.name !== 'AbortError') state.mirrorSetupOpen = true;
-    } finally {
-      state.mirrorBusy = false;
-      state.mirrorAbort = null;
-      render();
-    }
   });
 
   // Full scrollable Conversation Context modal controller
@@ -7087,15 +6825,6 @@ function bindDashboardEvents() {
     state.mailStatus = '';
     render();
     document.getElementById('inp-mail-report')?.focus();
-  });
-  document.getElementById('btn-mail-preview-otp')?.addEventListener('click', () => {
-    state.mailOtpDigits = ['', '', '', '', '', ''];
-    state.mailChallenge = '';
-    state.mailStep = 'otp';
-    state.mailStatus = 'Preview mode — type any 6 digits to see the colors & animation.';
-    state.mailStatusKind = '';
-    render();
-    appEl.querySelector('.otp-box[data-otp-idx="0"]')?.focus();
   });
   document.getElementById('btn-mail-dl-html')?.addEventListener('click', () => {
     exportPortableHtml(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
