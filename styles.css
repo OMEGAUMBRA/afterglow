@@ -2580,6 +2580,30 @@ button.stat-card:focus-visible,
 [data-theme="cafe"] .heat-cube[data-tier="mid"]  { background: linear-gradient(155deg, var(--tier-mid-bg)  0%, #2e231d 80%); border-color: var(--tier-mid-bd); }
 [data-theme="cafe"] .heat-cube[data-tier="low"]  { background: linear-gradient(155deg, var(--tier-low-bg)  0%, #2e231d 80%); border-color: var(--tier-low-bd); }
 [data-theme="cafe"] .heat-cube[data-tier="dip"]  { background: linear-gradient(155deg, var(--tier-dip-bg)  0%, #2e231d 80%); border-color: var(--tier-dip-bd); }
+
+/* Cozy Café Calendar view: softer smoked-slate charcoal instead of heavy muddy brown */
+[data-theme="cafe"]:has(.view-shell[data-view="days"]),
+[data-theme="cafe"]:has(.view-shell[data-view="days"]) body {
+  background: radial-gradient(95% 75% at 50% 0%, #272226 0%, #19181b 58%, #141417 100%);
+}
+[data-theme="cafe"] .view-shell[data-view="days"] .cube-wall-card {
+  background: linear-gradient(160deg, rgba(36, 33, 36, 0.90) 0%, rgba(25, 24, 28, 0.94) 100%);
+  border-color: rgba(245, 232, 216, 0.14);
+  box-shadow: 0 22px 48px -20px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 245, 232, 0.12);
+}
+[data-theme="cafe"] .view-shell[data-view="days"] .month-pill,
+[data-theme="cafe"] .view-shell[data-view="days"] .mini-day {
+  background: rgba(38, 35, 39, 0.88);
+  border-color: rgba(245, 232, 216, 0.14);
+}
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube {
+  background: rgba(39, 36, 40, 0.94);
+  border-color: rgba(245, 232, 216, 0.13);
+}
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="high"] { background: linear-gradient(155deg, rgba(74, 222, 128, 0.16) 0%, rgba(33, 33, 37, 0.94) 82%); border-color: rgba(74, 222, 128, 0.34); }
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="mid"]  { background: linear-gradient(155deg, rgba(244, 114, 182, 0.16) 0%, rgba(33, 33, 37, 0.94) 82%); border-color: rgba(244, 114, 182, 0.34); }
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="low"]  { background: linear-gradient(155deg, rgba(242, 193, 78, 0.15) 0%, rgba(33, 33, 37, 0.94) 82%); border-color: rgba(242, 193, 78, 0.32); }
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="dip"]  { background: linear-gradient(155deg, rgba(251, 113, 133, 0.15) 0%, rgba(33, 33, 37, 0.94) 82%); border-color: rgba(251, 113, 133, 0.34); }
 [data-theme="cafe"] .muse-fab {
   box-shadow: 0 14px 34px -8px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(245, 232, 216, 0.24) inset;
 }
