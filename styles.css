@@ -6963,20 +6963,99 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   100% { transform: translate3d(0, calc(-1 * var(--lens-travel)), 0); }
 }
 
-/* Remove moving backdrop-filter so compositor stays locked at 60/120fps */
+/* Real beveled optical glass prism bar (pure GPU gradients — locked 60/120fps!) */
 .ag-op-glass-band {
   top: calc(-1 * var(--lens-band) / 2);
   height: var(--lens-band);
+  overflow: hidden;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      color-mix(in srgb, var(--accent) 18%, rgba(255, 255, 255, 0.10)) 10%,
+      rgba(255, 255, 255, 0.05) 36%,
+      rgba(255, 255, 255, 0.16) 49%,
+      rgba(255, 255, 255, 0.04) 55%,
+      rgba(20, 14, 18, 0.12) 78%,
+      color-mix(in srgb, var(--accent-2, var(--accent)) 20%, rgba(255, 255, 255, 0.12)) 94%,
+      rgba(255, 255, 255, 0.28) 100%
+    );
+  border-top: 1px solid rgba(255, 255, 255, 0.42);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    inset 0 2px 5px rgba(255, 255, 255, 0.32),
+    inset 0 -2px 6px color-mix(in srgb, var(--accent-2, var(--accent)) 28%, rgba(255, 255, 255, 0.16)),
+    inset 0 12px 18px -10px color-mix(in srgb, var(--accent) 32%, transparent),
+    0 -10px 26px -12px color-mix(in srgb, var(--accent) 44%, transparent),
+    0 12px 28px -10px color-mix(in srgb, var(--accent-2, var(--accent)) 42%, transparent);
+}
+.ag-op-glass-band::before {
+  content: "";
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: -30%;
+  width: 34%;
+  pointer-events: none;
   background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--accent) 14%, transparent) 0%,
-    rgba(255, 255, 255, 0.24) 48%,
-    color-mix(in srgb, var(--accent-2, var(--accent)) 13%, transparent) 100%
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.08) 28%,
+    rgba(255, 255, 255, 0.38) 48%,
+    rgba(255, 255, 255, 0.12) 56%,
+    transparent 100%
   );
-  border-top: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
-  border-bottom: 1px solid color-mix(in srgb, var(--accent-2, var(--accent)) 40%, transparent);
+  transform: skewX(-26deg) translate3d(0, 0, 0);
+  animation: agGlassGlintSweep 4.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  will-change: transform;
+}
+.ag-op-glass-band::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent) 38%, rgba(255, 255, 255, 0.45)) 18%,
+      rgba(255, 255, 255, 0.65) 50%,
+      color-mix(in srgb, var(--accent-2, var(--accent)) 38%, rgba(255, 255, 255, 0.45)) 82%,
+      transparent 100%
+    ) top / 100% 1.5px no-repeat,
+    linear-gradient(
+      90deg,
+      transparent 0%,
+      color-mix(in srgb, var(--accent-2, var(--accent)) 42%, rgba(255, 255, 255, 0.38)) 22%,
+      rgba(255, 255, 255, 0.52) 50%,
+      color-mix(in srgb, var(--accent) 36%, rgba(255, 255, 255, 0.36)) 78%,
+      transparent 100%
+    ) bottom / 100% 1.5px no-repeat;
+  opacity: 0.92;
+}
+[data-theme="cafe"] .ag-op-glass-band {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255, 240, 214, 0.24) 0%,
+      rgba(224, 122, 95, 0.14) 14%,
+      rgba(255, 245, 232, 0.04) 38%,
+      rgba(255, 248, 236, 0.15) 50%,
+      rgba(15, 10, 8, 0.16) 68%,
+      rgba(129, 178, 154, 0.14) 92%,
+      rgba(242, 204, 143, 0.24) 100%
+    );
+  border-top-color: rgba(242, 204, 143, 0.42);
+  border-bottom-color: rgba(129, 178, 154, 0.38);
+}
+@keyframes agGlassGlintSweep {
+  0%   { transform: skewX(-26deg) translate3d(0, 0, 0); }
+  55%, 100% { transform: skewX(-26deg) translate3d(440%, 0, 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-op-glass-band::before { animation: none; opacity: 0.4; transform: skewX(-26deg) translate3d(180%, 0, 0); }
 }
 .ag-op-laser {
   height: 2px;
