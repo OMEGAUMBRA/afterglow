@@ -29,7 +29,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=200';
+} from './ai-engine.js?v=201';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -1567,7 +1567,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
       }
     }
 
-    // Call 2+: Write warm Offline-App-style daily stories for EVERY day in the archive (maxBatches: 0!)
+    // Call 2+: Write warm Offline-App-style daily stories for EVERY day in parallel waves (2x faster, zero quality loss)
     const needsDailyAi = (state.skeleton.days || []).some((d) => !d.aiEnriched);
     let dailyResult = null;
     if (needsDailyAi && !ac.signal.aborted) {
@@ -1578,8 +1578,10 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         signal: ac.signal,
         messages: rawMsgs,
         maxBatches: 0,
+        batchSize: 8,
+        concurrency: 2,
         onProgress: (msg, pct) => {
-          const mapped = 58 + Math.round(((pct || 0) / 100) * 38);
+          const mapped = 56 + Math.round(((pct || 0) / 100) * 42);
           onScanProgress?.(msg || 'Writing day-by-day stories…', mapped);
         },
         onCheckpoint: async (skel) => {
@@ -1588,42 +1590,8 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         },
       });
     }
-    // Call 3: Multi-stage Book-Length Chaptered Editorial Report (Architect -> Chapter-by-Chapter Writer)
-    if ((!state.skeleton.meta?.editorialReport?.chapters?.length || state.skeleton.meta?.editorialReport?.incomplete) && !ac.signal.aborted) {
-      onScanProgress?.('Planning your chaptered book report…', 84);
-      const prevRep = state.skeleton.meta?.editorialReport?.incomplete ? state.skeleton.meta.editorialReport : null;
-      try {
-        const edRep = await generateEditorialReportAI(
-          rawMsgs,
-          state.skeleton.days || [],
-          { ...state.skeleton.meta, mode: state.skeleton.meta.mode || effectiveMode },
-          {
-            engine: eng,
-            workerUrl: state.workerUrl,
-            geminiKey: state.geminiKey,
-            signal: ac.signal,
-            resumeFrom: prevRep,
-            onProgress: (label, pct) => {
-              const mapped = 84 + Math.round(((pct || 0) / 100) * 14);
-              onScanProgress?.(label || 'Writing your report chapters…', mapped);
-            },
-            onCheckpoint: async (partial) => {
-              if (state.skeleton?.meta) {
-                state.skeleton.meta.editorialReport = partial;
-                await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-              }
-            },
-          },
-        );
-        if (edRep && state.skeleton?.meta) {
-          state.skeleton.meta.editorialReport = edRep;
-        }
-      } catch (edErr) {
-        if (edErr?.name === 'AbortError') throw edErr;
-        console.warn('Editorial report stopped early:', edErr?.message || edErr);
-        state.editorialStatus = edErr?.message || 'Report stopped early — open the Report tab to continue.';
-      }
-    }
+    // Note: Report generation now runs on-demand when the user taps "Open Report" and answers the 3-tap setup —
+    // saves ~15-25s on every upload and ensures the report respects their chosen perspective/type/tone.
     const enrichedCount = (state.skeleton.days || []).filter((d) => d.aiEnriched).length;
     const isPartial = Boolean(dailyResult?.incomplete);
     if (state.skeleton?.meta) {

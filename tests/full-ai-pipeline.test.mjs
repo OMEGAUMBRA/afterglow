@@ -195,7 +195,7 @@ test('generateEditorialReportAI runs Architect + per-chapter calls with perspect
     assert.equal(partial.readerPartner, 'Riya');
     assert.equal(partial.chapters.length, 1);
     assert.equal(partial.incomplete, true);
-    assert.match(prompts[0], /The person reading this book is "Arjun"/);
+    assert.match(prompts[0], /The person reading this report is "Arjun"/);
     assert.match(prompts[0], /Kabir bhaiya/);
     assert.equal(partial.intro_blocks[1].items.length, 1);
     assert.equal(partial.intro_blocks[1].items[0].text, 'hey are you actually awake right now or pretending again');

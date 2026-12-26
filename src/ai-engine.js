@@ -1339,87 +1339,89 @@ export async function generateEditorialReportAI(
   }
 
   const outline = report.outline;
-  const startIdx = report.chapters.length;
+  const doneTitles = new Set(report.chapters.map((c) => c.title));
+  const pendingIndices = outline
+    .map((bp, i) => ({ bp, i }))
+    .filter(({ bp }) => !doneTitles.has(bp.title));
   const priorSummaries = report.chapters.map((c, idx) => `Ch ${idx + 1} "${c.title}": ${c.summary || c.thesis || 'covered'}`);
   let failedChapterError = null;
 
-  for (let i = startIdx; i < outline.length; i++) {
-    if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
-    const bp = outline[i];
-    const pctBase = 20 + Math.round((i / outline.length) * 76);
-    onProgress?.(`Writing Chapter ${i + 1} of ${outline.length}: ${bp.title}…`, pctBase, report);
-
-    const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 27000 });
+  if (pendingIndices.length) {
     const otherChaptersList = outline
       .map((c, j) => `  ${j + 1}. "${c.title}" — ${c.thesis}`)
       .join('\n');
+    const names = pendingIndices.map(({ i }) => i + 1).join(', ');
+    onProgress?.(`Writing ${pendingIndices.length === 1 ? `Chapter ${names}` : `Chapters ${names} in parallel`}…`, 32, report);
 
-    const chapterPrompt = [
-      `You are writing CHAPTER ${i + 1} of ${outline.length} in the book "${report.title}" (${report.tagline}).`,
-      voiceBlock,
-      '',
-      dossierHeader,
-      '',
-      `FULL BOOK MAP (stay strictly in YOUR lane — do NOT steal or summarize other chapters!):`,
-      otherChaptersList,
-      priorSummaries.length ? `\nALREADY COVERED IN PREVIOUS CHAPTERS (do NOT repeat these hooks or re-introduce the cast):\n${priorSummaries.join('\n')}` : '',
-      '',
-      `YOUR CHAPTER ASSIGNMENT:`,
-      `- Title: ${bp.emoji} ${bp.title}`,
-      `- Single thesis: ${bp.thesis}`,
-      bp.beats.length ? `- Narrative beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
-      '',
-      'QUALITY OVER QUANTITY (BRIEF, SHARP, SIMPLE ENGLISH):',
-      `- Write ${pool.length >= 120 ? '3 to 4' : '2 to 3'} tight, punchy paragraphs (3–5 short, simple sentences each — **220 to 380 words total**). No padding, no repeating yourself!`,
-      '- Every paragraph should hit a real moment, show a real pattern across dates (silence, shift in effort, joke vs. real feeling, handles/side people), and end with one clean punchline.',
-      '- Weave **1 to 3 short verbatim `bubbles` stacks** (1–4 consecutive lines each) right after the sentence that sets them up.',
-      '- End on one crisp line that sticks with the reader (never "In conclusion").',
-      '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
-      '',
-      'Return ONLY valid JSON matching this exact schema:',
-      '{',
-      '  "summary": "1 simple sentence noting what this chapter covered (for continuity with the next chapter)",',
-      '  "blocks": [',
-      '    {"type":"p","text":"rich 4-7 sentence paragraph in simple everyday English with **bold** punchlines and *italics*..."},',
-      '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
-      '  ]',
-      '}',
-      '',
-      `CONTIGUOUS SCENE TRANSCRIPTS FOR CHAPTER ${i + 1}:`,
-      sceneEvidence,
-    ].filter(Boolean).join('\n');
+    const results = await Promise.allSettled(pendingIndices.map(async ({ bp, i }, slot) => {
+      if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
+      if (slot > 0) await abortableDelay(slot * 140, signal);
+      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 27000 });
+      const chapterPrompt = [
+        `You are writing CHAPTER ${i + 1} of ${outline.length} in the book "${report.title}" (${report.tagline}).`,
+        voiceBlock,
+        '',
+        dossierHeader,
+        '',
+        `FULL BOOK MAP (stay strictly in YOUR lane — do NOT steal or summarize other chapters!):`,
+        otherChaptersList,
+        priorSummaries.length ? `\nALREADY COVERED IN PREVIOUS CHAPTERS (do NOT repeat these hooks or re-introduce the cast):\n${priorSummaries.join('\n')}` : '',
+        '',
+        `YOUR CHAPTER ASSIGNMENT:`,
+        `- Title: ${bp.emoji} ${bp.title}`,
+        `- Single thesis: ${bp.thesis}`,
+        bp.beats.length ? `- Narrative beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
+        '',
+        'QUALITY OVER QUANTITY (BRIEF, SHARP, SIMPLE ENGLISH):',
+        `- Write ${pool.length >= 120 ? '3 to 4' : '2 to 3'} tight, punchy paragraphs (3–5 short, simple sentences each — **220 to 380 words total**). No padding, no repeating yourself!`,
+        '- Every paragraph should hit a real moment, show a real pattern across dates (silence, shift in effort, joke vs. real feeling, handles/side people), and end with one clean punchline.',
+        '- Weave **1 to 3 short verbatim `bubbles` stacks** (1–4 consecutive lines each) right after the sentence that sets them up.',
+        '- End on one crisp line that sticks with the reader (never "In conclusion").',
+        '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
+        '',
+        'Return ONLY valid JSON matching this exact schema:',
+        '{',
+        '  "summary": "1 simple sentence noting what this chapter covered (for continuity with the next chapter)",',
+        '  "blocks": [',
+        '    {"type":"p","text":"rich 3-5 sentence paragraph in simple everyday English with **bold** punchlines and *italics*..."},',
+        '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
+        '  ]',
+        '}',
+        '',
+        `CONTIGUOUS SCENE TRANSCRIPTS FOR CHAPTER ${i + 1}:`,
+        sceneEvidence,
+      ].filter(Boolean).join('\n');
 
-    let chapterObj = null;
-    try {
       const rawCh = await runPrompt(chapterPrompt, opts);
       const parsedCh = extractJson(rawCh);
       const cleaned = cleanEditorialBlocks(parsedCh?.blocks, quoteExists, youName);
-
-      if (cleaned.length) {
-        chapterObj = {
+      if (!cleaned.length) return null;
+      return {
+        index: i,
+        chapterObj: {
           emoji: bp.emoji,
           title: bp.title,
           thesis: bp.thesis,
           summary: String(parsedCh?.summary || bp.thesis || '').trim(),
           blocks: cleaned,
           wordCount: countProseWords(cleaned),
-        };
-      }
-    } catch (err) {
-      if (err?.name === 'AbortError') throw err;
-      failedChapterError = err;
-      break;
-    }
+        },
+      };
+    }));
 
-    if (chapterObj) {
-      report.chapters.push(chapterObj);
-      priorSummaries.push(`Ch ${i + 1} "${chapterObj.title}": ${chapterObj.summary}`);
-      await onCheckpoint?.(report);
+    const byIdx = new Map(report.chapters.map((ch) => [outline.findIndex((bp) => bp.title === ch.title), ch]));
+    for (const r of results) {
+      if (r.status === 'fulfilled' && r.value?.chapterObj) {
+        byIdx.set(r.value.index, r.value.chapterObj);
+      } else if (r.status === 'rejected') {
+        if (r.reason?.name === 'AbortError') throw r.reason;
+        failedChapterError = r.reason;
+      }
     }
-    // Gentle pause between sequential calls to avoid free-tier burst 429s
-    if (i < outline.length - 1 && !signal?.aborted) {
-      await abortableDelay(450, signal);
-    }
+    report.chapters = outline
+      .map((_, i) => byIdx.get(i))
+      .filter(Boolean);
+    if (report.chapters.length) await onCheckpoint?.(report);
   }
 
   report.incomplete = report.chapters.length < outline.length;
@@ -1496,7 +1498,8 @@ export async function generateAfterglowAI(
     onCheckpoint,
     messages = [],
     maxBatches = 0,
-    batchSize = 6,
+    batchSize = 8,
+    concurrency = 2,
   } = {},
 ) {
   const byDateMsgs = new Map();
@@ -1575,22 +1578,27 @@ export async function generateAfterglowAI(
     }
   };
 
-  for (let bIdx = 0; bIdx < batches.length; bIdx++) {
-    const batch = batches[bIdx];
+  const step = Math.max(1, Math.min(3, Math.round(Number(concurrency) || 2)));
+  for (let bIdx = 0; bIdx < batches.length; bIdx += step) {
     if (signal?.aborted) throw new DOMException('AI polish cancelled by user.', 'AbortError');
+    const wave = batches.slice(bIdx, bIdx + step);
     const firstIdx = doneDays + failedDays + 1;
-    const lastIdx = firstIdx + batch.length - 1;
+    const waveDays = wave.reduce((n, b) => n + b.length, 0);
+    const lastIdx = firstIdx + waveDays - 1;
     const label = totalDays === 1
-      ? `Day 1 of 1 (${batch[0].date})`
-      : `Day ${firstIdx}–${lastIdx} of ${totalDays} (${batch[0].date} – ${batch[batch.length - 1].date})`;
+      ? `Day 1 of 1 (${wave[0][0].date})`
+      : `Day ${firstIdx}–${lastIdx} of ${totalDays} (${wave[0][0].date} – ${wave[wave.length - 1][wave[wave.length - 1].length - 1].date})`;
     const pct = totalSteps ? Math.round(((doneDays + failedDays) / totalSteps) * 100) : 0;
     onProgress?.(`Writing ${label}…`, pct, doneDays, totalDays);
 
-    await runBatchResilient(batch);
+    await Promise.all(wave.map(async (batch, slot) => {
+      if (slot > 0) await abortableDelay(slot * 160, signal);
+      return runBatchResilient(batch);
+    }));
     if (consecutiveFailures >= 3) break;
-    // Gentle pause between batches to avoid free-tier burst 429s/503s
-    if (bIdx < batches.length - 1 && !signal?.aborted) {
-      await abortableDelay(450, signal);
+    // Brief pause between parallel waves to stay friendly to free-tier RPM limits
+    if (bIdx + step < batches.length && !signal?.aborted) {
+      await abortableDelay(220, signal);
     }
   }
 
