@@ -1,11 +1,42 @@
 // Multi-adapter zero-cost AI synthesis pipeline:
 // 1. Cloudflare Worker (Gemini + Groq + OpenRouter free tiers)
-// 2. Puter.js (user-pays free cloud AI)
-// 3. Chrome Built-in LanguageModel (offline Gemini Nano)
-// 4. Copy-Paste JSON packet fallback
+// 2. Direct Gemini API (BYO free key)
+// 3. Puter.js (user-pays free cloud AI)
+// 4. Chrome Built-in LanguageModel (offline Gemini Nano)
+// 5. Copy-Paste JSON packet fallback
+
+const DEFAULT_TEMPERATURE = 0.55;
+const MIN_OUTPUT_TOKENS = 1024;
+const MAX_OUTPUT_TOKENS = 8192;
+const RETRYABLE_STATUSES = new Set([429, 502, 503, 504]);
+
+function clampOutputTokens(raw) {
+  const n = Number(raw);
+  if (!Number.isFinite(n)) return MAX_OUTPUT_TOKENS;
+  return Math.min(MAX_OUTPUT_TOKENS, Math.max(MIN_OUTPUT_TOKENS, Math.round(n)));
+}
+
+function stripTrailingCommas(str) {
+  let out = '';
+  let inStr = false;
+  let esc = false;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str[i];
+    if (esc) { out += ch; esc = false; continue; }
+    if (ch === '\\' && inStr) { out += ch; esc = true; continue; }
+    if (ch === '"') { inStr = !inStr; out += ch; continue; }
+    if (!inStr && ch === ',') {
+      let j = i + 1;
+      while (j < str.length && /\s/.test(str[j])) j++;
+      if (str[j] === '}' || str[j] === ']') continue;
+    }
+    out += ch;
+  }
+  return out;
+}
 
 function repairTruncatedJson(str) {
-  let s = str.trim().replace(/,\s*$/, '');
+  let s = stripTrailingCommas(String(str || '').trim());
   const stack = [];
   let inStr = false;
   let esc = false;
@@ -19,8 +50,20 @@ function repairTruncatedJson(str) {
     else if (ch === '}' && stack[stack.length - 1] === '{') stack.pop();
     else if (ch === ']' && stack[stack.length - 1] === '[') stack.pop();
   }
-  if (inStr) s += '"';
-  s = s.replace(/,\s*([}\]]?)$/, '$1');
+  if (inStr) {
+    // Strip dangling odd backslash before closing string
+    if (s.endsWith('\\')) s = s.slice(0, -1);
+    s += '"';
+  }
+  // Drop dangling key/colon/comma tails in truncated objects (e.g. `,"foo":` or `,"foo"`)
+  s = s.replace(/,\s*$/, '');
+  if (stack[stack.length - 1] === '{') {
+    s = s.replace(/,\s*"(?:\\.|[^"\\])*"\s*:\s*$/, '');
+    s = s.replace(/,\s*"(?:\\.|[^"\\])*"\s*$/, '');
+    s = s.replace(/{\s*"(?:\\.|[^"\\])*"\s*:\s*$/, '{');
+  }
+  s = s.replace(/,\s*$/, '');
+  s = stripTrailingCommas(s);
   while (stack.length) {
     const open = stack.pop();
     s += open === '{' ? '}' : ']';
@@ -28,44 +71,135 @@ function repairTruncatedJson(str) {
   return s;
 }
 
+function salvageTruncatedArray(str) {
+  const start = str.indexOf('[');
+  if (start === -1) return null;
+  let lastGood = -1;
+  let depth = 0;
+  let inStr = false;
+  let esc = false;
+  for (let i = start; i < str.length; i++) {
+    const ch = str[i];
+    if (esc) { esc = false; continue; }
+    if (ch === '\\' && inStr) { esc = true; continue; }
+    if (ch === '"') { inStr = !inStr; continue; }
+    if (inStr) continue;
+    if (ch === '[' || ch === '{') depth++;
+    else if (ch === '}' || ch === ']') {
+      depth--;
+      if (depth === 1 && ch === '}') lastGood = i;
+    }
+  }
+  if (lastGood <= start) return null;
+  try {
+    return JSON.parse(stripTrailingCommas(`${str.slice(start, lastGood + 1)}]`));
+  } catch {
+    return null;
+  }
+}
+
 export function extractJson(raw) {
-  const cleaned = String(raw || '').replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+  const cleaned = String(raw || '')
+    .replace(/^\uFEFF/, '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/```(?:json|JSON)?\s*/g, '')
+    .replace(/```\s*/g, '')
+    .trim();
+
   const startArr = cleaned.indexOf('[');
   const startObj = cleaned.indexOf('{');
   let start = -1;
   let end = -1;
+  let isArrayRoot = false;
   if (startArr !== -1 && (startObj === -1 || startArr < startObj)) {
     start = startArr;
     end = cleaned.lastIndexOf(']');
+    isArrayRoot = true;
   } else if (startObj !== -1) {
     start = startObj;
     end = cleaned.lastIndexOf('}');
   }
   if (start === -1) throw new Error('Model did not return valid JSON.');
-  const slice = end > start ? cleaned.slice(start, end + 1) : cleaned.slice(start);
-  try { return JSON.parse(slice); } catch {}
-  try { return JSON.parse(repairTruncatedJson(cleaned.slice(start))); } catch {}
+
+  const tail = cleaned.slice(start);
+  const slice = end > start ? cleaned.slice(start, end + 1) : tail;
+  const candidates = [slice, stripTrailingCommas(slice)];
+  for (const c of candidates) {
+    try { return JSON.parse(c); } catch {}
+  }
+  if (isArrayRoot) {
+    const salvaged = salvageTruncatedArray(tail);
+    if (Array.isArray(salvaged) && salvaged.length) return salvaged;
+  }
+  try { return JSON.parse(repairTruncatedJson(tail)); } catch {}
+  if (end > start) {
+    try { return JSON.parse(repairTruncatedJson(slice)); } catch {}
+  }
   throw new Error('Model did not return valid JSON.');
 }
 
-async function fetchWithRetry(url, options, signal, label) {
-  if (signal?.aborted) throw new DOMException('Request cancelled by user.', 'AbortError');
-  const opts = signal ? { ...options, signal } : options;
-  let res = await fetch(url, opts);
-  if (res.status === 429) {
-    await new Promise((resolve, reject) => {
-      const t = setTimeout(resolve, 1200);
-      signal?.addEventListener('abort', () => {
-        clearTimeout(t);
-        reject(new DOMException('Request cancelled by user.', 'AbortError'));
-      }, { once: true });
-    });
-    res = await fetch(url, opts);
-    if (res.status === 429) {
-      throw new Error(`${label} is rate-limited (HTTP 429). Wait a moment or use local mode / Copy-Paste.`);
+function abortableDelay(ms, signal) {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) return reject(new DOMException('Request cancelled by user.', 'AbortError'));
+    const onAbort = () => {
+      clearTimeout(t);
+      reject(new DOMException('Request cancelled by user.', 'AbortError'));
+    };
+    const t = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function parseRetryAfterMs(res, attempt) {
+  const raw = res?.headers?.get?.('Retry-After');
+  const sec = raw ? Number(raw) : NaN;
+  if (Number.isFinite(sec) && sec > 0) return Math.min(8000, Math.round(sec * 1000));
+  const base = 1200 * Math.pow(2, attempt);
+  const jitter = Math.floor(Math.random() * 400);
+  return Math.min(8000, base + jitter);
+}
+
+async function fetchWithRetry(url, options, signal, label, maxRetries = 2) {
+  let attempt = 0;
+  while (true) {
+    if (signal?.aborted) throw new DOMException('Request cancelled by user.', 'AbortError');
+    const opts = signal ? { ...options, signal } : options;
+    let res;
+    try {
+      res = await fetch(url, opts);
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      if (attempt < maxRetries) {
+        await abortableDelay(parseRetryAfterMs(null, attempt), signal);
+        attempt++;
+        continue;
+      }
+      throw new Error(`${label} network error: ${err?.message || 'request failed'}`);
     }
+
+    if (!RETRYABLE_STATUSES.has(res.status)) return res;
+
+    // Don't retry non-retryable daily quota caps returned by the Worker
+    if (res.status === 429) {
+      const cloned = await res.clone().json().catch(() => null);
+      if (cloned && (cloned.retryable === false || cloned.code === 'RATE_LIMIT_DAILY')) {
+        return res;
+      }
+    }
+
+    if (attempt >= maxRetries) {
+      if (res.status === 429) {
+        throw new Error(`${label} is rate-limited (HTTP 429). Wait a moment or use local mode / Copy-Paste.`);
+      }
+      throw new Error(`${label} is temporarily unavailable (HTTP ${res.status}). Please retry in a moment.`);
+    }
+    const waitMs = parseRetryAfterMs(res, attempt);
+    attempt++;
+    await abortableDelay(waitMs, signal);
   }
-  return res;
 }
 
 export function validateWorkerUrl(rawUrl) {
@@ -83,15 +217,22 @@ export function validateWorkerUrl(rawUrl) {
   return parsed.toString();
 }
 
-async function callWorker(prompt, workerUrl, signal, jsonMode = false) {
+async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
   const safeUrl = validateWorkerUrl(workerUrl);
+  const payload = { prompt, maxOutputTokens: clampOutputTokens(maxOutputTokens) };
+  if (jsonMode) payload.jsonMode = true;
   const res = await fetchWithRetry(safeUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(jsonMode ? { prompt, jsonMode: true } : { prompt }),
+    body: JSON.stringify(payload),
   }, signal, 'Worker');
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Worker HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data.error || `Worker HTTP ${res.status}`);
+    err.status = res.status;
+    if (data.code) err.code = data.code;
+    throw err;
+  }
   return data.text;
 }
 
@@ -119,19 +260,28 @@ async function callChromeNano(prompt) {
   }
 }
 
-async function callDirectGemini(prompt, apiKey, signal) {
+async function callDirectGemini(prompt, apiKey, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
   if (!apiKey) throw new Error('No Gemini API key configured.');
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig = {
+    temperature: DEFAULT_TEMPERATURE,
+    maxOutputTokens: clampOutputTokens(maxOutputTokens),
+  };
+  if (jsonMode) generationConfig.responseMimeType = 'application/json';
   const res = await fetchWithRetry(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.45, maxOutputTokens: 8192 },
+      generationConfig,
     }),
   }, signal, 'Gemini API');
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+  if (!res.ok) {
+    const err = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
   if (!text) throw new Error('Gemini returned empty response.');
   return text;
@@ -215,22 +365,22 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
   };
 }
 
-export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false } = {}) {
+export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS } = {}) {
   if (engine === 'local' || engine === 'none') {
     throw new Error('Local-only mode is active. Switch to Chrome AI or an external AI provider to run AI generation.');
   }
-  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode);
-  if (engine === 'gemini') return callDirectGemini(prompt, geminiKey, signal);
+  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens);
+  if (engine === 'gemini') return callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens);
   if (engine === 'puter') return callPuter(prompt);
   if (engine === 'nano') return callChromeNano(prompt);
 
   // Auto cascade (zero-login): Worker -> Local Gemini Key -> Chrome Nano (never forces Puter signup)
   const errs = [];
   if (workerUrl) {
-    try { return await callWorker(prompt, workerUrl, signal, jsonMode); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
+    try { return await callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
   }
   if (geminiKey) {
-    try { return await callDirectGemini(prompt, geminiKey, signal); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
+    try { return await callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
   }
   if (globalThis.LanguageModel || globalThis.ai?.languageModel) {
     try { return await callChromeNano(prompt); } catch (e) { errs.push(e.message); }
@@ -242,6 +392,93 @@ function isPlaceholderName(name) {
   return /^(?:instagram[\s_]+user|facebook[\s_]+user|deleted[\s_]+user|unknown|partner)(?:\s*\d+)?$/i.test(String(name || '').trim());
 }
 
+const NOISE_LINE_RE = /^(?:https?:\/\/\S+|.*\bsent an attachment\b.*|.*\bliked a message\b.*|.*\breacted\s+.+\s+to your message\b.*|.*\binvited you to join a blend\b.*|.*<media omitted>.*|.*this message was deleted.*|.*you deleted this message.*|.*messages and calls are end-to-end encrypted.*|.*changed the (?:chat|group|theme|nickname).*|.*set the nickname for.*|.*missed (?:voice|video|audio) call.*|.*started a (?:video|audio) call.*|.*joined using this group's invite link.*|ok+|k+|kk+|hm+|hmm+|ha+n?|no+|ye[sp]|ya|yup|nope)$/i;
+
+const SENSITIVE_LINE_RE = /\b(?:\d{4,8}\s+is\s+your\s+(?:otp|verification|security)\s+code|one[- ]time\s+password|otp\s*(?:is|:)\s*\d{4,8}|debited\s+(?:by|for|inr|rs)|credited\s+(?:by|to|inr|rs)|a\/c\s*(?:no\.?|ending|\*+)|card\s+ending\s+\d{4}|cvv\b)\b/i;
+
+function cleanTextForPrompt(text, maxLen = 160) {
+  return String(text || '')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+}
+
+function isUsableConversationMessage(m) {
+  if (!m || m.isMediaOnly || !m.text) return false;
+  const t = cleanTextForPrompt(m.text, 400);
+  if (t.length < 3) return false;
+  if (NOISE_LINE_RE.test(t) || SENSITIVE_LINE_RE.test(t)) return false;
+  return true;
+}
+
+function dayPartCue(timeStr) {
+  const raw = String(timeStr || '').trim();
+  const h = Number(raw.slice(0, 2));
+  if (!Number.isFinite(h) || h < 0 || h > 23) return '';
+  if (h < 5) return 'late-night';
+  if (h < 12) return 'morning';
+  if (h < 17) return 'afternoon';
+  if (h < 22) return 'evening';
+  return 'night';
+}
+
+function cleanExcerpts(msgs, maxLines = 72) {
+  const clean = (msgs || []).filter((m) => {
+    if (!isUsableConversationMessage(m)) return false;
+    return cleanTextForPrompt(m.text, 300).length >= 4;
+  });
+  if (!clean.length) return [];
+  if (clean.length <= maxLines) return clean;
+  // Stratified sampling across the full archive timeline
+  const buckets = Math.min(5, maxLines);
+  const per = Math.floor(maxLines / buckets);
+  const picked = [];
+  for (let b = 0; b < buckets; b++) {
+    const count = b === buckets - 1 ? maxLines - picked.length : per;
+    const ratio = buckets > 1 ? b / (buckets - 1) : 0;
+    const start = Math.max(0, Math.min(clean.length - count, Math.floor((clean.length - count) * ratio)));
+    picked.push(...clean.slice(start, start + count));
+  }
+  return picked;
+}
+
+function buildExcerptBlock(messages, meta, { maxLines = 80, maxChars = 22000 } = {}) {
+  const youName = meta?.youName || 'You';
+  const partnerName = meta?.partnerName || 'Partner';
+  const needName = isPlaceholderName(youName) || isPlaceholderName(partnerName);
+  const sample = cleanExcerpts(messages, maxLines);
+  const vocativeLines = needName
+    ? (messages || []).filter((m) => isUsableConversationMessage(m) && /\b(?:hey|hi|hii|hello|sun|suno|oye|naam|call me|happy birthday|beta|beti|bhai|didi|yaar|sorry|thanks|bhej)\b/i.test(m.text)).slice(0, 18)
+    : [];
+  const seen = new Set();
+  const merged = [];
+  for (const m of [...sample, ...vocativeLines]) {
+    const k = `${m.date}|${m.time}|${m.sender}|${String(m.text).slice(0, 40)}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    merged.push(m);
+    if (merged.length >= maxLines + 14) break;
+  }
+  return merged
+    .map((m) => {
+      const cue = dayPartCue(m.time);
+      const tag = [m.date || '', cue].filter(Boolean).join(' · ');
+      return `[${tag}] ${m.sender}: ${cleanTextForPrompt(m.text, 160)}`;
+    })
+    .join('\n')
+    .slice(0, maxChars);
+}
+
+const SHARED_EDITORIAL_RULES = [
+  '- FIRST infer the real relationship from tone, address terms, and topics (mother-son, father-child, siblings, best friends, friend group, coworkers, romantic, exes, solo). NEVER assume romance unless the chat itself clearly shows it.',
+  '- Understand English and Hinglish (Romanised Hindi) natively (e.g., "khana khaya", "code bhej dena", "kal milte hain", "paper kaisa gaya"). Never treat helper verbs ("dena", "bhej", "karna", "lena", "hona", "raha", "baje", "aaspas") as topics.',
+  '- Write warm, clear, plain English — rich, detailed, and specific, yet effortless for anyone to read. Think thoughtful magazine feature meets a caring friend reading your archive with you.',
+  '- ZERO robotic jargon (never say "forensic", "p90", "bids", "reinit", "trajectory", "attachment style", "avoidance", "sentiment score", "token", "metric"). ZERO word-count trivia ("423 words", "67% of texts"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early in the day", "later that evening", "late at night").',
+  '- Ignore app metadata ("Liked a message", "sent an attachment", Spotify Blend invites, deleted notices, bare URLs) and never reveal sensitive codes/OTPs/bank details.',
+  '- Every quote you include MUST be copied verbatim from the excerpts below. If unsure, omit the quote rather than inventing or paraphrasing.',
+];
+
 export async function inferMissingNamesWithAI(skeleton, messages = [], { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
   const youPlaceholder = isPlaceholderName(skeleton?.meta?.youName);
   const partnerPlaceholder = isPlaceholderName(skeleton?.meta?.partnerName);
@@ -249,12 +486,12 @@ export async function inferMissingNamesWithAI(skeleton, messages = [], { engine 
   const targetRole = partnerPlaceholder ? 'partner' : 'you';
   const targetLabel = partnerPlaceholder ? skeleton.meta.partnerName : skeleton.meta.youName;
   const otherLabel = partnerPlaceholder ? skeleton.meta.youName : skeleton.meta.partnerName;
-  const nonMeta = (messages || []).filter((m) => m && !m.isMediaOnly && m.text && m.text.length >= 4 && !/sent an attachment|liked a message|reacted\s+.+\s+to your message/i.test(m.text));
+  const nonMeta = (messages || []).filter((m) => isUsableConversationMessage(m) && cleanTextForPrompt(m.text, 160).length >= 4);
   if (!nonMeta.length) return null;
   const vocativeRe = /\b(?:hey|hi|hii|hello|yo|bye|gm|gn|sorry|thanks|thank\s+you|happy\s+birthday|listen|sun|suno|oye|call\s+me|my\s+name\s+is|i'?m|i\s+am|naam|bhej|beta|beti|bhai|didi|yaar)\b/i;
   const priority = nonMeta.filter((m) => vocativeRe.test(m.text)).slice(0, 45);
   const sample = [...priority, ...nonMeta.slice(0, 15)].slice(0, 55);
-  const lines = sample.map((m) => `[${m.date || ''} ${m.time || ''}] ${m.sender}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 140)}`).join('\n');
+  const lines = sample.map((m) => `[${m.date || ''}] ${m.sender}: ${cleanTextForPrompt(m.text, 140)}`).join('\n');
   const prompt = [
     `Identify the real first name or nickname of "${targetLabel}" (${targetRole} in this 2-person chat with "${otherLabel}").`,
     'Rules:',
@@ -267,7 +504,7 @@ export async function inferMissingNamesWithAI(skeleton, messages = [], { engine 
     lines,
   ].join('\n');
   try {
-    const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal });
+    const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: 1024 });
     const parsed = extractJson(raw);
     const name = typeof parsed?.name === 'string' ? parsed.name.trim() : '';
     const conf = String(parsed?.confidence || '').toLowerCase();
@@ -280,203 +517,466 @@ export async function inferMissingNamesWithAI(skeleton, messages = [], { engine 
   }
 }
 
-const NOISE_LINE_RE = /^(?:https?:\/\/\S+|.*\bsent an attachment\b.*|.*\bliked a message\b.*|.*\breacted\s+.+\s+to your message\b.*|.*\binvited you to join a blend\b.*|.*<media omitted>.*|ok+|k+|kk+|hm+|hmm+|ha+n?|no+|ye[sp]|ya|yup|nope)$/i;
-
-function cleanExcerpts(msgs, maxLines = 48) {
-  const clean = (msgs || []).filter((m) => {
-    if (!m || m.isMediaOnly || !m.text) return false;
-    const t = String(m.text).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-    if (t.length < 4 || NOISE_LINE_RE.test(t)) return false;
-    return true;
-  });
-  if (!clean.length) return [];
-  if (clean.length <= maxLines) return clean;
-  const third = Math.floor(maxLines / 3);
-  const early = clean.slice(0, third);
-  const midStart = Math.max(third, Math.floor((clean.length - third) / 2));
-  const mid = clean.slice(midStart, midStart + third);
-  const late = clean.slice(clean.length - (maxLines - early.length - mid.length));
-  return [...early, ...mid, ...late];
+function normalizeThemes(rawThemes) {
+  if (!Array.isArray(rawThemes)) return { structured: [], list: [] };
+  const structured = rawThemes
+    .map((t) => {
+      if (typeof t === 'string') {
+        const clean = t.trim();
+        return clean ? { title: clean, detail: '' } : null;
+      }
+      const title = String(t?.title || t?.theme || '').trim();
+      const detail = String(t?.detail || t?.note || '').trim();
+      if (!title && !detail) return null;
+      return { title: title || detail.slice(0, 42), detail };
+    })
+    .filter(Boolean)
+    .slice(0, 6);
+  const list = structured.map((t) => (t.detail ? `${t.title} — ${t.detail}` : t.title));
+  return { structured, list };
 }
 
-function buildDayDigestFromMessages(day, byDateMsgs, avgDaily) {
-  const raw = (byDateMsgs.get(day.date) || []).filter((m) => {
-    if (!m || m.isMediaOnly || !m.text) return false;
-    const t = String(m.text).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
-    return t.length >= 3 && !NOISE_LINE_RE.test(t);
-  });
-  if (raw.length) {
-    const pick = raw.length <= 14 ? raw : [
-      ...raw.slice(0, 5),
-      ...raw.slice(Math.floor(raw.length / 2) - 2, Math.floor(raw.length / 2) + 2),
-      ...raw.slice(-5),
-    ];
-    const lines = pick.map((m) => {
-      const h = Number(String(m.time || '').slice(0, 2));
-      const cue = Number.isFinite(h) ? (h < 5 ? 'late-night' : h < 12 ? 'morning' : h < 17 ? 'afternoon' : h < 22 ? 'evening' : 'night') : '';
-      return `${cue ? `[${cue}] ` : ''}${m.sender}: ${String(m.text).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 130)}`;
-    }).join('\n');
-    const pace = day.total >= avgDaily * 1.4 ? 'busy' : day.total <= avgDaily * 0.5 ? 'quiet' : 'normal';
-    return `DATE ${day.date} (${pace} day, ${day.total} msgs):\n${lines}`;
-  }
-  return String(day.digest || `DATE ${day.date} (${day.total} msgs)`).replace(/\[\d{1,2}:\d{2}\]/g, '').slice(0, 900);
-}
-
-function buildBatchPrompt(batchDays, youName, partnerName, { mode = '', avgDaily = 20, byDateMsgs = new Map() } = {}) {
-  const digests = batchDays.map((d) => buildDayDigestFromMessages(d, byDateMsgs, avgDaily)).join('\n\n').slice(0, 26000);
-  return [
-    `You are Afterglow writing warm, vivid, plain-English daily story entries for "${youName}" and "${partnerName}".`,
-    mode ? `Detected relationship context: ${mode} (never assume romance unless the chat itself clearly shows it).` : 'Infer the real relationship from tone and topics — never assume romance for family, friends, or work.',
-    `Normal day for this chat averages ~${Math.max(1, Math.round(avgDaily))} messages; score each day (0.0–10.0) relative to THEIR normal.`,
-    'Voice rules (critical):',
-    '- Tell each day as a chronological story (how it started -> what shifted -> how it ended), linking cause and reply naturally.',
-    '- NO robotic stat dumps ("2 texts (67%)", "Peak window 10:00–12:00", "Recurring words:"). NO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early on", "later that evening", "late at night").',
-    '- Native English & Hinglish (Romanised Hindi): understand phrases like "khana khaya", "code bhej dena", "exam dena" naturally. Never treat auxiliary verbs ("dena", "bhej", "karna") as topics.',
-    '- Quiet days: keep it short and honest (2-3 crisp sentences, zero padding). Busy days: ~3-5 vivid sentences per perspective.',
-    '- In "reading", explain what connects the day AND why it earned its score.',
-    '- Weave 1-2 exact short quotes from the chat inside double quotes (never invent quotes or narrate "Liked a message" / attachments / URLs).',
-    '- Return ONLY a valid JSON array with one object per date:',
-    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"warm evocative 4-6 word headline","you_text":"storytelling sentences about ' + youName + '","partner_text":"storytelling sentences about ' + partnerName + '","reading":"story arc + score rationale","takeaways":["short plain observation 1","observation 2"],"topics":["real topic 1","real topic 2"]}]',
-    '',
-    digests,
-  ].join('\n');
-}
-
-export async function generateUnifiedInsightsAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
   const youName = meta?.youName || 'You';
   const partnerName = meta?.partnerName || 'Partner';
   const needName = isPlaceholderName(youName) || isPlaceholderName(partnerName);
-  const sample = cleanExcerpts(messages, 54);
-  if (sample.length < 4) return null;
-
-  const vocativeLines = needName
-    ? (messages || []).filter((m) => m?.text && /\b(?:hey|hi|hii|hello|sun|suno|oye|naam|call me|happy birthday|beta|beti|bhai|didi|yaar|sorry|thanks|bhej)\b/i.test(m.text)).slice(0, 16)
-    : [];
-  const merged = [...sample, ...vocativeLines].slice(0, 68);
-  const excerptBlock = merged.map((m) => `[${m.date || ''}] ${m.sender}: ${String(m.text).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 130)}`).join('\n').slice(0, 18000);
-
   const avgMsgs = days.length ? Math.round(days.reduce((a, d) => a + (d.total || 0), 0) / days.length) : 0;
-  const prompt = [
-    `You are Afterglow's candid, warm, magazine-grade editor. Read these real excerpts between "${youName}" and "${partnerName}" (${days.length} active days, ~${avgMsgs} msgs/day average).`,
-    'Write like a sharp, emotionally literate human — plain, friendly English anyone immediately understands.',
-    'STRICT RULES:',
-    '- FIRST infer the true relationship from tone, address terms, and topics (mother-son, parent-child, siblings, best friends, friend group, coworkers, romantic, exes, solo). NEVER assume romance without clear romantic evidence.',
-    '- Understand English and Hinglish (Hindi typed in English) natively. Never treat helper verbs ("dena", "bhej", "karna", "lena", "baje", "aaspas") as topics.',
-    '- ZERO robotic jargon (no "forensic", "p90", "bids", "reinit", "trajectory", "attachment", "avoidance"). ZERO word-count trivia. ZERO timestamp spam ("at 20:08").',
-    '- Ignore metadata ("Liked a message", "sent an attachment", Spotify Blend invites, bare URLs).',
-    '- Every quote you include MUST be copied verbatim from the excerpts below. If unsure, omit the quote.',
-    needName ? `- Also try to identify the real first name of the placeholder speaker ("${isPlaceholderName(partnerName) ? partnerName : youName}") if clearly supported by direct address or self-intro.` : '- Set "recovered_name" to null.',
+  const dateRange = days.length ? `${days[0].date} to ${days[days.length - 1].date}` : 'unknown range';
+
+  return [
+    `You are Afterglow's candid, warm, magazine-grade editor writing a thorough, deeply human portrait of the conversation between "${youName}" and "${partnerName}" (${days.length} active days, ${dateRange}, around ${avgMsgs} messages on an average day — quiet background context only, do NOT recite counts).`,
+    'Let the prose breathe. Take your time to paint a vivid, specific, genuinely insightful picture grounded in real moments from the chat.',
+    'RULES:',
+    ...SHARED_EDITORIAL_RULES,
+    needName ? `- Try to recover the real first name of the placeholder speaker ("${isPlaceholderName(partnerName) ? partnerName : youName}") if clearly supported by direct address or self-intro.` : '- Set "recovered_name" to null.',
     'Return ONLY valid JSON matching this exact shape:',
     '{',
-    '  "inferred_relationship": {"type":"family|friends|work|romantic|ex|solo|other","label":"e.g. Mother and Son","confidence":"high|medium|low","evidence":"short plain reason"},',
-    '  "recovered_name": null or {"role":"partner|you","oldName":"Instagram user","newName":"FirstName","confidence":"high|medium","evidence":"exact quote"},',
-    '  "mirror_report": {',
-    '    "headline": "punchy 5-8 word editorial headline",',
-    '    "verdict_line": "1 crisp warm sentence summing up the whole dynamic",',
-    '    "voice_notes": {"mirror":"1 candid sentence","warmth":"1 warm caring sentence","coach":"1 practical friendly tip"},',
-    '    "dynamic": "3-4 flowing sentences capturing how they really relate",',
-    '    "shift_over_time": "2-3 plain sentences on how early vs recent chats feel",',
-    '    "your_half": {"summary":"2 plain sentences about ' + youName + '","strength":"1 short sentence","blind_spot":"1 gentle honest sentence"},',
-    '    "their_half": {"summary":"2 plain sentences about ' + partnerName + '","strength":"1 short sentence","blind_spot":"1 gentle honest sentence"},',
-    '    "recurring_themes": ["real theme 1","real theme 2","real theme 3"],',
-    '    "green_flags": [{"point":"warm specific strength","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
-    '    "watch_outs": [{"point":"gentle honest friction or pattern","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
-    '    "unspoken": ["1-2 subtle things underneath the surface"],',
-    '    "next_moves": ["2 short friendly ideas to keep or try"],',
-    '    "receipts": [{"label":"short moment label","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}]',
+    '  "inferred_relationship": {"type":"family|friends|work|romantic|ex|solo|other","label":"e.g. Mother and Son","confidence":"high|medium|low","evidence":"1-2 clear plain sentences explaining why"},',
+    '  "recovered_name": null,',
+    '  "story_arc": {',
+    '    "headline": "vivid 6-10 word story headline",',
+    '    "summary": "5-7 rich, flowing plain-English sentences telling the whole story of this chat from start to latest",',
+    '    "pillars": [{"title":"real recurring theme","detail":"1-2 warm sentences explaining how it shows up"}],',
+    '    "turning_points": [{"date":"YYYY-MM-DD","title":"short vivid moment title","note":"1-2 plain sentences on what shifted"}],',
+    '    "vibe_summary": "2-3 warm plain sentences capturing the everyday feel of talking to each other"',
     '  },',
-    '  "deep_questions": [',
-    '    {"num":1,"question":"When does this chat really come alive?","statPill":"short human label","prose":"2-3 vivid plain sentences"},',
-    '    {"num":2,"question":"How do you two show up for each other?","statPill":"short human label","prose":"2-3 vivid plain sentences"},',
-    '    {"num":3,"question":"What real topics keep coming back?","statPill":"short human label","prose":"2-3 vivid plain sentences"},',
-    '    {"num":4,"question":"How has the vibe shifted over time?","statPill":"short human label","prose":"2-3 vivid plain sentences"}',
-    '  ],',
-    '  "verdict_override": {"title":"fun fitting 2-4 word vibe title","tagline":"1 memorable plain sentence","traits":["trait 1","trait 2","trait 3"]},',
-    '  "quiz_moments": [',
-    '    {"prompt":"fun question about an actual moment/inside joke/dynamic (NO date trivia)","options":["opt1","opt2","opt3","opt4"],"answer":0,"fact":"short warm punchline"}',
-    '  ]',
+    '  "mirror_report": {',
+    '    "headline": "vivid 6-10 word editorial title",',
+    '    "verdict_line": "2 clear, warm sentences summing up the heart of this dynamic",',
+    '    "voice_notes": {',
+    '      "mirror": "2-3 candid, perceptive plain-English sentences telling the gentle truth",',
+    '      "warmth": "2-3 warm, caring sentences highlighting what feels genuinely good here",',
+    '      "coach": "2-3 practical, friendly sentences offering grounded perspective"',
+    '    },',
+    '    "dynamic": "5-7 flowing plain-English sentences capturing how these two really show up and relate",',
+    '    "shift_over_time": "3-5 plain sentences comparing early vs middle vs recent chats without inventing causes",',
+    '    "your_half": {',
+    `      "summary": "3-5 vivid plain sentences about how ${youName} shows up in this chat",`,
+    '      "strength": "2 warm specific sentences",',
+    '      "blind_spot": "2 gentle, honest sentences"',
+    '    },',
+    '    "their_half": {',
+    `      "summary": "3-5 vivid plain sentences about how ${partnerName} shows up in this chat",`,
+    '      "strength": "2 warm specific sentences",',
+    '      "blind_spot": "2 gentle, honest sentences"',
+    '    },',
+    '    "recurring_themes": [{"title":"real theme (4-6 themes total)","detail":"1-2 plain sentences grounded in the chat"}],',
+    '    "green_flags": [{"point":"2 warm specific sentences (3-5 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
+    '    "watch_outs": [{"point":"2 gentle honest sentences (2-4 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
+    '    "unspoken": ["2-3 perceptive 1-2 sentence observations about what sits quietly underneath the surface"],',
+    '    "next_moves": ["3 practical, warm 1-2 sentence ideas to keep or try"],',
+    '    "receipts": [{"label":"short moment label (4-6 items)","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}]',
+    '  }',
     '}',
     '',
     'EXCERPTS:',
     excerptBlock,
   ].join('\n');
+}
 
-  const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true });
+function buildDeepVerdictQuizPrompt(messages, days, meta, excerptBlock) {
+  const youName = meta?.youName || 'You';
+  const partnerName = meta?.partnerName || 'Partner';
+  const avgMsgs = days.length ? Math.round(days.reduce((a, d) => a + (d.total || 0), 0) / days.length) : 0;
+  const dateRange = days.length ? `${days[0].date} to ${days[days.length - 1].date}` : 'unknown range';
+
+  return [
+    `You are Afterglow's warm, razor-sharp storyteller reading the chat between "${youName}" and "${partnerName}" (${days.length} active days, ${dateRange}, around ${avgMsgs} messages on an average day — quiet context only, never recite counts robotically).`,
+    'Write a rich, specific, plain-English deep reading, playful lenses, fitting vibe verdict, and a genuinely fun quiz built from real moments and inside jokes (ZERO boring date trivia).',
+    'RULES:',
+    ...SHARED_EDITORIAL_RULES,
+    '- For "big_questions", write 4-6 vivid plain-English sentences per question with 1-3 real verbatim evidence lines.',
+    '- For "keep_stop_ask", give 3-6 sharp items tagged exactly "KEEP", "STOP", or "ASK", each with 2 rich friendly sentences.',
+    '- For "patterns" (4-6 items) and "story_lenses" (3-5 items), replace clinical psychology labels with warm everyday observations anyone recognizes immediately.',
+    '- For "quiz_questions", create 8-10 fun, specific multiple-choice questions about actual moments, phrases, habits, and reactions from the excerpts — NO "what date did X happen" trivia.',
+    'Return ONLY valid JSON matching this exact shape:',
+    '{',
+    '  "deep_reading": {',
+    '    "headline": "warm 6-10 word deep-reading headline",',
+    '    "subhead": "2 plain inviting sentences introducing what stands out in this archive",',
+    '    "big_questions": [',
+    '      {"num":1,"question":"When does this chat really come alive?","statPill":"short warm human label","prose":"4-6 vivid plain-English sentences","evidence":[{"sender":"name","date":"YYYY-MM-DD","text":"verbatim line"}]},',
+    '      {"num":2,"question":"How do you two show up for each other?","statPill":"short warm human label","prose":"4-6 vivid plain-English sentences","evidence":[{"sender":"name","date":"YYYY-MM-DD","text":"verbatim line"}]},',
+    '      {"num":3,"question":"What real topics and worries keep coming back?","statPill":"short warm human label","prose":"4-6 vivid plain-English sentences","evidence":[{"sender":"name","date":"YYYY-MM-DD","text":"verbatim line"}]},',
+    '      {"num":4,"question":"How has the vibe shifted from start to now?","statPill":"short warm human label","prose":"4-6 vivid plain-English sentences","evidence":[{"sender":"name","date":"YYYY-MM-DD","text":"verbatim line"}]}',
+    '    ],',
+    '    "keep_stop_ask": {',
+    '      "title": "A few honest notes worth keeping in mind",',
+    '      "items": [{"tag":"KEEP|STOP|ASK","text":"2 rich, caring, plain sentences"}]',
+    '    },',
+    '    "shift_summary": "3-4 plain sentences summarizing how the conversation evolved",',
+    '    "patterns": [{"title":"memorable everyday pattern title (4-6 items)","tag":"short plain tag","prose":"2-3 plain sentences explaining how it plays out","quote":"verbatim line","date":"YYYY-MM-DD","sender":"name"}],',
+    '    "rituals": [{"title":"real habit or check-in (2-4 items)","detail":"2 warm plain sentences"}]',
+    '  },',
+    '  "story_lenses": [{"title":"plain-English observation title (3-5 items)","summary":"2-3 warm non-clinical sentences","tag":"short human tag"}],',
+    '  "verdict_override": {',
+    '    "title": "fun fitting 2-4 word vibe title",',
+    '    "tagline": "2 rich memorable plain sentences",',
+    '    "traits": ["plain trait 1","plain trait 2","plain trait 3","plain trait 4"],',
+    '    "caveat": "1 friendly plain sentence noting this is a warm reading of text messages, not the whole life behind them"',
+    '  },',
+    '  "quiz_questions": [',
+    '    {"prompt":"fun specific question about a real moment/habit/phrase (8-10 items)","options":["opt1","opt2","opt3","opt4"],"answer":0,"fact":"1-2 warm punchy sentences"}',
+    '  ],',
+    '  "reflection_prompt": "1 thoughtful, gentle question for the reader to sit with"',
+    '}',
+    '',
+    'EXCERPTS:',
+    excerptBlock,
+  ].join('\n');
+}
+
+export async function generateCoreStoryAndMirrorAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+  const sample = cleanExcerpts(messages, 4);
+  if (sample.length < 4) return null;
+  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
+  const prompt = buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock);
+  const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
+  const parsed = extractJson(raw);
+  if (parsed?.mirror_report) {
+    const { structured, list } = normalizeThemes(parsed.mirror_report.recurring_themes);
+    if (structured.length) {
+      parsed.mirror_report.recurring_themes = structured;
+      parsed.mirror_report.recurring_themes_list = list;
+    }
+  }
+  return parsed;
+}
+
+export async function generateDeepVerdictQuizAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
+  const sample = cleanExcerpts(messages, 4);
+  if (sample.length < 4) return null;
+  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
+  const prompt = buildDeepVerdictQuizPrompt(messages, days, meta, excerptBlock);
+  const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
   return extractJson(raw);
 }
 
-export function buildClipboardPacket(skeleton) {
-  const sampleDays = skeleton.days.slice(0, 25);
-  return buildBatchPrompt(sampleDays, skeleton.meta.youName, skeleton.meta.partnerName);
-}
+export async function generateUnifiedInsightsAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal, onProgress } = {}) {
+  const sample = cleanExcerpts(messages, 4);
+  if (sample.length < 4) return null;
 
-export function applyAiDayReadings(skeleton, readings) {
-  const byDate = new Map(readings.map((r) => [r.date, r]));
-  let updated = 0;
-  for (const day of skeleton.days) {
-    const r = byDate.get(day.date);
-    if (!r) continue;
-    if (typeof r.score === 'number') day.score = Math.min(10, Math.max(0, Number(r.score.toFixed(1))));
-    if (r.tone_tag || r.headline) day.tone_tag = String(r.headline || r.tone_tag);
-    if (r.you_text) day.you_text = String(r.you_text);
-    if (r.partner_text) day.partner_text = String(r.partner_text);
-    if (r.reading) day.reading = String(r.reading);
-    if (Array.isArray(r.takeaways) && r.takeaways.length) day.takeaways = r.takeaways.map(String).slice(0, 4);
-    if (Array.isArray(r.topics) && r.topics.length) day.topics = r.topics.map(String).slice(0, 4);
-    day.aiEnriched = true;
-    updated++;
+  const opts = { engine, workerUrl, geminiKey, signal };
+  onProgress?.('Reading your story and big-picture dynamic…', 15);
+
+  const [resA, resB] = await Promise.allSettled([
+    generateCoreStoryAndMirrorAI(messages, days, meta, opts),
+    generateDeepVerdictQuizAI(messages, days, meta, opts),
+  ]);
+
+  if (signal?.aborted) throw new DOMException('Request cancelled by user.', 'AbortError');
+
+  let core = resA.status === 'fulfilled' ? resA.value : null;
+  let deep = resB.status === 'fulfilled' ? resB.value : null;
+
+  // Sequential retry if one side hit a transient error (e.g. burst 429)
+  if (!core && resA.reason?.name !== 'AbortError') {
+    onProgress?.('Retrying story portrait…', 45);
+    try {
+      await abortableDelay(1200, signal);
+      core = await generateCoreStoryAndMirrorAI(messages, days, meta, opts);
+    } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+    }
   }
-  return updated;
+  if (!deep && resB.reason?.name !== 'AbortError') {
+    onProgress?.('Retrying deep reading and quiz…', 70);
+    try {
+      await abortableDelay(1200, signal);
+      deep = await generateDeepVerdictQuizAI(messages, days, meta, opts);
+    } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+    }
+  }
+
+  if (!core && !deep) {
+    throw resA.reason || resB.reason || new Error('Could not generate AI insights right now.');
+  }
+
+  onProgress?.('Story portrait ready', 100);
+
+  const deepReading = deep?.deep_reading || null;
+  const bigQuestions = Array.isArray(deepReading?.big_questions)
+    ? deepReading.big_questions.slice(0, 4)
+    : (Array.isArray(deep?.deep_questions) ? deep.deep_questions.slice(0, 4) : []);
+  const quizQuestions = Array.isArray(deep?.quiz_questions)
+    ? deep.quiz_questions.slice(0, 10)
+    : (Array.isArray(deep?.quiz_moments) ? deep.quiz_moments.slice(0, 10) : []);
+
+  return {
+    inferred_relationship: core?.inferred_relationship || null,
+    recovered_name: core?.recovered_name || null,
+    story_arc: core?.story_arc || null,
+    mirror_report: core?.mirror_report || null,
+    deep_reading: deepReading,
+    story_lenses: Array.isArray(deep?.story_lenses) ? deep.story_lenses.slice(0, 5) : [],
+    verdict_override: deep?.verdict_override || null,
+    quiz_questions: quizQuestions,
+    reflection_prompt: typeof deep?.reflection_prompt === 'string' ? deep.reflection_prompt : '',
+    // Backward-compatible aliases for existing callers
+    deep_questions: bigQuestions,
+    quiz_moments: quizQuestions,
+  };
 }
 
-export async function generateAfterglowAI(skeleton, { engine = 'auto', workerUrl = '', geminiKey = '', signal, onProgress, onCheckpoint, messages = [], maxBatches = 2 } = {}) {
-  const batchSize = 12;
+function getCleanDayMessages(day, byDateMsgs) {
+  return (byDateMsgs.get(day.date) || []).filter(isUsableConversationMessage);
+}
+
+function buildDayDigestFromMessages(day, byDateMsgs, avgDaily) {
+  const raw = getCleanDayMessages(day, byDateMsgs);
+  if (raw.length) {
+    const pick = raw.length <= 20 ? raw : [
+      ...raw.slice(0, 6),
+      ...raw.slice(Math.max(6, Math.floor(raw.length / 2) - 4), Math.max(6, Math.floor(raw.length / 2) - 4) + 8),
+      ...raw.slice(-6),
+    ];
+    // Deduplicate while preserving chronological order
+    const seen = new Set();
+    const chosen = [];
+    for (const m of pick) {
+      const k = `${m.time || ''}|${m.sender}|${String(m.text).slice(0, 32)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      chosen.push(m);
+    }
+    const lines = chosen.map((m) => {
+      const cue = dayPartCue(m.time);
+      return `${cue ? `[${cue}] ` : ''}${m.sender}: ${cleanTextForPrompt(m.text, 150)}`;
+    }).join('\n');
+    const pace = raw.length <= 5
+      ? 'very quiet'
+      : day.total >= avgDaily * 1.4
+        ? 'busy'
+        : day.total <= avgDaily * 0.5
+          ? 'quiet'
+          : 'normal';
+    const mediaHint = (day.mediaCount || 0) > 0 ? ', includes shared media' : '';
+    return `DATE ${day.date} (context: ${pace} day${mediaHint}; ${raw.length} written lines shown from ${day.total} total — do NOT recite counts):\n${lines}`;
+  }
+  return String(day.digest || `DATE ${day.date} (quiet day)`)
+    .replace(/\[\d{1,2}:\d{2}\]/g, '')
+    .replace(/https?:\/\/\S+/g, '')
+    .slice(0, 1200);
+}
+
+function buildBatchPrompt(batchDays, youName, partnerName, { mode = '', avgDaily = 20, byDateMsgs = new Map() } = {}) {
+  const digests = batchDays.map((d) => buildDayDigestFromMessages(d, byDateMsgs, avgDaily)).join('\n\n').slice(0, 34000);
+  return [
+    `You are Afterglow writing rich, warm, plain-English daily diary entries for "${youName}" and "${partnerName}".`,
+    mode ? `Detected relationship context: ${mode} (never assume romance unless the chat itself clearly shows it).` : 'Infer the real relationship from tone and topics — never assume romance for family, friends, or work.',
+    `For quiet background calibration only: a typical day in this chat averages around ${Math.max(1, Math.round(avgDaily))} messages. Score each day (0.0–10.0) relative to THEIR normal.`,
+    'Voice & depth rules (critical):',
+    '- Write like a caring, observant friend telling the story of the day in order: how it started -> what shifted -> how it ended, connecting action and reply naturally.',
+    '- Busy or normal days: give real room to breathe — "you_text": 4-6 vivid plain sentences (~450-650 chars), "partner_text": 4-6 vivid plain sentences (~450-650 chars), "reading": 4-5 flowing sentences (~380-550 chars) explaining what connects the day AND why the score matches this chat\'s normal.',
+    '- Very quiet days (1-5 short written lines): stay completely honest in 2-3 crisp sentences per field. NEVER pad or invent fiction.',
+    '- "tone_tag": a vivid, warm 4-7 word headline showing how the day MOVED (e.g. "Quick errand turns into warm check-in").',
+    '- "takeaways": 2-4 sharp, plain-English insights.',
+    '- "topics": 2-4 REAL conversation topics only (never Hinglish helper verbs like "dena", "bhej", "karna", "lena", "hona", never URLs, never attachments or metadata).',
+    '- Weave 1-2 short exact quotes inside double quotes when helpful (never invent quotes or narrate "Liked a message", "sent an attachment", Spotify Blend invites, or bare URLs).',
+    '- ZERO robotic stat dumps ("2 texts (67%)", "Peak window 10:00–12:00", "Recurring words:"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early on", "later that afternoon", "that evening", "late at night").',
+    '- Native English & Hinglish (Romanised Hindi): understand phrases like "khana khaya", "code bhej dena", "exam dena" naturally.',
+    '- Return ONLY a valid JSON array with one object per date requested:',
+    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"warm evocative 4-7 word headline","you_text":"4-6 rich plain sentences about ' + youName + '","partner_text":"4-6 rich plain sentences about ' + partnerName + '","reading":"4-5 flowing sentences covering the story arc and score rationale","takeaways":["plain insight 1","plain insight 2"],"topics":["real topic 1","real topic 2"]}]',
+    '',
+    digests,
+  ].join('\n');
+}
+
+function buildMediaOnlyDayNote(day) {
+  const hasLinks = (day.linkCount || 0) > 0;
+  return {
+    tone_tag: hasLinks ? 'Mostly shared links and media' : 'Shared photos and media only',
+    you_text: hasLinks
+      ? 'No written conversation showed up here — just shared links, photos, or app notices.'
+      : 'No written conversation showed up here — just shared photos, videos, or app notices.',
+    partner_text: 'Nothing written to read between the lines on this day, so we left the story clean instead of guessing.',
+    reading: 'A media-only day without real text messages. Rather than stretching noise into a story, we kept the count intact and skipped the narrative.',
+    takeaways: [],
+    topics: [],
+    mediaOnlyDay: true,
+    aiEnriched: true,
+  };
+}
+
+export function buildClipboardPacket(skeleton, messages = []) {
   const byDateMsgs = new Map();
   for (const m of messages || []) {
     if (!m?.date) continue;
     if (!byDateMsgs.has(m.date)) byDateMsgs.set(m.date, []);
     byDateMsgs.get(m.date).push(m);
   }
-  const avgDaily = skeleton.days.length ? skeleton.days.reduce((a, d) => a + (d.total || 0), 0) / skeleton.days.length : 20;
+  const avgDaily = skeleton.days.length
+    ? skeleton.days.reduce((a, d) => a + (d.total || 0), 0) / skeleton.days.length
+    : 20;
+  const sampleDays = skeleton.days.slice(0, 12);
+  return buildBatchPrompt(sampleDays, skeleton.meta.youName, skeleton.meta.partnerName, {
+    mode: skeleton.meta.mode || '',
+    avgDaily,
+    byDateMsgs,
+  });
+}
+
+const BAD_TOPIC_RE = /^(?:https?:\/\/|dena|bhej|bhejna|karna|karo|lena|hona|raha|rahi|rha|hai|hain|tha|thi|baje|aaspas|attachment|media|liked|reacted|message|link|reel|ok|kk|hmm|haan|yes|no)$/i;
+
+export function applyAiDayReadings(skeleton, readings) {
+  const byDate = new Map((readings || []).map((r) => [r.date, r]));
+  let updated = 0;
+  for (const day of skeleton.days) {
+    const r = byDate.get(day.date);
+    if (!r) continue;
+    if (typeof r.score === 'number' && Number.isFinite(r.score)) {
+      day.score = Math.min(10, Math.max(0, Number(r.score.toFixed(1))));
+    }
+    if (r.tone_tag || r.headline) day.tone_tag = String(r.tone_tag || r.headline).trim();
+    if (r.you_text) day.you_text = String(r.you_text).trim();
+    if (r.partner_text) day.partner_text = String(r.partner_text).trim();
+    if (r.reading) day.reading = String(r.reading).trim();
+    if (Array.isArray(r.takeaways)) {
+      const cleanTakeaways = r.takeaways.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4);
+      if (cleanTakeaways.length) day.takeaways = cleanTakeaways;
+    }
+    if (Array.isArray(r.topics)) {
+      const cleanTopics = r.topics
+        .map((s) => String(s || '').replace(/https?:\/\/\S+/g, '').trim())
+        .filter((s) => s.length >= 2 && !BAD_TOPIC_RE.test(s))
+        .slice(0, 4);
+      if (cleanTopics.length) day.topics = cleanTopics;
+    }
+    day.aiEnriched = true;
+    updated++;
+  }
+  return updated;
+}
+
+export async function generateAfterglowAI(
+  skeleton,
+  {
+    engine = 'auto',
+    workerUrl = '',
+    geminiKey = '',
+    signal,
+    onProgress,
+    onCheckpoint,
+    messages = [],
+    maxBatches = 0,
+    batchSize = 6,
+  } = {},
+) {
+  const byDateMsgs = new Map();
+  for (const m of messages || []) {
+    if (!m?.date) continue;
+    if (!byDateMsgs.has(m.date)) byDateMsgs.set(m.date, []);
+    byDateMsgs.get(m.date).push(m);
+  }
+  const hasRawMsgs = byDateMsgs.size > 0;
+  const avgDaily = skeleton.days.length
+    ? skeleton.days.reduce((a, d) => a + (d.total || 0), 0) / skeleton.days.length
+    : 20;
+
+  // Separate empty/media-only days from real written days when raw messages are supplied
+  const pendingDays = [];
+  for (const day of skeleton.days) {
+    if (day.aiEnriched) continue;
+    if (hasRawMsgs && getCleanDayMessages(day, byDateMsgs).length === 0) {
+      Object.assign(day, buildMediaOnlyDayNote(day));
+      continue;
+    }
+    pendingDays.push(day);
+  }
+
+  const size = Math.min(8, Math.max(1, Math.round(Number(batchSize) || 6)));
   const batches = [];
-  for (let i = 0; i < skeleton.days.length; i += batchSize) {
-    const slice = skeleton.days.slice(i, i + batchSize);
-    if (slice.some((d) => !d.aiEnriched)) batches.push(slice);
+  for (let i = 0; i < pendingDays.length; i += size) {
+    batches.push(pendingDays.slice(i, i + size));
     if (maxBatches > 0 && batches.length >= maxBatches) break;
   }
 
-  let done = 0;
-  const total = batches.length + 1;
+  const totalDays = batches.reduce((acc, b) => acc + b.length, 0);
+  const needsArc = !skeleton.arc?.summary;
+  const totalSteps = totalDays + (needsArc ? 1 : 0);
+  let doneDays = 0;
+
   for (const batch of batches) {
     if (signal?.aborted) throw new DOMException('AI polish cancelled by user.', 'AbortError');
-    onProgress?.(`Reading ${batch[0].date} – ${batch[batch.length - 1].date}`, Math.round((done / total) * 100));
+    const firstIdx = doneDays + 1;
+    const lastIdx = doneDays + batch.length;
+    const label = totalDays === 1
+      ? `Day 1 of 1 (${batch[0].date})`
+      : `Day ${firstIdx}–${lastIdx} of ${totalDays} (${batch[0].date} – ${batch[batch.length - 1].date})`;
+    const pct = totalSteps ? Math.round((doneDays / totalSteps) * 100) : 0;
+    onProgress?.(`Writing ${label}…`, pct, doneDays, totalDays);
+
     const prompt = buildBatchPrompt(batch, skeleton.meta.youName, skeleton.meta.partnerName, {
       mode: skeleton.meta.mode || '',
       avgDaily,
       byDateMsgs,
     });
-    const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true });
+    const raw = await runPrompt(prompt, {
+      engine,
+      workerUrl,
+      geminiKey,
+      signal,
+      jsonMode: true,
+      maxOutputTokens: MAX_OUTPUT_TOKENS,
+    });
     const parsed = extractJson(raw);
     if (Array.isArray(parsed)) applyAiDayReadings(skeleton, parsed);
-    done++;
+    doneDays += batch.length;
     await onCheckpoint?.(skeleton);
   }
 
-  if (!skeleton.arc?.summary) {
-    onProgress?.('Synthesizing overall story', Math.round((done / total) * 100));
-    const arcLines = skeleton.days.slice(0, 60).map((d) => `${d.date} (${d.score}/10): ${d.tone_tag}`).join('\n').slice(0, 12000);
+  if (needsArc) {
+    const pct = totalSteps ? Math.round((doneDays / totalSteps) * 100) : 95;
+    onProgress?.('Weaving the overall story arc…', pct, doneDays, totalDays);
+    const arcLines = skeleton.days
+      .slice(0, 90)
+      .map((d) => `${d.date} (${d.score}/10): ${d.tone_tag || ''}`)
+      .join('\n')
+      .slice(0, 18000);
     const arcPrompt = [
-      `Summarize the real story between "${skeleton.meta.youName}" and "${skeleton.meta.partnerName}" across ${skeleton.meta.dayCount} days in warm, plain English (zero jargon or romance assumptions).`,
-      'Return ONLY JSON: {"summary":"3-4 warm sentences","pillars":["real theme 1","real theme 2","real theme 3"],"turning_points":["YYYY-MM-DD: short plain note"]}',
+      `Summarize the real story between "${skeleton.meta.youName}" and "${skeleton.meta.partnerName}" across ${skeleton.meta.dayCount || skeleton.days.length} days in warm, rich, plain English (zero jargon, zero timestamp spam, zero ungrounded romance assumptions).`,
+      'Return ONLY valid JSON:',
+      '{"headline":"vivid 6-10 word story headline","summary":"5-7 flowing plain-English sentences","pillars":[{"title":"real theme","detail":"1-2 warm sentences"}],"turning_points":[{"date":"YYYY-MM-DD","title":"short moment title","note":"1-2 plain sentences"}],"vibe_summary":"2-3 warm plain sentences"}',
       '',
       arcLines,
     ].join('\n');
     try {
-      const arcRaw = await runPrompt(arcPrompt, { engine, workerUrl, geminiKey, signal, jsonMode: true });
+      const arcRaw = await runPrompt(arcPrompt, {
+        engine,
+        workerUrl,
+        geminiKey,
+        signal,
+        jsonMode: true,
+        maxOutputTokens: 4096,
+      });
       skeleton.arc = extractJson(arcRaw);
-    } catch {}
+    } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+    }
   }
-  onProgress?.('Complete', 100);
+
+  onProgress?.('Complete', 100, doneDays, totalDays);
   await onCheckpoint?.(skeleton);
   return skeleton.arc;
 }

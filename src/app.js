@@ -339,6 +339,7 @@ const state = {
   pendingAiAction: null,
   showAiSettings: false,
   showClipboardModal: false,
+  scanError: null,
   timelineLimit: 25,
   monthFilter: 'all',
   modeOverride: 'auto',
@@ -374,13 +375,26 @@ function formatOracleText(txt) {
 }
 
 function renderNarrativeWithQuotes(text, dateStr, contexts) {
+  const safeDate = esc(dateStr || '');
   const escaped = esc(text);
-  return escaped.replace(/&#39;([^&#]{7,120})&#39;/g, (_full, inner) => {
-    const rawKey = inner.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const linkQuote = (delimOpen, delimClose, inner) => {
+    const rawKey = inner
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .trim();
     const hasCtx = contexts && Object.keys(contexts).some((k) => k === rawKey || k.includes(rawKey.slice(0, 24)));
-    if (!hasCtx) return `'${inner}'`;
-    return `<button type="button" class="q-chip" data-qdate="${dateStr}" data-qkey="${esc(rawKey)}">'${inner}'</button>`;
-  });
+    // Always link quotes >= 7 chars when raw messages exist (context viewer resolves by normalized text!)
+    const canSearch = Boolean(hasCtx || (rawKey.length >= 7 && (state.parsed?.messages?.length || state.savedArchive?.messages?.length)));
+    if (!canSearch) return `${delimOpen}${inner}${delimClose}`;
+    return `<button type="button" class="q-chip" data-qdate="${safeDate}" data-qkey="${esc(rawKey)}">${delimOpen}${inner}${delimClose}</button>`;
+  };
+  return escaped
+    .replace(/&quot;([^&"]{7,160}|(?:(?!&quot;).){7,160})&quot;/g, (_f, inner) => linkQuote('“', '”', inner))
+    .replace(/“([^“”]{7,160})”/g, (_f, inner) => linkQuote('“', '”', inner))
+    .replace(/&#39;((?:(?!&#39;).){7,140})&#39;/g, (_f, inner) => linkQuote("'", "'", inner));
 }
 
 function scoreColor(s) {
@@ -479,6 +493,7 @@ function hydrateArchive(skel, rawMessages = []) {
       byDate.get(m.date).push(m);
     }
     for (const d of skel.days) {
+      if (d.aiEnriched) continue;
       const messages = byDate.get(d.date);
       if (!messages?.length) continue;
       d.contexts ||= {};
@@ -497,10 +512,11 @@ function hydrateArchive(skel, rawMessages = []) {
   const staleClinical = skel.psychology?.some((c) => /gottman|fbi|levine|attachment pacing/i.test(`${c.concept} ${c.source || ''}`));
   const isFamilyName = FAMILY_STRONG_NAME_RE.test(`${skel.meta?.youName || ''} ${skel.meta?.partnerName || ''}`);
   const isAuto = !skel.meta?.modeOverride || skel.meta.modeOverride === 'auto';
-  const staleVerdict = !skel.verdict?.category || skel.verdict?.version !== VERDICT_VERSION || (isAuto && skel.meta?.mode !== skel.verdict?.category) || (isAuto && isFamilyName && skel.meta?.mode !== 'family');
+  const hasAiRel = Boolean(skel.meta?.aiExtras?.inferred_relationship?.type);
+  const staleVerdict = !skel.verdict?.category || skel.verdict?.version !== VERDICT_VERSION || (isAuto && !hasAiRel && skel.meta?.mode !== skel.verdict?.category) || (isAuto && !hasAiRel && isFamilyName && skel.meta?.mode !== 'family');
   if (skel.insufficientData === undefined || !skel.psychStats || !skel.verdict || staleClinical || staleVerdict) {
     let mode = skel.meta?.mode || 'friends';
-    if (isAuto) {
+    if (isAuto && !hasAiRel) {
       if (rawMessages?.length) mode = detectChatMode(rawMessages, skel.meta.youName, skel.meta.partnerName);
       else if (isFamilyName) mode = 'family';
     }
@@ -511,7 +527,7 @@ function hydrateArchive(skel, rawMessages = []) {
     skel.psychology = res.cards;
     skel.discoveredPatterns = res.discovered;
     skel.verdict = res.verdict;
-    skel.meta.mode = res.mode;
+    if (!hasAiRel) skel.meta.mode = res.mode;
   }
   if (rawMessages.length && skel.chaptersVersion !== CHAPTERS_VERSION) {
     skel.conversationChapters = buildConversationChapters(rawMessages);
@@ -1225,6 +1241,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
   state.cachedDeepReport = null;
   state.cachedMirrorReport = null;
   state.mirrorStatus = '';
+  state.scanError = null;
   state.parsingBusy = true;
 
   // Compute lightweight 24h histogram immediately for the live scanner waveform
@@ -1301,53 +1318,74 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     }
     const dayCount = state.skeleton?.meta?.dayCount || state.skeleton?.days?.length || 0;
     state.scanState.stage = 1;
-    state.scanState.pct = 38;
-    state.scanState.scanned = Math.round(totalCount * 0.42);
-    state.scanState.status = 'Mapping silences, reply speeds & starters…';
+    state.scanState.pct = 24;
+    state.scanState.scanned = Math.round(totalCount * 0.25);
+    state.scanState.status = 'Preparing chat timeline & stats…';
     state.scanState.discoveries.push(`${totalCount.toLocaleString()} msgs · ${dayCount} active days`);
     updateScanDom();
-    await waitFloor(startedAt, 950);
     await nextFrame();
 
-    // Stage 2: Pre-compute editorial chapters (real share, starters, streaks, late-night %, words)
-    const ed = buildEditorialChapters(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {});
-    state.cachedEditorial = ed;
-    const peakLabel = `${String(ed.peakHour || 0).padStart(2, '0')}:00`;
-    state.scanState.stage = 2;
-    state.scanState.pct = 68;
-    state.scanState.scanned = Math.round(totalCount * 0.74);
-    state.scanState.status = 'Scanning rituals, shifts & subtle patterns…';
-    state.scanState.discoveries.push(`Peak ${peakLabel} · ${ed.after10Pct}% late-night`);
-    if (ed.longestSilenceDays >= 2) state.scanState.discoveries.push(`Longest gap: ${ed.longestSilenceDays}d quiet`);
-    updateScanDom();
-    await waitFloor(startedAt, 1900);
-    await nextFrame();
-
-    // Stage 3: Pre-compute deep forensic report (4 Big Questions, shift, micro-patterns, rituals, comeback, Keep/Stop/Ask)
+    // Stage 1b: Pre-compute lightweight chart numbers (hourly, streaks, silence) & local fallback cache
     const effectiveMode = resolvedMode !== 'auto' ? resolvedMode : (state.skeleton.meta?.modeOverride || state.skeleton.meta?.mode);
-    const deep = rawMsgs.length ? buildDeepReport(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }) : null;
-    state.cachedDeepReport = deep;
-    state.cachedReportKey = `${state.skeleton.meta?.startDate}|${state.skeleton.meta?.endDate}|${totalCount}|${effectiveMode}|${youName}|${partnerName}`;
-    state.scanState.stage = 3;
-    state.scanState.pct = 90;
-    state.scanState.scanned = totalCount;
-    state.scanState.status = 'Finalizing chapters & saving locally…';
-    if (deep?.microPatterns?.length) state.scanState.discoveries.push(`${deep.microPatterns.length} deep patterns found`);
-    if (deep?.rituals?.length) state.scanState.discoveries.push(`${deep.rituals.length} daily rituals mapped`);
-    updateScanDom();
-
+    const edInit = buildEditorialChapters(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {});
+    state.cachedEditorial = edInit;
+    const peakLabel = `${String(edInit.peakHour || 0).padStart(2, '0')}:00`;
+    state.scanState.discoveries.push(`Peak ${peakLabel} · ${edInit.after10Pct}% late-night`);
+    if (edInit.longestSilenceDays >= 2) state.scanState.discoveries.push(`Longest gap: ${edInit.longestSilenceDays}d quiet`);
     state.oracleLog = [];
     if (persist) await saveArchive(state.skeleton, rawMsgs, state.parsed.mediaIndex);
-    await waitFloor(startedAt, 3150);
 
+    // Stage 2 & 3: Blocking AI-first processing — EVERYTHING is read & written by AI BEFORE opening the report!
+    const wantsAi = persist && rawMsgs.length >= 4 && state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey);
+    if (wantsAi) {
+      state.scanState.stage = 1;
+      state.scanState.pct = 32;
+      state.scanState.scanned = Math.round(totalCount * 0.45);
+      state.scanState.status = 'Understanding who you are & reading the real vibe…';
+      updateScanDom();
+
+      const aiRes = await autoEnrichUploadedArchive(rawMsgs, effectiveMode, (msg, pct) => {
+        if (!state.scanState) return;
+        state.scanState.status = msg;
+        if (typeof pct === 'number') {
+          state.scanState.pct = Math.max(state.scanState.pct, Math.min(98, pct));
+          state.scanState.scanned = Math.round((state.scanState.pct / 100) * totalCount);
+          if (pct >= 88) state.scanState.stage = 3;
+          else if (pct >= 52) state.scanState.stage = 2;
+          else state.scanState.stage = 1;
+        }
+        updateScanDom();
+      });
+      if (aiRes && aiRes.ok === false && !aiRes.cancelled) {
+        state.scanError = {
+          message: aiRes.error || 'Could not reach the AI reading service right now.',
+          rawMsgs,
+          effectiveMode,
+          youName,
+          partnerName,
+        };
+        state.parsingBusy = false;
+        state.scanState = null;
+        render();
+        return;
+      }
+    }
+
+    // Recompute lightweight chart stats (hourly / lengths / streak) & cache
+    const ed = buildEditorialChapters(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {});
+    state.cachedEditorial = ed;
+    const deep = rawMsgs.length ? buildDeepReport(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: state.skeleton.meta?.mode || effectiveMode }) : null;
+    state.cachedDeepReport = deep;
+    state.cachedReportKey = `${state.skeleton.meta?.startDate}|${state.skeleton.meta?.endDate}|${totalCount}|${state.skeleton.meta?.mode || effectiveMode}|${state.skeleton.meta?.youName || youName}|${state.skeleton.meta?.partnerName || partnerName}`;
+
+    if (state.skeleton.meta?.inferredLabel) state.scanState.discoveries.push(state.skeleton.meta.inferredLabel);
+    if (state.skeleton.days?.length) state.scanState.discoveries.push(`${state.skeleton.days.filter((d) => d.aiEnriched).length} days AI-written`);
     state.scanState.stage = 4;
     state.scanState.pct = 100;
-    state.scanState.status = 'Report ready.';
+    state.scanState.scanned = totalCount;
+    state.scanState.status = 'AI reading ready.';
     updateScanDom();
-    await new Promise((r) => setTimeout(r, 260));
-    if (persist && rawMsgs.length >= 4 && state.engine !== 'local' && (state.workerUrl || state.geminiKey)) {
-      queueMicrotask(() => { autoEnrichUploadedArchive(rawMsgs, effectiveMode); });
-    }
+    await new Promise((r) => setTimeout(r, 220));
   } finally {
     state.parsingBusy = false;
     state.scanState = null;
@@ -1355,22 +1393,44 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
   }
 }
 
-/* ---------- Automatic Background AI Pass (runs on every uploaded chat) ---------- */
-async function autoEnrichUploadedArchive(rawMsgs, effectiveMode) {
-  if (!state.skeleton || state.mirrorBusy || state.aiBusy || !rawMsgs?.length) return;
-  if (state.engine === 'local' || (!state.workerUrl && !state.geminiKey)) return;
+/* ---------- Full Blocking AI Pipeline (processes ALL sections & ALL days) ---------- */
+function filterVerifiedDeepItems(deep, rawMsgs) {
+  if (!deep || !rawMsgs?.length) return deep;
+  const norm = (t) => String(t || '').toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+  const hay = rawMsgs.filter((m) => m && !m.isMediaOnly && m.text).map((m) => norm(m.text)).filter((s) => s.length >= 4);
+  const exists = (q) => {
+    const nq = norm(q);
+    if (nq.length < 4) return false;
+    return hay.some((h) => h.includes(nq) || (nq.length >= 16 && nq.includes(h) && h.length >= 10));
+  };
+  const next = { ...deep };
+  if (Array.isArray(deep.big_questions)) {
+    next.big_questions = deep.big_questions.map((q) => ({
+      ...q,
+      evidence: Array.isArray(q.evidence) ? q.evidence.filter((ev) => ev?.text && exists(ev.text)) : [],
+    }));
+  }
+  if (Array.isArray(deep.patterns)) {
+    next.patterns = deep.patterns.map((p) => (p?.quote && !exists(p.quote) ? { ...p, quote: '' } : p));
+  }
+  return next;
+}
+
+async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress = null) {
+  if (!state.skeleton || !rawMsgs?.length) return { ok: true };
+  if (state.engine === 'local' || (!state.workerUrl && !state.geminiKey)) return { ok: false, error: 'AI mode is turned off. Switch to Auto under AI & privacy to run full AI analysis.' };
   const eng = state.engine || 'auto';
   const ac = new AbortController();
   state.mirrorAbort = ac;
   state.mirrorBusy = true;
+  state.aiBusy = true;
   state.mirrorStatus = 'Reading your chat with AI…';
-  if (state.tab === 'story' || state.tab === 'timeline' || state.tab === 'verdict' || state.tab === 'quiz') render();
   try {
-    let changed = false;
-    // Call 1: Single unified Brandon-grade pass (relationship + name recovery + Mirror + Deep Q1–Q4 + Verdict + Quiz!)
-    const hasAiExtras = Boolean(state.skeleton.meta?.aiExtras?.deep_questions?.length);
+    // Call 1A + 1B (parallel): Story Arc + Brandon Mirror Report + Deep Q1–Q4 + Story Lenses + Verdict + 8–10 Quiz Questions
+    const hasAiExtras = Boolean(state.skeleton.meta?.aiExtras?.deep_reading?.big_questions?.length || state.skeleton.meta?.aiExtras?.deep_questions?.length);
     const hasAiMirror = Boolean(state.skeleton.meta?.mirrorAiReport?.source === 'ai');
     if (!hasAiExtras || !hasAiMirror) {
+      onScanProgress?.('Writing your Mirror Report, Deep Reading & Quiz…', 38);
       const unified = await generateUnifiedInsightsAI(
         rawMsgs,
         state.skeleton.days || [],
@@ -1380,10 +1440,14 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode) {
           workerUrl: state.workerUrl,
           geminiKey: state.geminiKey,
           signal: ac.signal,
+          onProgress: (msg, pct) => {
+            const mapped = 36 + Math.round(((pct || 0) / 100) * 20);
+            onScanProgress?.(msg || 'Writing your Mirror Report & Deep Reading…', mapped);
+          },
         },
       );
       if (unified && state.skeleton?.meta) {
-        // Apply recovered placeholder name if AI found high/medium confidence match
+        // 1) Apply recovered placeholder name if AI found high/medium confidence match
         const rec = unified.recovered_name;
         if (rec?.newName && /^(high|medium)$/i.test(String(rec.confidence || '')) && !isInstagramPlaceholder(rec.newName)) {
           const oldName = rec.oldName || (rec.role === 'you' ? state.skeleton.meta.youName : state.skeleton.meta.partnerName);
@@ -1405,68 +1469,106 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode) {
             }
           }
         }
-        // Apply inferred real relationship type
+        // 2) Apply inferred real relationship type
         const inf = unified.inferred_relationship;
-        if (inf?.type && !state.skeleton.meta.modeOverride) {
+        if (inf?.type && (!state.skeleton.meta.modeOverride || state.skeleton.meta.modeOverride === 'auto')) {
           const okTypes = new Set(['family', 'friends', 'work', 'romantic', 'solo']);
           if (okTypes.has(inf.type)) state.skeleton.meta.mode = inf.type;
-          state.skeleton.meta.inferredLabel = String(inf.label || '').slice(0, 48);
+          state.skeleton.meta.inferredLabel = String(inf.label || '').slice(0, 56);
         }
-        // Store quote-verified Mirror Report
+        // 3) Reuse AI story_arc as skeleton.arc so Story tab + Timeline skip any redundant call
+        if (unified.story_arc?.summary) {
+          state.skeleton.arc = {
+            ...(state.skeleton.arc || {}),
+            ...unified.story_arc,
+            aiGenerated: true,
+          };
+        }
+        // 4) Normalize & quote-verify Brandon-style Mirror Report
+        onScanProgress?.('Checking every quote against your chat…', 56);
         if (unified.mirror_report) {
+          const rawMr = unified.mirror_report;
+          const normalizedReceipts = Array.isArray(rawMr.receipts)
+            ? rawMr.receipts.map((r) => ({ ...r, note: r.note || r.label || '' }))
+            : [];
+          const normalizedTp = rawMr.turning_point || (unified.story_arc?.turning_points?.[0]
+            ? {
+                label: unified.story_arc.turning_points[0].title || 'Key shift',
+                date: unified.story_arc.turning_points[0].date || '',
+                note: unified.story_arc.turning_points[0].note || '',
+                quote: '',
+              }
+            : null);
+          const unspokenText = Array.isArray(rawMr.unspoken)
+            ? rawMr.unspoken.map(String).filter(Boolean)
+            : (rawMr.unspoken ? [String(rawMr.unspoken)] : []);
           const mr = {
-            ...unified.mirror_report,
+            ...rawMr,
+            receipts: normalizedReceipts,
+            turning_point: normalizedTp,
+            unspoken: unspokenText,
             mode: state.skeleton.meta.mode || effectiveMode,
             source: 'ai',
             provider: 'Gemini',
           };
           state.skeleton.meta.mirrorAiReport = verifyMirrorReportQuotes(mr, rawMsgs);
         }
-        // Store AI Deep Q1–Q4, Verdict override, and dynamic Quiz moments
+        // 5) Store quote-verified Deep Reading, Story Lenses, Verdict override & 8–10 Quiz Questions
+        const deepChecked = filterVerifiedDeepItems(unified.deep_reading || null, rawMsgs);
+        const deepQs = deepChecked?.big_questions?.length
+          ? deepChecked.big_questions.slice(0, 4)
+          : (Array.isArray(unified.deep_questions) ? unified.deep_questions.slice(0, 4) : []);
+        const quizQs = Array.isArray(unified.quiz_questions) && unified.quiz_questions.length
+          ? unified.quiz_questions.slice(0, 10)
+          : (Array.isArray(unified.quiz_moments) ? unified.quiz_moments.slice(0, 10) : []);
         state.skeleton.meta.aiExtras = {
-          deep_questions: Array.isArray(unified.deep_questions) ? unified.deep_questions.slice(0, 4) : [],
+          deep_reading: deepChecked,
+          deep_questions: deepQs,
+          story_lenses: Array.isArray(unified.story_lenses) ? unified.story_lenses.slice(0, 5) : [],
           verdict_override: unified.verdict_override || null,
-          quiz_moments: Array.isArray(unified.quiz_moments) ? unified.quiz_moments.slice(0, 5) : [],
+          quiz_questions: quizQs,
+          quiz_moments: quizQs,
+          reflection_prompt: String(unified.reflection_prompt || ''),
           inferred_relationship: inf || null,
+          story_arc: unified.story_arc || null,
         };
-        changed = true;
         state.cachedReportKey = '';
         await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-        if (['story', 'verdict', 'quiz'].includes(state.tab)) render();
       }
     }
-    // Call 2 (+ Call 3 only if >12 days): Warm Offline-App-style daily stories (up to 24 days automatically)
-    const needsDailyAi = (state.skeleton.days || []).slice(0, 24).some((d) => !d.aiEnriched);
+
+    // Call 2+: Write warm Offline-App-style daily stories for EVERY day in the archive (maxBatches: 0!)
+    const needsDailyAi = (state.skeleton.days || []).some((d) => !d.aiEnriched);
     if (needsDailyAi && !ac.signal.aborted) {
-      state.aiBusy = true;
       await generateAfterglowAI(state.skeleton, {
         engine: eng,
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
         signal: ac.signal,
         messages: rawMsgs,
-        maxBatches: 2,
+        maxBatches: 0,
+        onProgress: (msg, pct) => {
+          const mapped = 58 + Math.round(((pct || 0) / 100) * 38);
+          onScanProgress?.(msg || 'Writing day-by-day stories…', mapped);
+        },
         onCheckpoint: async (skel) => {
           state.cachedReportKey = '';
           await saveArchive(skel, rawMsgs, state.parsed?.mediaIndex);
-          if (state.tab === 'timeline' || state.tab === 'story') render();
         },
       });
-      changed = true;
     }
-    if (changed) {
-      state.mirrorStatus = 'AI reading ready';
-      state.cachedReportKey = '';
-      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-    }
+    state.mirrorStatus = 'AI reading ready';
+    state.cachedReportKey = '';
+    await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+    return { ok: true };
   } catch (err) {
-    // Graceful fallback: keep local report intact without breaking the UI
-    state.mirrorStatus = err?.name === 'AbortError' ? 'AI pass cancelled.' : '';
+    if (err?.name === 'AbortError') return { ok: false, cancelled: true, error: 'AI reading cancelled.' };
+    state.mirrorStatus = err?.message || 'AI reading failed.';
+    return { ok: false, error: err?.message || 'Could not finish AI processing.' };
   } finally {
     state.aiBusy = false;
     state.mirrorBusy = false;
     if (state.mirrorAbort === ac) state.mirrorAbort = null;
-    if (['story', 'timeline', 'verdict', 'quiz'].includes(state.tab)) render();
   }
 }
 
@@ -2384,17 +2486,40 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
   `;
 }
 
-  // Pre-processing guided setup wizard (replaces bare participant picker)
-  if (state.parsed && !state.skeleton) {
+  // Pre-processing guided setup wizard & blocking AI scanner
+  if (state.parsed && (!state.skeleton || state.parsingBusy || state.scanError)) {
+    if (state.scanError && !state.parsingBusy) {
+      appEl.innerHTML = `
+        <section class="ed-block" style="max-width:600px;margin:64px auto;text-align:center;padding:36px 28px">
+          <div class="ed-kicker">AI Reading Paused</div>
+          <h2 class="dp-headline" style="margin:10px 0 12px">Could not finish AI processing</h2>
+          <p class="card-sub" style="margin:0 auto 22px;max-width:460px">${esc(state.scanError.message || 'The AI service is busy or temporarily unreachable.')}</p>
+          <div class="row-gap" style="justify-content:center;flex-wrap:wrap">
+            <button type="button" class="btn-primary" id="btn-retry-ai-scan">Try AI again</button>
+            <button type="button" class="btn-secondary" id="btn-skip-ai-scan">Open quick offline preview</button>
+          </div>
+        </section>
+      `;
+      document.getElementById('btn-retry-ai-scan')?.addEventListener('click', () => {
+        const err = state.scanError;
+        state.scanError = null;
+        if (err) finalizeSkeleton(err.youName, err.partnerName, { persist: true, modeOverride: err.effectiveMode });
+      });
+      document.getElementById('btn-skip-ai-scan')?.addEventListener('click', () => {
+        state.scanError = null;
+        render();
+      });
+      return;
+    }
     if (state.parsingBusy) {
       const msgs = state.parsed.messages || [];
       const msgTotal = msgs.length;
       const daySetSize = new Set(msgs.map((m) => m.date).filter(Boolean)).size;
       const sigTone = msgTotal >= 800 && daySetSize >= 14 ? 'high' : msgTotal >= 120 && daySetSize >= 4 ? 'mid' : 'low';
-      const sigText = sigTone === 'high' ? 'Excellent signal' : sigTone === 'mid' ? 'Strong signal' : 'Light sample';
+      const sigText = sigTone === 'high' ? 'Full chat' : sigTone === 'mid' ? 'Solid chat' : 'Short chat';
       appEl.innerHTML = renderAgLensScanner({
-        titleHtml: `Analyzing <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages`,
-        sub: state.scanState?.status || 'Processed locally in your browser. Nothing leaves this device.',
+        titleHtml: `Reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages with AI`,
+        sub: state.scanState?.status || 'Writing your full story, Mirror Report, Deep Reading & Quiz…',
         badgeText: sigText,
         badgeTone: sigTone,
         msgs,
@@ -3316,14 +3441,21 @@ function cvEvidenceBtn(ev, compact = false) {
 }
 
 function renderDeepReportSection(deep, s) {
-  const aiQs = s?.meta?.aiExtras?.deep_questions;
+  const aiDeep = s?.meta?.aiExtras?.deep_reading;
+  const aiQs = aiDeep?.big_questions?.length ? aiDeep.big_questions : s?.meta?.aiExtras?.deep_questions;
   const qs = Array.isArray(aiQs) && aiQs.length ? aiQs : (deep?.bigQuestions || []);
+  const ksaItems = aiDeep?.keep_stop_ask?.items?.length ? aiDeep.keep_stop_ask.items : (deep?.keepStopAsk?.items || []);
+  const ksaTitle = aiDeep?.keep_stop_ask?.title || deep?.keepStopAsk?.title || 'What to carry forward';
+  const shiftSummary = aiDeep?.shift_summary || deep?.shift?.shiftSummary || '';
+  const aiPatterns = Array.isArray(aiDeep?.patterns) && aiDeep.patterns.length ? aiDeep.patterns : null;
+  const aiRituals = Array.isArray(aiDeep?.rituals) && aiDeep.rituals.length ? aiDeep.rituals : null;
   if (!deep && !qs.length) return '';
   const qBadges = ['pink', 'mint', 'gold', 'lavender'];
   const relLabel = s?.meta?.inferredLabel || deep?.mode || s?.meta?.mode || 'chat';
+  const hasAi = Boolean(aiDeep || aiQs?.length);
   const busyPill = (state.mirrorBusy || state.aiBusy)
     ? `<span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>Reading with AI…</span>`
-    : `<span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>${aiQs?.length ? 'AI Reading' : 'Quick preview'}</span>`;
+    : `<span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>${hasAi ? 'AI Reading' : 'Preview'}</span>`;
   return `
     <div class="dp-wrap" aria-label="Deep reading">
       <section class="ed-block dp-hero reveal-card">
@@ -3331,8 +3463,8 @@ function renderDeepReportSection(deep, s) {
           <span class="ed-kicker">Deep Reading · ${esc(relLabel)}</span>
           ${busyPill}
         </div>
-        <h2 class="dp-headline">${esc(s?.meta?.mirrorAiReport?.headline || deep?.headline || 'What stands out in this chat')}</h2>
-        ${(s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead) ? `<p class="dp-subhead">${esc(s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead)}</p>` : ''}
+        <h2 class="dp-headline">${esc(aiDeep?.headline || s?.meta?.mirrorAiReport?.headline || deep?.headline || 'What stands out in this chat')}</h2>
+        ${(aiDeep?.subhead || s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead) ? `<p class="dp-subhead">${esc(aiDeep?.subhead || s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead)}</p>` : ''}
       </section>
 
       ${qs.length ? `
@@ -3351,14 +3483,14 @@ function renderDeepReportSection(deep, s) {
         </section>
       ` : ''}
 
-      ${deep.keepStopAsk?.items?.length ? `
-        <section class="dp-ksa-card reveal-card" aria-label="${esc(deep.keepStopAsk.title || 'What to carry forward')}">
+      ${ksaItems.length ? `
+        <section class="dp-ksa-card reveal-card" aria-label="${esc(ksaTitle)}">
           <div class="dp-ksa-head">
             <span class="dp-ksa-badge" aria-hidden="true">✦</span>
-            <h3>${esc(deep.keepStopAsk.title || 'What to carry forward')}</h3>
+            <h3>${esc(ksaTitle)}</h3>
           </div>
           <div class="dp-ksa-list">
-            ${deep.keepStopAsk.items.map((it) => `
+            ${ksaItems.map((it) => `
               <div class="dp-ksa-row">
                 <span class="dp-ksa-tag">${esc(it.tag)}</span>
                 <p class="dp-ksa-text">${esc(it.text)}</p>
@@ -3368,41 +3500,52 @@ function renderDeepReportSection(deep, s) {
         </section>
       ` : ''}
 
-      ${deep.shift?.rows?.length ? `
+      ${(deep?.shift?.rows?.length || shiftSummary) ? `
         <section class="ed-block reveal-card" aria-label="How the chat shifted over time">
           <div class="ed-chapter-head">
             <span class="ed-kicker">Over time</span>
             <h2 class="ed-title">Early, middle, <span class="ed-mark">and now</span></h2>
-            ${deep.shift.shiftSummary ? `<p class="card-sub">${esc(deep.shift.shiftSummary)}</p>` : ''}
+            ${shiftSummary ? `<p class="card-sub">${esc(shiftSummary)}</p>` : ''}
           </div>
-          <div class="dp-shift-table">
-            <div class="dp-shift-row dp-shift-hdr">
-              <span>Signal</span>
-              <span>${esc(deep.shift.periods?.early || 'Early')}</span>
-              <span>${esc(deep.shift.periods?.middle || 'Middle')}</span>
-              <span>${esc(deep.shift.periods?.latest || 'Latest')}</span>
-            </div>
-            ${deep.shift.rows.map((r) => `
-              <div class="dp-shift-row">
-                <div class="dp-shift-lbl"><strong>${esc(r.label)}</strong>${r.takeaway ? `<small>${esc(r.takeaway)}</small>` : ''}</div>
-                <span class="dp-shift-val">${esc(r.early)}</span>
-                <span class="dp-shift-val">${esc(r.middle)}</span>
-                <span class="dp-shift-val dp-shift-latest">${esc(r.latest)}</span>
+          ${deep?.shift?.rows?.length ? `
+            <div class="dp-shift-table">
+              <div class="dp-shift-row dp-shift-hdr">
+                <span>Signal</span>
+                <span>${esc(deep.shift.periods?.early || 'Early')}</span>
+                <span>${esc(deep.shift.periods?.middle || 'Middle')}</span>
+                <span>${esc(deep.shift.periods?.latest || 'Latest')}</span>
               </div>
-            `).join('')}
-          </div>
+              ${deep.shift.rows.map((r) => `
+                <div class="dp-shift-row">
+                  <div class="dp-shift-lbl"><strong>${esc(r.label)}</strong>${r.takeaway ? `<small>${esc(r.takeaway)}</small>` : ''}</div>
+                  <span class="dp-shift-val">${esc(r.early)}</span>
+                  <span class="dp-shift-val">${esc(r.middle)}</span>
+                  <span class="dp-shift-val dp-shift-latest">${esc(r.latest)}</span>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
         </section>
       ` : ''}
 
-      ${deep.microPatterns?.length ? `
-        <section class="ed-block reveal-card" aria-label="Forensic micro-patterns">
+      ${(aiPatterns || deep?.microPatterns?.length) ? `
+        <section class="ed-block reveal-card" aria-label="What we noticed">
           <div class="ed-chapter-head">
-            <span class="ed-kicker">Detected Signals</span>
+            <span class="ed-kicker">What we noticed</span>
             <h2 class="ed-title">Patterns in the <span class="ed-mark">fine print</span></h2>
             <p class="card-sub">Tap any quoted line to open the full surrounding conversation.</p>
           </div>
           <div class="dp-mp-grid">
-            ${deep.microPatterns.map((p) => `
+            ${aiPatterns ? aiPatterns.map((p) => `
+              <article class="dp-mp-card">
+                <div class="dp-mp-top">
+                  <span class="dp-mp-cat">${esc(p.tag || 'Insight')}</span>
+                </div>
+                <h3 class="dp-mp-title">${esc(p.title)}</h3>
+                <p class="dp-mp-body">${esc(p.prose || '')}</p>
+                ${p.quote ? `<div class="dp-ev-list">${cvEvidenceBtn({ date: p.date || '', sender: p.sender || '', text: p.quote }, true)}</div>` : ''}
+              </article>
+            `).join('') : deep.microPatterns.map((p) => `
               <article class="dp-mp-card">
                 <div class="dp-mp-top">
                   <span class="dp-mp-cat">${esc(p.category || 'Pattern')}</span>
@@ -3417,16 +3560,21 @@ function renderDeepReportSection(deep, s) {
         </section>
       ` : ''}
 
-      ${(deep.rituals?.length || deep.comeback) ? `
+      ${((aiRituals || deep?.rituals?.length) || deep?.comeback) ? `
         <div class="dp-split">
-          ${deep.rituals?.length ? `
-            <section class="ed-block reveal-card" aria-label="Recurring daily rituals">
+          ${(aiRituals || deep?.rituals?.length) ? `
+            <section class="ed-block reveal-card" aria-label="Daily habits">
               <div class="ed-chapter-head">
-                <span class="ed-kicker">Daily Anchors</span>
+                <span class="ed-kicker">Daily habits</span>
                 <h2 class="ed-title">Recurring <span class="ed-mark">rituals</span></h2>
               </div>
               <div class="dp-ritual-list">
-                ${deep.rituals.map((r) => `
+                ${aiRituals ? aiRituals.map((r) => `
+                  <article class="dp-ritual-card">
+                    <div class="dp-ritual-top"><strong>${esc(r.title)}</strong></div>
+                    <p class="dp-mp-body">${esc(r.detail || '')}</p>
+                  </article>
+                `).join('') : deep.rituals.map((r) => `
                   <article class="dp-ritual-card">
                     <div class="dp-ritual-top">
                       <strong>${esc(r.label)}</strong>
@@ -3439,7 +3587,7 @@ function renderDeepReportSection(deep, s) {
               </div>
             </section>
           ` : ''}
-          ${deep.comeback ? `
+          ${deep?.comeback ? `
             <section class="ed-block reveal-card" aria-label="Longest silence and comeback">
               <div class="ed-chapter-head">
                 <span class="ed-kicker">Longest Gap</span>
@@ -3564,6 +3712,26 @@ function renderMirrorReportSection(mirror, s) {
         </div>
       ` : ''}
 
+      ${mirror.shift_over_time ? `
+        <div class="mr-block">
+          <h3 class="mr-block-title">How it shifted over time</h3>
+          <p class="mr-prose">${esc(mirror.shift_over_time)}</p>
+        </div>
+      ` : ''}
+
+      ${Array.isArray(mirror.recurring_themes) && mirror.recurring_themes.length ? `
+        <div class="mr-block">
+          <h3 class="mr-block-title">What you actually talk about</h3>
+          <div class="dp-mp-grid">
+            ${mirror.recurring_themes.map((th) => {
+              const title = typeof th === 'string' ? th : (th?.title || th?.theme || '');
+              const detail = typeof th === 'object' ? (th?.detail || th?.note || '') : '';
+              return title ? `<article class="dp-mp-card"><h3 class="dp-mp-title">${esc(title)}</h3>${detail ? `<p class="dp-mp-body">${esc(detail)}</p>` : ''}</article>` : '';
+            }).join('')}
+          </div>
+        </div>
+      ` : ''}
+
       ${(mirror.your_half || mirror.their_half) ? `
         <div class="mr-halves-grid${mirror.their_half ? '' : ' is-solo'}">
           ${renderMirrorHalfCard(`Your half (${s?.meta?.youName || 'You'})`, mirror.your_half, 'is-you')}
@@ -3620,17 +3788,19 @@ function renderMirrorReportSection(mirror, s) {
                   ${dateChip(r.date)}
                 </div>
                 <blockquote class="mr-receipt-quote">“${esc(r.quote)}”</blockquote>
-                ${r.note ? `<p class="mr-receipt-note">${esc(r.note)}</p>` : ''}
+                ${(r.note || r.label) ? `<p class="mr-receipt-note">${esc(r.note || r.label)}</p>` : ''}
               </article>
             `).join('')}
           </div>
         </div>
       ` : ''}
 
-      ${mirror.unspoken ? `
+      ${(Array.isArray(mirror.unspoken) ? mirror.unspoken.length : Boolean(mirror.unspoken)) ? `
         <div class="mr-unspoken-card">
-          <span class="mr-half-kicker">What goes unspoken · Timing observation</span>
-          <p>${esc(mirror.unspoken)}</p>
+          <span class="mr-half-kicker">What goes unspoken</span>
+          ${Array.isArray(mirror.unspoken)
+            ? mirror.unspoken.map((u) => `<p style="margin-top:6px">${esc(u)}</p>`).join('')
+            : `<p>${esc(mirror.unspoken)}</p>`}
         </div>
       ` : ''}
 
@@ -3742,7 +3912,7 @@ function renderStory() {
     }
   }
   const savedAiMirror = s.meta.mirrorAiReport;
-  const activeMirror = (savedAiMirror && savedAiMirror.mode === effectiveMode) ? savedAiMirror : mirrorLocal;
+  const activeMirror = savedAiMirror?.source === 'ai' ? savedAiMirror : ((savedAiMirror && savedAiMirror.mode === effectiveMode) ? savedAiMirror : mirrorLocal);
   const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
@@ -3763,7 +3933,7 @@ function renderStory() {
   const hiddenCount = (s.psychology?.length || 0) + (s.discoveredPatterns?.length || 0) - (visibleLenses.length + visibleSpotted.length);
   const mediaSum = s.meta.mediaSummary || {};
   const mm = moodMeta(s);
-  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
+  const modes = [['auto', `Auto (${s.meta.inferredLabel || s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const r = 44;
   const c = 2 * Math.PI * r;
@@ -3785,7 +3955,7 @@ function renderStory() {
             <span class="ed-signal-pill ed-sig-${sig.tone}" title="${esc(sig.note)}"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(sig.label)}</span>
           </div>
           <h1 class="wrapped-title"><span class="hl-a">${esc(s.meta.youName)}</span> &amp; <span class="hl-b">${esc(s.meta.partnerName)}</span> — Story</h1>
-          <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(mm.title)} · ${esc(mm.desc)}</p>
+          <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(s.meta.inferredLabel && activeMirror?.verdict_line ? `${s.meta.inferredLabel} · ${activeMirror.verdict_line}` : `${mm.title} · ${mm.desc}`)}</p>
           ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
           <div class="mode-strip">
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
@@ -3811,7 +3981,25 @@ function renderStory() {
 
     ${renderDeepReportSection(deep, s)}
 
-    ${renderConversationChapters(s.conversationChapters)}
+    ${s.meta.aiExtras?.story_lenses?.length ? `
+      <section class="poster-band reveal-card" aria-label="What shapes this chat">
+        <div class="band-head">
+          <span class="band-kicker">Closer look</span>
+          <h2 class="band-title">What really shapes <span class="hl-a">your dynamic</span></h2>
+        </div>
+        <div class="dp-mp-grid">
+          ${s.meta.aiExtras.story_lenses.map((l) => `
+            <article class="dp-mp-card">
+              <div class="dp-mp-top"><span class="dp-mp-cat">${esc(l.tag || 'Insight')}</span></div>
+              <h3 class="dp-mp-title">${esc(l.title)}</h3>
+              <p class="dp-mp-body">${esc(l.summary)}</p>
+            </article>
+          `).join('')}
+        </div>
+      </section>
+    ` : ''}
+
+    ${(!s.meta.aiExtras?.story_lenses?.length && s.conversationChapters?.length) ? renderConversationChapters(s.conversationChapters) : ''}
 
     ${(() => {
       // Band 2: Era / Vibe Strip (Early / Middle / Latest)
@@ -4088,9 +4276,17 @@ function renderStory() {
       </div>
 
       <div class="card">
-        <div class="card-title">Recurring phrases</div>
-        <p class="card-sub">Click any peak day pill to jump straight to that date</p>
-        ${matchedPhrases.length ? `
+        <div class="card-title">${activeMirror?.recurring_themes?.length ? 'Main themes' : 'Recurring phrases'}</div>
+        <p class="card-sub">${activeMirror?.recurring_themes?.length ? 'What came up most across your real conversations' : 'Click any peak day pill to jump straight to that date'}</p>
+        ${activeMirror?.recurring_themes?.length ? `
+          <div class="phrase-list">
+            ${activeMirror.recurring_themes.map((th) => {
+              const title = typeof th === 'string' ? th : (th?.title || th?.theme || '');
+              const detail = typeof th === 'object' ? (th?.detail || th?.note || '') : '';
+              return title ? `<div class="phrase-item"><div class="phrase-top"><span class="phrase-name">${esc(title)}</span></div>${detail ? `<p class="card-sub" style="margin-top:4px">${esc(detail)}</p>` : ''}</div>` : '';
+            }).join('')}
+          </div>
+        ` : matchedPhrases.length ? `
           <div class="phrase-list">
             ${matchedPhrases.map((p) => {
               const yW = Math.round((p.you / p.total) * 100);
@@ -4424,7 +4620,7 @@ function renderTimeline() {
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
   const visibleDays = days.slice(0, state.timelineLimit);
   const filters = [['all', 'All'], ['high', 'Great days (8+)'], ['tension', 'Tense'], ['repair', 'Made up'], ['late', 'Late night']];
-  const modes = [['auto', `Auto (${s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
+  const modes = [['auto', `Auto (${s.meta.inferredLabel || s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
   const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const tpChips = (s.arc?.turning_points || []).map((tp) => {
     const m = /^(\d{4}-\d{2}-\d{2}):\s*(.+)$/.exec(tp);
@@ -4542,14 +4738,16 @@ function renderTimeline() {
               </div>
               <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span></div>
             </div>
-            ${renderDailyReading(d) || `
+            ${renderDailyReading(d) || (d.mediaOnlyDay ? `
+              <p class="card-sub" style="margin:6px 0 4px">Media or attachments only — no written messages on this day.</p>
+            ` : `
               <div class="perspective">
                 <div class="persp-col"><div class="persp-lbl">${esc(s.meta.youName)}</div>${renderNarrativeWithQuotes(d.you_text, d.date, d.contexts)}</div>
                 <div class="persp-col"><div class="persp-lbl">${esc(s.meta.partnerName)}</div>${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts)}</div>
               </div>
               <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
-              <div class="ctx-drawer hidden" id="qctx-${d.date}"></div>
-            `}
+              <div class="ctx-drawer hidden" id="qctx-${esc(d.date)}"></div>
+            `)}
             <details class="day-data"><summary>Day breakdown</summary>
             <p class="card-sub">${d.total} messages · peak ${esc(d.rhythm.peak_hour)}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media items not read as text` : ''}</p>
             ${d.matrices ? `
@@ -4694,10 +4892,11 @@ function renderVerdict() {
     title: vo.title,
     tagline: vo.tagline || baseV.tagline,
     traits: Array.isArray(vo.traits) && vo.traits.length ? vo.traits : baseV.traits,
+    caveat: vo.caveat || baseV.caveat,
   } : baseV;
 
   const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
-  const catLabel = categoryLabels[v.category] || 'Chat Match';
+  const catLabel = s.meta?.inferredLabel || categoryLabels[v.category] || 'Chat Match';
 
   if (state.verdictAnimating) {
     return `
@@ -4799,7 +4998,8 @@ function renderQuiz() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   const baseQuiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
-  const aiQms = (s.meta?.aiExtras?.quiz_moments || [])
+  const rawAiQs = s.meta?.aiExtras?.quiz_questions?.length ? s.meta.aiExtras.quiz_questions : (s.meta?.aiExtras?.quiz_moments || []);
+  const aiQms = rawAiQs
     .filter((qm) => qm && qm.prompt && Array.isArray(qm.options) && qm.options.length >= 2)
     .map((qm, i) => ({
       id: `ai-q-${i}`,
@@ -4808,9 +5008,11 @@ function renderQuiz() {
       answer: typeof qm.answer === 'number' ? String(qm.options[qm.answer] ?? qm.options[0]) : String(qm.answer || qm.options[0]),
       fact: String(qm.fact || ''),
     }));
-  const quiz = aiQms.length
-    ? { ...baseQuiz, questions: [...aiQms, ...baseQuiz.questions].slice(0, 10) }
-    : baseQuiz;
+  const quiz = aiQms.length >= 5
+    ? { ...baseQuiz, questions: aiQms.slice(0, 10), reflectionPrompt: s.meta?.aiExtras?.reflection_prompt || baseQuiz.reflectionPrompt }
+    : aiQms.length
+      ? { ...baseQuiz, questions: [...aiQms, ...baseQuiz.questions].slice(0, 10), reflectionPrompt: s.meta?.aiExtras?.reflection_prompt || baseQuiz.reflectionPrompt }
+      : baseQuiz;
   const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
   const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
   const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
@@ -5131,6 +5333,8 @@ function bindDashboardEvents() {
       if (meta.reportLang && next?.meta) next.meta.reportLang = meta.reportLang;
       if (meta.mirrorContext && next?.meta) next.meta.mirrorContext = meta.mirrorContext;
       if (meta.mirrorAiReport && next?.meta) next.meta.mirrorAiReport = meta.mirrorAiReport;
+      if (meta.aiExtras && next?.meta) next.meta.aiExtras = meta.aiExtras;
+      if (meta.inferredLabel && next?.meta) next.meta.inferredLabel = meta.inferredLabel;
       state.skeleton = next;
     } else {
       const res = buildArchivePsychology(state.skeleton.days, [], meta.youName, meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
@@ -5734,7 +5938,7 @@ function bindDashboardEvents() {
 
 /* ---------- Main Render Loop ---------- */
 function render() {
-  if (!state.skeleton) return renderLanding();
+  if (!state.skeleton || state.parsingBusy || state.scanError) return renderLanding();
   const s = state.skeleton;
   shellEl?.classList.add('has-archive');
   dockNav?.classList.remove('hidden');
