@@ -7739,8 +7739,56 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   border-radius: 18px;
   border: 1.5px solid var(--border);
   background: var(--surface-solid, #fff);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.ag-wiz-name-row.is-you-row {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 [data-theme="cafe"] .ag-wiz-name-row { background: rgba(54, 41, 34, 0.92); }
+.ag-wiz-name-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.ag-wiz-me-btn {
+  flex-shrink: 0;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+.ag-wiz-me-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.ag-wiz-me-btn.is-me {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.ag-wiz-role-hint {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ag-wiz-role-hint.is-ok {
+  color: var(--text);
+}
+#ag-wiz-next:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
 .ag-wiz-coin {
   width: 48px;
   height: 48px;
@@ -9834,10 +9882,69 @@ body.ag-tab-hidden .ag-wiz-bub {
   background: rgba(120, 120, 140, 0.14);
   border: 1px solid rgba(120, 120, 140, 0.16);
 }
+.br-perspective-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+.br-pov-pill, .br-meta-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  opacity: 0.86;
+}
+.br-pov-pill {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+  opacity: 1;
+}
+.br-chapter-kicker {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.56;
+  margin-bottom: 6px;
+}
+.br-continue-btn {
+  flex: 0 0 auto;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.br-progress {
+  margin-top: 14px;
+}
+.br-progress-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(120, 120, 140, 0.16);
+  overflow: hidden;
+  margin-bottom: 8px;
+}
+.br-progress-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transition: width 0.35s ease;
+}
+.br-progress-txt {
+  margin: 0;
+  font-size: 13px;
+  opacity: 0.78;
+  text-align: center;
+}
 .br-bubbles { display: flex; flex-direction: column; gap: 7px; margin: 18px 0 22px; }
 .br-bub-row { display: flex; }
-.br-bub-row.is-out { justify-content: flex-start; }
-.br-bub-row.is-in { justify-content: flex-end; }
+.br-bub-row.is-out { justify-content: flex-end; }
+.br-bub-row.is-in { justify-content: flex-start; }
 .br-bub {
   max-width: 84%;
   padding: 10px 16px;
@@ -9917,4 +10024,274 @@ body.ag-tab-hidden .ag-wiz-bub {
   .view-shell[data-view="timeline"] .day-entry[data-tier] { border-left-color: CanvasText; }
   .view-shell[data-view="timeline"] .day-entry[data-tier]::before,
   .view-shell[data-view="timeline"] .day-entry[data-tier]::after { display: none; }
+}
+
+/* Shared visual refinement. Keep each theme's palette and existing layouts. */
+:root {
+  --ui-ease: cubic-bezier(.22, 1, .36, 1);
+  --ui-fast: 160ms;
+  --ui-regular: 260ms;
+  --ui-line: color-mix(in srgb, var(--text) 11%, transparent);
+  --ui-shadow: 0 8px 22px -16px color-mix(in srgb, var(--text) 32%, transparent);
+  --ui-accent-soft: color-mix(in srgb, var(--accent-2) 12%, var(--surface-solid));
+}
+
+/* A quieter atmosphere gives text and data a consistent foreground. */
+.aura::before,
+[data-theme="bubblegum"] .aura::before,
+[data-theme="cafe"] .aura::before {
+  opacity: .28;
+  animation: agAuraDrift 34s ease-in-out infinite alternate;
+}
+.mood-hero-banner,
+.wrapped-poster,
+[data-theme="anime"] .wrapped-poster,
+[data-theme="bubblegum"] .wrapped-poster {
+  background: linear-gradient(125deg,
+    color-mix(in srgb, var(--accent-2) 15%, var(--surface-solid)),
+    var(--surface-solid) 52%,
+    color-mix(in srgb, var(--accent-3) 12%, var(--surface-solid)));
+  box-shadow: var(--ui-shadow), inset 0 1px 0 color-mix(in srgb, var(--text) 5%, transparent);
+}
+.mood-hero-banner::before,
+.wrapped-poster::before {
+  background: radial-gradient(ellipse 40% 38% at 25% 40%, color-mix(in srgb, var(--accent-2) 18%, transparent), transparent 75%);
+  animation: agHeroFlowA 24s ease-in-out infinite alternate;
+  opacity: .55;
+}
+.mood-hero-banner::after,
+.wrapped-poster::after {
+  background: radial-gradient(ellipse 38% 38% at 76% 65%, color-mix(in srgb, var(--accent-3) 15%, transparent), transparent 75%);
+  animation: agHeroFlowB 30s ease-in-out infinite alternate;
+  opacity: .45;
+}
+
+/* Consistent depth and restrained feedback on reading surfaces. */
+.graph-card,
+.day-entry,
+.br-hero,
+.br-intro,
+.br-chapter {
+  box-shadow: var(--ui-shadow);
+}
+.view-shell[data-view="timeline"] .day-entry[data-tier]::before,
+.view-shell[data-view="timeline"] .day-entry[data-tier]::after {
+  animation-duration: 18s;
+  opacity: .48;
+}
+.view-shell[data-view="timeline"] .day-entry[data-tier]::after { opacity: .12; }
+.view-shell[data-view="timeline"] .day-entry[data-tier] {
+  --flow-colors: linear-gradient(90deg,
+    color-mix(in srgb, var(--accent) 72%, var(--surface-solid)),
+    color-mix(in srgb, var(--accent-2) 72%, var(--surface-solid)),
+    color-mix(in srgb, var(--green) 65%, var(--surface-solid)),
+    color-mix(in srgb, var(--accent) 72%, var(--surface-solid)));
+}
+.btn-primary,
+.btn-secondary,
+.mode-pill,
+.dock-tab,
+.m-tab,
+.filter-pill,
+.seg-btn {
+  transition: background-color var(--ui-fast) ease, color var(--ui-fast) ease,
+    border-color var(--ui-fast) ease, box-shadow var(--ui-regular) var(--ui-ease),
+    transform var(--ui-fast) var(--ui-ease);
+}
+.btn-primary {
+  box-shadow: 0 4px 12px -7px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+.btn-primary:hover:not(:disabled),
+.mode-pill:hover,
+.filter-pill:hover:not(:disabled) { transform: translateY(-1px); }
+.btn-primary:active:not(:disabled),
+.mode-pill:active,
+.filter-pill:active { transform: translateY(1px); }
+.dock-tab.active,
+.m-tab.active,
+.mode-pill.active,
+.filter-pill.active {
+  box-shadow: 0 3px 9px -5px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* The processing view uses a simple signal mark and a soft reading band. */
+.ag-lens-head-badge,
+.ag-op-core {
+  color: var(--text);
+  background: var(--ui-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 24%, var(--border));
+  box-shadow: none;
+  animation: none;
+}
+.ag-lens-head-badge svg,
+.ag-op-core svg,
+.ag-orb-ripple,
+.ag-orb-arcs,
+.ag-core-sheen,
+.ag-op-laser { display: none; }
+.ag-lens-head-badge::before,
+.ag-op-core::before {
+  content: "";
+  display: block;
+  width: 18px;
+  height: 16px;
+  color: var(--accent-2);
+  background:
+    linear-gradient(currentColor, currentColor) 2px 5px / 2px 7px no-repeat,
+    linear-gradient(currentColor, currentColor) 8px 1px / 2px 15px no-repeat,
+    linear-gradient(currentColor, currentColor) 14px 5px / 2px 7px no-repeat;
+}
+.ag-op-glass-band {
+  background: linear-gradient(180deg,
+    transparent, color-mix(in srgb, var(--accent-2) 12%, transparent) 45%, transparent);
+  border: 0;
+}
+.ag-op-beam,
+.ag-lens-lit-clip,
+.ag-op-lit-counter { animation-duration: 6s; }
+.ag-lens-feed { animation-duration: 20s; }
+.ag-op-telemetry {
+  background: color-mix(in srgb, var(--surface-2) 60%, var(--surface-solid));
+  border-color: var(--ui-line);
+}
+.ag-op-hcol {
+  transition: background-color var(--ui-regular) ease, transform var(--ui-regular) var(--ui-ease);
+}
+.ag-op-hcol.is-lit {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--accent-2) 72%, var(--surface-solid)), var(--accent-2));
+  box-shadow: none;
+  transform: none;
+}
+.ag-op-stage.is-active .ag-op-sdot,
+.ag-op-stage.is-done .ag-op-sdot { box-shadow: none; }
+.ag-op-pill {
+  background: var(--ui-accent-soft);
+  border-color: var(--ui-line);
+  animation: none;
+}
+.ag-op-bar,
+.ed-scan-bar,
+.br-progress-bar > i,
+.progress-fill,
+.quiz-progress-fill {
+  background: linear-gradient(90deg, var(--accent-2), var(--accent), var(--accent-2));
+  background-size: 220% 100%;
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 28%, transparent);
+}
+.ag-op-bar { animation: uiProgressFlow 12s ease-in-out infinite !important; }
+.ag-op-bar::after,
+.ed-scan-bar::after,
+.progress-fill::after,
+.quiz-progress-fill::after { display: none; }
+@keyframes uiProgressFlow {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+/* Data graphics retain their colors while reducing gloss and repeated motion. */
+.ed-voice-stack > span,
+.ed-bar-track > i {
+  background: var(--bar-c, var(--accent));
+  box-shadow: none;
+}
+.ed-voice-stack > span::before,
+.ed-voice-stack > span::after,
+.ed-bar-track > i::before,
+.ed-bar-track > i::after,
+.ag-wiz-sp-track > i::after { display: none; }
+.ed-voice-stack > span:hover,
+.ed-bar-row:hover .ed-bar-track > i {
+  filter: none;
+  transform: none;
+}
+
+/* Setup keeps its progress feedback with a calmer transition. */
+.ag-wiz-bubbles,
+.ag-wiz-confetti,
+.ag-wiz-ripples,
+.ag-wiz-crest-spin,
+.ag-wiz-sheen { display: none; }
+.ag-wiz-fluid-bg::after { opacity: .28; animation-duration: 18s; }
+.ag-wiz-wave-svg { opacity: .45; animation-duration: 12s; }
+.ag-wiz-cta,
+.wk-open-btn,
+.rgb-cta-btn {
+  box-shadow: var(--ui-shadow);
+}
+.rgb-cta-wrap::before {
+  opacity: .32;
+  filter: blur(10px);
+  animation-duration: 12s;
+}
+.rgb-cta-wrap::after { height: 2px; opacity: .72; animation-duration: 12s; }
+.wk-aura { opacity: .38; animation: none; }
+.wk-orbit, .wk-avatar-arc, .wk-logo-pulse, .wk-logo-dot { animation: none; }
+.wk-think-title, .wk-think-title.is-ready {
+  background: none;
+  color: var(--text);
+  -webkit-text-fill-color: currentColor;
+  filter: none;
+  animation: none;
+}
+.wk-think-bar::before { opacity: .22; }
+.wk-think-bar i { box-shadow: none; animation-duration: 12s; }
+.wk-think-bar i::after,
+.wk-continue-btn::after { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .aura::before,
+  .mood-hero-banner::before, .mood-hero-banner::after,
+  .wrapped-poster::before, .wrapped-poster::after,
+  .ag-op-bar, .ag-wiz-fluid-bg::after, .ag-wiz-wave-svg,
+  .rgb-cta-wrap::before, .rgb-cta-wrap::after, .wk-think-bar i {
+    animation: none !important;
+  }
+}
+
+/* Headline statistics use the same quiet surfaces as the reading cards. */
+.ed-odo-rail .ed-odo-card {
+  background: linear-gradient(120deg,
+    color-mix(in srgb, var(--stat-start) 13%, var(--surface-solid)),
+    var(--surface-solid) 60%,
+    color-mix(in srgb, var(--stat-end) 10%, var(--surface-solid)));
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--stat-start) 23%, var(--border));
+  box-shadow: var(--ui-shadow);
+}
+.ed-odo-rail .ed-odo-card::before {
+  background: linear-gradient(90deg, transparent, var(--stat-start), var(--stat-end), transparent);
+  opacity: .55;
+}
+.ed-odo-rail .ed-odo-digits,
+.ed-odo-rail .ed-odo-label,
+.ed-odo-rail .ed-odo-sub {
+  color: var(--text);
+  text-shadow: none;
+}
+.ed-odo-rail .ed-odo-sub { color: var(--muted); opacity: 1; }
+.mood-scene-fx span {
+  animation: none;
+  opacity: .14;
+}
+.muse-fab {
+  background: var(--surface-solid);
+  color: var(--text);
+  border: 1px solid color-mix(in srgb, var(--accent-2) 30%, var(--border));
+  box-shadow: var(--ui-shadow);
+}
+.muse-fab-pulse { animation: none; }
+
+/* Keep reading text legible throughout scrolling and entrances. */
+.reveal-card:not(.ed-block) {
+  animation: none;
+  opacity: 1;
+}
+@keyframes agCardReveal {
+  from { opacity: .96; transform: translate3d(0, 4px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes cardLiftIn {
+  from { opacity: .96; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
 }
