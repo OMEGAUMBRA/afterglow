@@ -30,6 +30,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
+  runPrompt,
 } from './ai-engine.js?v=222';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
@@ -97,9 +98,30 @@ const BASE_THEME_IDS = BASE_THEME_CATALOG.map((t) => t.id);
 const THEME_MAP = Object.fromEntries(ALL_THEMES.map((t) => [t.id, t]));
 
 const THEME_SIDE_STICKERS = {
-  anime:     ['🌸', '💌', '🎀', '✨', '♡', '🌸'],
-  bubblegum: ['💖', '⭐', '🫧', '🎉', '♡', '🍬'],
-  cafe:      ['☕', '🥐', '🤍', '✨', '🕯️', '☕'],
+  anime: [
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M24 24c0-9 5-16 0-20-5 4 0 11 0 20Z"/><path d="M24 24c8.5-2.8 16.5-.2 19-6.2-5.4-3.4-10.5 3.4-19 6.2Z"/><path d="M24 24c5.2 7.3 5.2 15.6 11.4 16.4 1.6-6.2-6.2-9.1-11.4-16.4Z"/><path d="M24 24c-5.2 7.3-13.2 9.9-11.4 16.4 6.2-.8 6.2-9.1 11.4-16.4Z"/><path d="M24 24c-8.5-2.8-13.6-9.6-19-6.2 2.5 6 10.5 3.4 19 6.2Z"/><circle cx="24" cy="24" r="1.8" fill="currentColor" stroke="none"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M24 5c.9 10.2 8.8 18.1 19 19-10.2.9-18.1 8.8-19 19-.9-10.2-8.8-18.1-19-19 10.2-.9 18.1-8.8 19-19Z"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><circle cx="24" cy="24" r="15" stroke-dasharray="2 5"/><circle cx="24" cy="24" r="6.5"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M12 38C14 23 23 14 38 10c-2 15-11 24-26 28Z"/><path d="M12 38c9-9 17-17 26-28"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M31 9a16 16 0 1 0 8 28.8A13 13 0 1 1 31 9Z"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M24 8v32M8 24h32"/><circle cx="24" cy="24" r="4.5"/></svg>',
+  ],
+  bubblegum: [
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="9.5" stroke-dasharray="2 4"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M24 6c.8 9.6 8.4 17.2 18 18-9.6.8-17.2 8.4-18 18-.8-9.6-8.4-17.2-18-18 9.6-.8 17.2-8.4 18-18Z"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><path d="M10 30c8-12 20-12 28 0"/><path d="M10 20c8 12 20 12 28 0"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="24 7 40 24 24 41 8 24 24 7"/><circle cx="24" cy="24" r="2.2" fill="currentColor" stroke="none"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><ellipse cx="24" cy="24" rx="18" ry="8" transform="rotate(-24 24 24)"/><circle cx="24" cy="24" r="2.5"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"><path d="M14 14l20 20M34 14L14 34"/><circle cx="24" cy="24" r="3" fill="var(--bg)"/></svg>',
+  ],
+  cafe: [
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><path d="M31 9a16 16 0 1 0 8 28.8A13 13 0 1 1 31 9Z"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><path d="M24 5c.9 10.2 8.8 18.1 19 19-10.2.9-18.1 8.8-19 19-.9-10.2-8.8-18.1-19-19 10.2-.9 18.1-8.8 19-19Z"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><circle cx="24" cy="24" r="16" stroke-dasharray="1.5 5.5"/><circle cx="24" cy="24" r="4"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"><path d="M12 37C15 21 24 13 37 11c-2 13-10 22-25 26Z"/><path d="M12 37c8-9 16-17 25-26"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round"><ellipse cx="24" cy="24" rx="18" ry="7.5" transform="rotate(28 24 24)"/></svg>',
+    '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round"><path d="M24 8v32M8 24h32"/><path d="M16 16l16 16M32 16L16 32" opacity="0.5"/></svg>',
+  ],
 };
 
 const SPLASH_FACTS = [
@@ -194,90 +216,151 @@ function themeStickerIcon(themeId) {
 function renderAmbientStickers(themeId) {
   if (!ambientStickersEl) return;
   const list = THEME_SIDE_STICKERS[themeId] || THEME_SIDE_STICKERS.anime;
-  ambientStickersEl.innerHTML = list.map((s, i) => `<span class="amb-stk as-${i + 1}">${s}</span>`).join('');
+  ambientStickersEl.innerHTML = list.map((s, i) => `<span class="amb-stk as-${i + 1}" aria-hidden="true">${s}</span>`).join('');
+}
+
+function moodIconSvg(vId) {
+  if (vId === 'goodnight-ritual') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h18"/><path d="M7 16a5 5 0 0 1 10 0"/><path d="M12 4v2"/><path d="M5.6 9.6l1.4 1.4"/><path d="M18.4 9.6L17 11"/><path d="M16.2 4.3a3.2 3.2 0 0 0 3.5 3.5"/></svg>';
+  }
+  if (vId === 'night-owls') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M18 14.5A6.5 6.5 0 1 1 9.5 6a5 5 0 0 0 8.5 8.5Z"/></svg>';
+  }
+  if (vId === 'should-get-married' || vId === 'soft-launch') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-9.8A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 7 3.2C19 15.6 12 20 12 20Z"/></svg>';
+  }
+  if (vId === 'old-married' || vId === 'married-couple' || vId === 'khana-hotline') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4V9Z"/><path d="M16 10h2a2.5 2.5 0 0 1 0 5h-2"/><path d="M8 5v1.5M12 4.5V6"/></svg>';
+  }
+  if (vId === 'exam-warriors' || vId === 'notes-network' || vId === 'solo-vault') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h11a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2V4Z"/><path d="M9 9h5M9 13h5"/></svg>';
+  }
+  if (vId === 'build-duo' || vId === 'chaotic-besties') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4.5 13h6.5L10 22l9.5-11H13V2Z"/></svg>';
+  }
+  if (vId === 'plan-makers') {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="15.5 8.5 13.5 13.5 8.5 15.5 10.5 10.5 15.5 8.5"/></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c.7 4.6 4.4 8.3 9 9-4.6.7-8.3 4.4-9 9-.7-4.6-4.4-8.3-9-9 4.6-.7 8.3-4.4 9-9Z"/></svg>';
+}
+
+let _spGradSeq = 0;
+function surpriseMarkSvg() {
+  const gid = `ag-sp-grad-${++_spGradSeq}`;
+  return `<svg class="surprise-mark" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="${gid}" x1="6" y1="6" x2="30" y2="30" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="var(--accent)"/>
+        <stop offset="100%" stop-color="var(--accent-2)"/>
+      </linearGradient>
+    </defs>
+    <circle class="sp-orbit" cx="18" cy="18" r="14.5" stroke="url(#${gid})" stroke-width="1.2" stroke-dasharray="18 7 4 7" stroke-linecap="round" opacity="0.72"/>
+    <circle cx="18" cy="18" r="11" stroke="currentColor" stroke-width="0.75" opacity="0.16"/>
+    <path class="sp-core" d="M18 7.2c1 5.4 5.4 9.8 10.8 10.8-5.4 1-9.8 5.4-10.8 10.8-1-5.4-5.4-9.8-10.8-10.8 5.4-1 9.8-5.4 10.8-10.8Z" fill="url(#${gid})"/>
+    <circle class="sp-dot" cx="26.5" cy="9.5" r="1.5" fill="var(--accent)"/>
+  </svg>`;
 }
 
 const FLUENT_3D_BASE = 'https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets';
 const fluent3d = (folder, file) => `${FLUENT_3D_BASE}/${encodeURIComponent(folder)}/3D/${file}`;
+// Real 60fps looping animated WebP emojis — Google Fonts Noto Emoji Animation (CC BY 4.0), all HTTP-200 verified
+const NOTO_ANIM_BASE = 'https://fonts.gstatic.com/s/e/notoemoji/latest';
+const notoAnim = (code) => `${NOTO_ANIM_BASE}/${code}/512.webp`;
+
+// Motion personality class so every sticker breathes, beats, bobs, flickers, wobbles, or spins
+function stickerMotionClass(tag = '') {
+  const s = String(tag || '');
+  if (/heart|2764|1f493|1f496|1f497|1f49d|1f495|1f494|1f970|1f60d|1f48b|1f48c/i.test(s)) return 'stk-beat';
+  if (/1f49e|2728|1f4ab|2604|1f52e|1f32a|sparkle|revolving|crystal|tornado|comet/i.test(s)) return 'stk-spin-slow';
+  if (/1f525|26a1|1f31f|2b50|1f31e|1f4a1|1f30b|fire|lightning|star|sun|bulb|volcano/i.test(s)) return 'stk-flicker';
+  if (/1f47b|1f31d|1f31a|1f327|2602|1f98b|1f338|1f339|1f490|1f331|ghost|moon|rain|umbrella|butterfly|blossom|rose|bouquet|teddy|seed/i.test(s)) return 'stk-bob';
+  if (/1f389|1f38a|1f602|1f62d|1f451|1f3c6|2615|1f35c|1f37f|1f355|1f921|1f643|1f680|party|joy|cry|crown|trophy|coffee|chai|bowl|popcorn|pizza|clown|rocket/i.test(s)) return 'stk-wobble';
+  return 'stk-bob';
+}
 
 const VERDICT_3D_ICONS = {
-  locked:               { url: fluent3d('Crystal ball', 'crystal_ball_3d.png'), emoji: '🔮' },
-  'solo-vault':         { url: fluent3d('Spiral notepad', 'spiral_notepad_3d.png'), emoji: '📓' },
-  'home-base':          { url: fluent3d('House with garden', 'house_with_garden_3d.png'), emoji: '🏡' },
-  'khana-hotline':      { url: fluent3d('Steaming bowl', 'steaming_bowl_3d.png'), emoji: '🍜' },
-  'family-advice':      { url: fluent3d('Teddy bear', 'teddy_bear_3d.png'), emoji: '🧸' },
-  'family-anchor':      { url: fluent3d('Shield', 'shield_3d.png'), emoji: '🛡️' },
-  'exam-warriors':      { url: fluent3d('Graduation cap', 'graduation_cap_3d.png'), emoji: '🎓' },
-  'build-duo':          { url: fluent3d('Rocket', 'rocket_3d.png'), emoji: '🚀' },
-  'notes-network':      { url: fluent3d('Light bulb', 'light_bulb_3d.png'), emoji: '💡' },
-  'should-get-married': { url: fluent3d('Ring', 'ring_3d.png'), emoji: '💍' },
-  'goodnight-ritual':   { url: fluent3d('Sun', 'sun_3d.png'), emoji: '☀️' },
-  'soft-launch':        { url: fluent3d('Heart with ribbon', 'heart_with_ribbon_3d.png'), emoji: '💝' },
-  'old-married':        { url: fluent3d('Hot beverage', 'hot_beverage_3d.png'), emoji: '☕' },
-  'chaotic-besties':    { url: fluent3d('Tornado', 'tornado_3d.png'), emoji: '🌪️' },
-  'reel-merchants':     { url: fluent3d('Popcorn', 'popcorn_3d.png'), emoji: '🍿' },
-  'night-owls':         { url: fluent3d('Crescent moon', 'crescent_moon_3d.png'), emoji: '🌙' },
-  'senpai-kohai':       { url: fluent3d('Crown', 'crown_3d.png'), emoji: '👑' },
-  'plan-makers':        { url: fluent3d('Compass', 'compass_3d.png'), emoji: '🧭' },
-  'quick-checkin':      { url: fluent3d('Handshake', 'handshake_3d.png'), emoji: '🤝' },
+  locked:               { url: notoAnim('1f52e'), fallback: fluent3d('Crystal ball', 'crystal_ball_3d.png'), emoji: '🔮', motion: 'stk-spin-slow' },
+  'solo-vault':         { url: notoAnim('1f4da'), fallback: fluent3d('Spiral notepad', 'spiral_notepad_3d.png'), emoji: '📓', motion: 'stk-bob' },
+  'home-base':          { url: notoAnim('1f331'), fallback: fluent3d('House with garden', 'house_with_garden_3d.png'), emoji: '🏡', motion: 'stk-bob' },
+  'khana-hotline':      { url: notoAnim('1f35c'), fallback: fluent3d('Steaming bowl', 'steaming_bowl_3d.png'), emoji: '🍜', motion: 'stk-wobble' },
+  'family-advice':      { url: notoAnim('1f970'), fallback: fluent3d('Teddy bear', 'teddy_bear_3d.png'), emoji: '🧸', motion: 'stk-beat' },
+  'family-anchor':      { url: notoAnim('1f91d'), fallback: fluent3d('Shield', 'shield_3d.png'), emoji: '🛡️', motion: 'stk-wobble' },
+  'exam-warriors':      { url: notoAnim('1f393'), fallback: fluent3d('Graduation cap', 'graduation_cap_3d.png'), emoji: '🎓', motion: 'stk-wobble' },
+  'build-duo':          { url: notoAnim('1f680'), fallback: fluent3d('Rocket', 'rocket_3d.png'), emoji: '🚀', motion: 'stk-bob' },
+  'notes-network':      { url: notoAnim('1f4a1'), fallback: fluent3d('Light bulb', 'light_bulb_3d.png'), emoji: '💡', motion: 'stk-flicker' },
+  'should-get-married': { url: notoAnim('1f48d'), fallback: fluent3d('Ring', 'ring_3d.png'), emoji: '💍', motion: 'stk-flicker' },
+  'goodnight-ritual':   { url: notoAnim('1f31e'), fallback: fluent3d('Sun', 'sun_3d.png'), emoji: '☀️', motion: 'stk-spin-slow' },
+  'soft-launch':        { url: notoAnim('1f49d'), fallback: fluent3d('Heart with ribbon', 'heart_with_ribbon_3d.png'), emoji: '💝', motion: 'stk-beat' },
+  'old-married':        { url: notoAnim('2615'),  fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), emoji: '☕', motion: 'stk-wobble' },
+  'chaotic-besties':    { url: notoAnim('1f32a_fe0f'), fallback: fluent3d('Tornado', 'tornado_3d.png'), emoji: '🌪️', motion: 'stk-spin-slow' },
+  'reel-merchants':     { url: notoAnim('1f37f'), fallback: fluent3d('Popcorn', 'popcorn_3d.png'), emoji: '🍿', motion: 'stk-wobble' },
+  'night-owls':         { url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), emoji: '🌙', motion: 'stk-bob' },
+  'senpai-kohai':       { url: notoAnim('1f451'), fallback: fluent3d('Crown', 'crown_3d.png'), emoji: '👑', motion: 'stk-wobble' },
+  'plan-makers':        { url: notoAnim('1f4ab'), fallback: fluent3d('Compass', 'compass_3d.png'), emoji: '🧭', motion: 'stk-spin-slow' },
+  'quick-checkin':      { url: notoAnim('1f91d'), fallback: fluent3d('Handshake', 'handshake_3d.png'), emoji: '🤝', motion: 'stk-wobble' },
 };
 
-// MIT-licensed sculptural cutout 3D catalog (zero boxy squares!) matched to custom AI verdict titles & vibes
+// Live animated Google Noto WebP catalog matched to custom AI verdict titles, vibes & ambient scenes
 const VERDICT_SMART_3D = [
-  { re: /ghost|vanish|disappear|left on read|ignored|phantom|silent|👻/i, url: fluent3d('Ghost', 'ghost_3d.png'), emoji: '👻' },
-  { re: /heartbreak|broken|breakup|split|apart|hurt|crash|ended|💔/i, url: fluent3d('Broken heart', 'broken_heart_3d.png'), emoji: '💔' },
-  { re: /heal|mend|closure|moving on|recover|forgiveness|❤️‍🩹/i, url: fluent3d('Mending heart', 'mending_heart_3d.png'), emoji: '❤️‍🩹' },
-  { re: /fire|passion|obsession|intense|burn|spicy|electric|❤️‍🔥/i, url: fluent3d('Heart on fire', 'heart_on_fire_3d.png'), emoji: '❤️‍🔥' },
-  { re: /ring|marry|wedding|forever|soulmate|endgame|wifey|husband|💍/i, url: fluent3d('Ring', 'ring_3d.png'), emoji: '💍' },
-  { re: /bouquet|flower|bloom|date|anniversary|💐/i, url: fluent3d('Bouquet', 'bouquet_3d.png'), emoji: '💐' },
-  { re: /rose|romantic|crush|soft|tender|🌹/i, url: fluent3d('Rose', 'rose_3d.png'), emoji: '🌹' },
-  { re: /letter|confess|note|poem|dm|💌/i, url: fluent3d('Love letter', 'love_letter_3d.png'), emoji: '💌' },
-  { re: /kiss|flirt|tease|lips|💋/i, url: fluent3d('Kiss mark', 'kiss_mark_3d.png'), emoji: '💋' },
-  { re: /arrow|cupid|smitten|fall|💘/i, url: fluent3d('Heart with arrow', 'heart_with_arrow_3d.png'), emoji: '💘' },
-  { re: /revolving|mutual|back and forth|push.?pull|chemistry|💞/i, url: fluent3d('Revolving hearts', 'revolving_hearts_3d.png'), emoji: '💞' },
-  { re: /spark|crush|butterfl|ador|💖/i, url: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: '💖' },
-  { re: /delulu|clown|fool|self.?own|excuse|liar|cap|lie|🤡/i, url: fluent3d('Clown face', 'clown_face_3d.png'), emoji: '🤡' },
-  { re: /tornado|chaos|spiral|whirlwind|mess|unhinged|🌪/i, url: fluent3d('Tornado', 'tornado_3d.png'), emoji: '🌪️' },
-  { re: /bomb|explos|tea|drama|shock|argument|💣/i, url: fluent3d('Bomb', 'bomb_3d.png'), emoji: '💣' },
-  { re: /storm|lightning|tension|moody|thunder|fight|🌩/i, url: fluent3d('Cloud with lightning', 'cloud_with_lightning_3d.png'), emoji: '🌩️' },
-  { re: /volcano|erupt|anger|rage|heated|🌋/i, url: fluent3d('Volcano', 'volcano_3d.png'), emoji: '🌋' },
-  { re: /collision|clash|bang|impact|boom|💥/i, url: fluent3d('Collision', 'collision_3d.png'), emoji: '💥' },
-  { re: /hourglass|slow.?fade|wait|patien|countdown|running out|⏳/i, url: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png'), emoji: '⏳' },
-  { re: /clock|late|delay|minute|10\s*min|panic|rush|schedule|alarm|⏰/i, url: fluent3d('Alarm clock', 'alarm_clock_3d.png'), emoji: '⏰' },
-  { re: /moon|night|midnight|3\s*am|2\s*am|sleep|insomnia|owl|🌙/i, url: fluent3d('Crescent moon', 'crescent_moon_3d.png'), emoji: '🌙' },
-  { re: /comet|streak|fast|wild|space|☄/i, url: fluent3d('Comet', 'comet_3d.png'), emoji: '☄️' },
-  { re: /alien|weird|bizarre|random|strange|👽/i, url: fluent3d('Alien', 'alien_3d.png'), emoji: '👽' },
-  { re: /skull|dead|roast|crying laughing|oof|💀/i, url: fluent3d('Skull', 'skull_3d.png'), emoji: '💀' },
-  { re: /sun|morning|goodnight|sunrise|bright|day|warm|☀/i, url: fluent3d('Sun', 'sun_3d.png'), emoji: '☀️' },
-  { re: /exam|graduat|degree|college|semester|viva|life\s*saver|saver|surviv|🎓/i, url: fluent3d('Graduation cap', 'graduation_cap_3d.png'), emoji: '🎓' },
-  { re: /book|study|note|library|read|grind|📚/i, url: fluent3d('Books', 'books_3d.png'), emoji: '📚' },
-  { re: /rocket|launch|startup|ship|momentum|grow|hustle|🚀/i, url: fluent3d('Rocket', 'rocket_3d.png'), emoji: '🚀' },
-  { re: /laptop|code|work|project|build|deadline|dev|💻/i, url: fluent3d('Laptop', 'laptop_3d.png'), emoji: '💻' },
-  { re: /idea|brain|genius|clever|bulb|smart|💡/i, url: fluent3d('Light bulb', 'light_bulb_3d.png'), emoji: '💡' },
-  { re: /puzzle|solve|debug|fit|mystery|🧩/i, url: fluent3d('Puzzle piece', 'puzzle_piece_3d.png'), emoji: '🧩' },
-  { re: /compass|direction|plan|navigate|journey|🧭/i, url: fluent3d('Compass', 'compass_3d.png'), emoji: '🧭' },
-  { re: /search|detective|receipt|audit|clue|caught|🔍/i, url: fluent3d('Magnifying glass tilted left', 'magnifying_glass_tilted_left_3d.png'), emoji: '🔍' },
-  { re: /shield|protect|guard|safe|anchor|backup|support|🛡/i, url: fluent3d('Shield', 'shield_3d.png'), emoji: '🛡️' },
-  { re: /battery|energy|recharge|drain|low.?battery|🔋/i, url: fluent3d('Battery', 'battery_3d.png'), emoji: '🔋' },
-  { re: /food|khana|eat|dinner|noodle|soup|paneer|hostel|hungry|meal|🍜|🍲/i, url: fluent3d('Steaming bowl', 'steaming_bowl_3d.png'), emoji: '🍜' },
-  { re: /chai|coffee|cafe|caffeine|morning cup|☕/i, url: fluent3d('Hot beverage', 'hot_beverage_3d.png'), emoji: '☕' },
-  { re: /tea|matcha|spill|sip|🍵/i, url: fluent3d('Teacup without handle', 'teacup_without_handle_3d.png'), emoji: '🍵' },
-  { re: /pizza|snack|hangout|slice|🍕/i, url: fluent3d('Pizza', 'pizza_3d.png'), emoji: '🍕' },
-  { re: /movie|reel|meme|binge|watch|popcorn|cinema|🍿/i, url: fluent3d('Popcorn', 'popcorn_3d.png'), emoji: '🍿' },
-  { re: /game|gamer|lobby|squad|clutch|play|🎮/i, url: fluent3d('Video game', 'video_game_3d.png'), emoji: '🎮' },
-  { re: /dice|gambl|risk|chance|bet|luck|🎲/i, url: fluent3d('Game die', 'game_die_3d.png'), emoji: '🎲' },
-  { re: /crown|king|queen|royalty|legend|iconic|goat|👑/i, url: fluent3d('Crown', 'crown_3d.png'), emoji: '👑' },
-  { re: /trophy|winner|champion|mvp|prize|best|🏆/i, url: fluent3d('Trophy', 'trophy_3d.png'), emoji: '🏆' },
-  { re: /party|celebrat|birthday|confetti|🎉|🎊/i, url: fluent3d('Party popper', 'party_popper_3d.png'), emoji: '🎉' },
-  { re: /cool|chill|unbother|swag|😎/i, url: fluent3d('Smiling face with sunglasses', 'smiling_face_with_sunglasses_3d.png'), emoji: '😎' },
-  { re: /melt|awkward|overwhelm|cringe|embarrass|🫠/i, url: fluent3d('Melting face', 'melting_face_3d.png'), emoji: '🫠' },
-  { re: /salute|respect|loyal|brother|bro|🫡/i, url: fluent3d('Saluting face', 'saluting_face_3d.png'), emoji: '🫡' },
-  { re: /sarcas|irony|fine|upside|🙃/i, url: fluent3d('Upside-down face', 'upside-down_face_3d.png'), emoji: '🙃' },
-  { re: /home|family|mummy|mom|dad|papa|sister|house|🏡/i, url: fluent3d('House with garden', 'house_with_garden_3d.png'), emoji: '🏡' },
-  { re: /comfort|teddy|soft|sweet|wholesome|care|🧸/i, url: fluent3d('Teddy bear', 'teddy_bear_3d.png'), emoji: '🧸' },
-  { re: /umbrella|rain|shelter|cover|☔|☂/i, url: fluent3d('Umbrella with rain drops', 'umbrella_with_rain_drops_3d.png'), emoji: '☔' },
-  { re: /gift|present|surprise|bless|🎁/i, url: fluent3d('Wrapped gift', 'wrapped_gift_3d.png'), emoji: '🎁' },
-  { re: /seed|grow|new|fresh|begin|start|🌱/i, url: fluent3d('Seedling', 'seedling_3d.png'), emoji: '🌱' },
+  { re: /ghost|vanish|disappear|left on read|ignored|phantom|silent|👻/i, url: notoAnim('1f47b'), fallback: fluent3d('Ghost', 'ghost_3d.png'), emoji: '👻', motion: 'stk-bob' },
+  { re: /heartbreak|broken|breakup|split|apart|hurt|crash|ended|💔/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), emoji: '💔', motion: 'stk-beat' },
+  { re: /heal|mend|closure|moving on|recover|forgiveness|❤️‍🩹/i, url: notoAnim('2764_fe0f_200d_1fa79'), fallback: fluent3d('Mending heart', 'mending_heart_3d.png'), emoji: '❤️‍🩹', motion: 'stk-beat' },
+  { re: /fire|passion|obsession|intense|burn|spicy|electric|❤️‍🔥/i, url: notoAnim('2764_fe0f_200d_1f525'), fallback: fluent3d('Heart on fire', 'heart_on_fire_3d.png'), emoji: '❤️‍🔥', motion: 'stk-beat' },
+  { re: /ring|marry|wedding|forever|soulmate|endgame|wifey|husband|💍/i, url: notoAnim('1f48d'), fallback: fluent3d('Ring', 'ring_3d.png'), emoji: '💍', motion: 'stk-flicker' },
+  { re: /bouquet|flower|bloom|date|anniversary|💐/i, url: notoAnim('1f490'), fallback: fluent3d('Bouquet', 'bouquet_3d.png'), emoji: '💐', motion: 'stk-bob' },
+  { re: /rose|romantic|crush|soft|tender|🌹/i, url: notoAnim('1f339'), fallback: fluent3d('Rose', 'rose_3d.png'), emoji: '🌹', motion: 'stk-bob' },
+  { re: /letter|confess|note|poem|dm|💌/i, url: notoAnim('1f48c'), fallback: fluent3d('Love letter', 'love_letter_3d.png'), emoji: '💌', motion: 'stk-beat' },
+  { re: /kiss|flirt|tease|lips|💋/i, url: notoAnim('1f48b'), fallback: fluent3d('Kiss mark', 'kiss_mark_3d.png'), emoji: '💋', motion: 'stk-beat' },
+  { re: /arrow|cupid|smitten|fall|💘/i, url: notoAnim('1f493'), fallback: fluent3d('Heart with arrow', 'heart_with_arrow_3d.png'), emoji: '💘', motion: 'stk-beat' },
+  { re: /revolving|mutual|back and forth|push.?pull|chemistry|💞/i, url: notoAnim('1f49e'), fallback: fluent3d('Revolving hearts', 'revolving_hearts_3d.png'), emoji: '💞', motion: 'stk-spin-slow' },
+  { re: /spark|butterfly|butterfl|ador|💖/i, url: notoAnim('1f496'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: '💖', motion: 'stk-beat' },
+  { re: /delulu|clown|fool|self.?own|excuse|liar|cap|lie|🤡/i, url: notoAnim('1f921'), fallback: fluent3d('Clown face', 'clown_face_3d.png'), emoji: '🤡', motion: 'stk-wobble' },
+  { re: /tornado|chaos|spiral|whirlwind|mess|unhinged|🌪/i, url: notoAnim('1f32a_fe0f'), fallback: fluent3d('Tornado', 'tornado_3d.png'), emoji: '🌪️', motion: 'stk-spin-slow' },
+  { re: /bomb|explos|tea|drama|shock|argument|💣/i, url: notoAnim('1f4a3'), fallback: fluent3d('Bomb', 'bomb_3d.png'), emoji: '💣', motion: 'stk-flicker' },
+  { re: /storm|lightning|tension|moody|thunder|fight|🌩/i, url: notoAnim('26a1'), fallback: fluent3d('Cloud with lightning', 'cloud_with_lightning_3d.png'), emoji: '⚡', motion: 'stk-flicker' },
+  { re: /volcano|erupt|anger|rage|heated|🌋/i, url: notoAnim('1f30b'), fallback: fluent3d('Volcano', 'volcano_3d.png'), emoji: '🌋', motion: 'stk-flicker' },
+  { re: /collision|clash|bang|impact|boom|💥/i, url: notoAnim('1f525'), fallback: fluent3d('Collision', 'collision_3d.png'), emoji: '🔥', motion: 'stk-flicker' },
+  { re: /hourglass|slow.?fade|wait|patien|countdown|running out|pending|⏳/i, url: notoAnim('23f3'), fallback: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png'), emoji: '⏳', motion: 'stk-wobble' },
+  { re: /clock|late|delay|minute|10\s*min|panic|rush|schedule|alarm|⏰/i, url: notoAnim('23f0'), fallback: fluent3d('Alarm clock', 'alarm_clock_3d.png'), emoji: '⏰', motion: 'stk-wobble' },
+  { re: /moon|night|midnight|3\s*am|2\s*am|1\s*am|sleep|insomnia|owl|🌙/i, url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), emoji: '🌙', motion: 'stk-bob' },
+  { re: /comet|streak|fast|wild|space|☄/i, url: notoAnim('2604_fe0f'), fallback: fluent3d('Comet', 'comet_3d.png'), emoji: '☄️', motion: 'stk-spin-slow' },
+  { re: /alien|weird|bizarre|random|strange|👽/i, url: notoAnim('1f47d'), fallback: fluent3d('Alien', 'alien_3d.png'), emoji: '👽', motion: 'stk-bob' },
+  { re: /skull|dead|roast|crying laughing|oof|💀/i, url: notoAnim('1f480'), fallback: fluent3d('Skull', 'skull_3d.png'), emoji: '💀', motion: 'stk-wobble' },
+  { re: /sun|morning|goodnight|sunrise|bright|day|warm|☀/i, url: notoAnim('1f31e'), fallback: fluent3d('Sun', 'sun_3d.png'), emoji: '☀️', motion: 'stk-flicker' },
+  { re: /exam|graduat|degree|college|semester|viva|life\s*saver|saver|surviv|🎓/i, url: notoAnim('1f393'), fallback: fluent3d('Graduation cap', 'graduation_cap_3d.png'), emoji: '🎓', motion: 'stk-wobble' },
+  { re: /book|study|note|library|read|grind|📚/i, url: notoAnim('1f4da'), fallback: fluent3d('Books', 'books_3d.png'), emoji: '📚', motion: 'stk-bob' },
+  { re: /rocket|launch|startup|ship|momentum|grow|hustle|🚀/i, url: notoAnim('1f680'), fallback: fluent3d('Rocket', 'rocket_3d.png'), emoji: '🚀', motion: 'stk-bob' },
+  { re: /idea|brain|genius|clever|bulb|smart|💡/i, url: notoAnim('1f4a1'), fallback: fluent3d('Light bulb', 'light_bulb_3d.png'), emoji: '💡', motion: 'stk-flicker' },
+  { re: /gem|diamond|rare|precious|value|💎/i, url: notoAnim('1f48e'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: '💎', motion: 'stk-flicker' },
+  { re: /compass|direction|plan|navigate|journey|🧭/i, url: notoAnim('1f4ab'), fallback: fluent3d('Compass', 'compass_3d.png'), emoji: '🧭', motion: 'stk-spin-slow' },
+  { re: /search|detective|receipt|audit|clue|caught|👀|🔍/i, url: notoAnim('1f440'), fallback: fluent3d('Magnifying glass tilted left', 'magnifying_glass_tilted_left_3d.png'), emoji: '👀', motion: 'stk-wobble' },
+  { re: /shield|protect|guard|safe|anchor|backup|support|🛡|handshake/i, url: notoAnim('1f91d'), fallback: fluent3d('Shield', 'shield_3d.png'), emoji: '🤝', motion: 'stk-wobble' },
+  { re: /food|khana|eat|dinner|noodle|soup|paneer|hostel|hungry|meal|🍜|🍲/i, url: notoAnim('1f35c'), fallback: fluent3d('Steaming bowl', 'steaming_bowl_3d.png'), emoji: '🍜', motion: 'stk-wobble' },
+  { re: /chai|coffee|cafe|caffeine|morning cup|☕/i, url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), emoji: '☕', motion: 'stk-wobble' },
+  { re: /pizza|snack|hangout|slice|🍕/i, url: notoAnim('1f355'), fallback: fluent3d('Pizza', 'pizza_3d.png'), emoji: '🍕', motion: 'stk-wobble' },
+  { re: /movie|reel|meme|binge|watch|popcorn|cinema|🍿/i, url: notoAnim('1f37f'), fallback: fluent3d('Popcorn', 'popcorn_3d.png'), emoji: '🍿', motion: 'stk-wobble' },
+  { re: /music|song|spotify|playlist|guitar|vibe|🎵|🎶|🎸/i, url: notoAnim('1f3b6'), fallback: fluent3d('Musical notes', 'musical_notes_3d.png'), emoji: '🎶', motion: 'stk-bob' },
+  { re: /game|gamer|lobby|squad|clutch|play|dice|risk|chance|bet|luck|🎲|🎮/i, url: notoAnim('1f3b2'), fallback: fluent3d('Game die', 'game_die_3d.png'), emoji: '🎲', motion: 'stk-wobble' },
+  { re: /bullseye|target|accurate|spot.?on|💯|🎯/i, url: notoAnim('1f3af'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), emoji: '🎯', motion: 'stk-flicker' },
+  { re: /crown|king|queen|royalty|legend|iconic|goat|👑/i, url: notoAnim('1f451'), fallback: fluent3d('Crown', 'crown_3d.png'), emoji: '👑', motion: 'stk-wobble' },
+  { re: /trophy|winner|champion|mvp|prize|best|🏆/i, url: notoAnim('1f3c6'), fallback: fluent3d('Trophy', 'trophy_3d.png'), emoji: '🏆', motion: 'stk-wobble' },
+  { re: /party|celebrat|birthday|confetti|🎉|🎊/i, url: notoAnim('1f389'), fallback: fluent3d('Party popper', 'party_popper_3d.png'), emoji: '🎉', motion: 'stk-wobble' },
+  { re: /cool|chill|unbother|swag|😎/i, url: notoAnim('1f60e'), fallback: fluent3d('Smiling face with sunglasses', 'smiling_face_with_sunglasses_3d.png'), emoji: '😎', motion: 'stk-wobble' },
+  { re: /melt|awkward|overwhelm|cringe|embarrass|🫠/i, url: notoAnim('1fae0'), fallback: fluent3d('Melting face', 'melting_face_3d.png'), emoji: '🫠', motion: 'stk-bob' },
+  { re: /salute|respect|loyal|brother|bro|🫡/i, url: notoAnim('1fae1'), fallback: fluent3d('Saluting face', 'saluting_face_3d.png'), emoji: '🫡', motion: 'stk-wobble' },
+  { re: /sarcas|irony|fine|upside|🙃/i, url: notoAnim('1f643'), fallback: fluent3d('Upside-down face', 'upside-down_face_3d.png'), emoji: '🙃', motion: 'stk-wobble' },
+  { re: /laugh|funny|joke|lol|meme|😂|🤣/i, url: notoAnim('1f602'), fallback: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), emoji: '😂', motion: 'stk-wobble' },
+  { re: /cry|tears|miss|sob|😭/i, url: notoAnim('1f62d'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), emoji: '😭', motion: 'stk-bob' },
+  { re: /mind.?blown|shock|whoa|🤯/i, url: notoAnim('1f92f'), fallback: fluent3d('Sparkles', 'sparkles_3d.png'), emoji: '🤯', motion: 'stk-flicker' },
+  { re: /home|family|mummy|mom|dad|papa|sister|wholesome|comfort|care|🧸|🏡/i, url: notoAnim('1f970'), fallback: fluent3d('Teddy bear', 'teddy_bear_3d.png'), emoji: '🥰', motion: 'stk-beat' },
+  { re: /umbrella|rain|shelter|cover|stormy|☔|☂/i, url: notoAnim('2602_fe0f'), fallback: fluent3d('Umbrella with rain drops', 'umbrella_with_rain_drops_3d.png'), emoji: '☔', motion: 'stk-bob' },
+  { re: /sakura|cherry|blossom|petal|anime|🌸/i, url: notoAnim('1f338'), fallback: fluent3d('Cherry blossom', 'cherry_blossom_3d.png'), emoji: '🌸', motion: 'stk-bob' },
+  { re: /butterfly|butterfl|flutter|🦋/i, url: notoAnim('1f98b'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: '🦋', motion: 'stk-bob' },
+  { re: /rainbow|color|happy|joy|🌈/i, url: notoAnim('1f308'), fallback: fluent3d('Sparkles', 'sparkles_3d.png'), emoji: '🌈', motion: 'stk-bob' },
+  { re: /gift|present|surprise|bless|🎁/i, url: notoAnim('1f381'), fallback: fluent3d('Wrapped gift', 'wrapped_gift_3d.png'), emoji: '🎁', motion: 'stk-wobble' },
+  { re: /seed|grow|new|fresh|begin|start|🌱/i, url: notoAnim('1f331'), fallback: fluent3d('Seedling', 'seedling_3d.png'), emoji: '🌱', motion: 'stk-bob' },
+  { re: /love|heart|two hearts|sweet|couple|💕|❤️/i, url: notoAnim('1f495'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: '💕', motion: 'stk-beat' },
+  { re: /hundred|100|real|solid|loyal/i, url: notoAnim('1f4af'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), emoji: '💯', motion: 'stk-flicker' },
 ];
 
 function resolveVerdict3dEntry(verdictObj, fallbackId, fallbackEmoji) {
@@ -290,79 +373,123 @@ function resolveVerdict3dEntry(verdictObj, fallbackId, fallbackEmoji) {
       verdictObj.category || '',
     ].join(' ');
     const smart = VERDICT_SMART_3D.find((item) => item.re.test(hay));
-    if (smart) return { url: smart.url, emoji: verdictObj.emoji || smart.emoji };
+    if (smart) return { url: smart.url, fallback: smart.fallback, emoji: verdictObj.emoji || smart.emoji, motion: smart.motion || stickerMotionClass(smart.url) };
   }
-  return VERDICT_3D_ICONS[fallbackId] || { url: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: fallbackEmoji || '✨' };
+  const base = VERDICT_3D_ICONS[fallbackId] || { url: notoAnim('1f496'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), emoji: fallbackEmoji || '✨', motion: 'stk-beat' };
+  return { ...base, motion: base.motion || stickerMotionClass(base.url) };
 }
 
 const THEME_3D_STICKERS = {
   bubblegum: [
-    fluent3d('Lollipop', 'lollipop_3d.png'),
-    fluent3d('Ribbon', 'ribbon_3d.png'),
-    fluent3d('Sparkling heart', 'sparkling_heart_3d.png'),
-    fluent3d('Glowing star', 'glowing_star_3d.png'),
+    { url: notoAnim('1f496'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), motion: 'stk-beat' },
+    { url: notoAnim('1f98b'), fallback: fluent3d('Ribbon', 'ribbon_3d.png'), motion: 'stk-bob' },
+    { url: notoAnim('2728'),  fallback: fluent3d('Sparkles', 'sparkles_3d.png'), motion: 'stk-spin-slow' },
+    { url: notoAnim('1f31f'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), motion: 'stk-flicker' },
   ],
   anime: [
-    fluent3d('Cherry blossom', 'cherry_blossom_3d.png'),
-    fluent3d('Cat face', 'cat_face_3d.png'),
-    fluent3d('Ribbon', 'ribbon_3d.png'),
-    fluent3d('Sparkles', 'sparkles_3d.png'),
+    { url: notoAnim('1f338'), fallback: fluent3d('Cherry blossom', 'cherry_blossom_3d.png'), motion: 'stk-bob' },
+    { url: notoAnim('1f98b'), fallback: fluent3d('Cat face', 'cat_face_3d.png'), motion: 'stk-bob' },
+    { url: notoAnim('1f49e'), fallback: fluent3d('Ribbon', 'ribbon_3d.png'), motion: 'stk-spin-slow' },
+    { url: notoAnim('2728'),  fallback: fluent3d('Sparkles', 'sparkles_3d.png'), motion: 'stk-flicker' },
   ],
   cafe: [
-    fluent3d('Croissant', 'croissant_3d.png'),
-    fluent3d('Teacup without handle', 'teacup_without_handle_3d.png'),
-    fluent3d('Hot beverage', 'hot_beverage_3d.png'),
-    fluent3d('Sparkles', 'sparkles_3d.png'),
+    { url: notoAnim('2615'),  fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), motion: 'stk-wobble' },
+    { url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), motion: 'stk-bob' },
+    { url: notoAnim('2728'),  fallback: fluent3d('Sparkles', 'sparkles_3d.png'), motion: 'stk-spin-slow' },
+    { url: notoAnim('1f31f'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), motion: 'stk-flicker' },
   ],
 };
+
+// Build up to 8 deduplicated live animated ambient stickers tailored to ANY custom title, tagline & vibe
+function resolveVerdictAmbientStickers(verdictObj = null, theme = state.theme, max = 8) {
+  const seen = new Set();
+  const out = [];
+  // Keep the centerpiece hero icon distinct from the surrounding ambient field when possible
+  const heroUrl = verdictObj ? resolveVerdict3dEntry(verdictObj, verdictObj.id, verdictObj.emoji)?.url : '';
+  const push = (item, allowHero = false) => {
+    if (!item || !item.url || seen.has(item.url) || out.length >= max) return;
+    if (!allowHero && heroUrl && item.url === heroUrl) return;
+    seen.add(item.url);
+    out.push({
+      url: item.url,
+      fallback: item.fallback || '',
+      motion: item.motion || stickerMotionClass(item.url),
+    });
+  };
+  if (verdictObj && typeof verdictObj === 'object') {
+    const hay = [
+      verdictObj.title || '',
+      verdictObj.tagline || '',
+      verdictObj.unspoken_truth || '',
+      verdictObj.emoji || '',
+      ...(Array.isArray(verdictObj.traits) ? verdictObj.traits : []),
+      verdictObj.category || '',
+    ].join(' ');
+    for (const item of VERDICT_SMART_3D) {
+      if (item.re.test(hay)) push(item);
+      if (out.length >= max) break;
+    }
+    if (verdictObj.id && VERDICT_3D_ICONS[verdictObj.id]) push(VERDICT_3D_ICONS[verdictObj.id]);
+  }
+  const themeList = THEME_3D_STICKERS[theme] || THEME_3D_STICKERS.bubblegum;
+  for (const t of themeList) push(t, true);
+  return out.slice(0, max);
+}
 
 function verdict3dHtml(id, fallbackEmoji = '✨', cls = 'verdict-3d-emoji', verdictObj = null) {
   const entry = verdictObj ? resolveVerdict3dEntry(verdictObj, id, fallbackEmoji) : VERDICT_3D_ICONS[id];
   const emo = esc(fallbackEmoji || entry?.emoji || '✨');
-  const safeCls = esc(cls);
-  if (!entry) return `<span class="${safeCls}-fallback">${emo}</span>`;
-  return `<img class="${safeCls}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="${safeCls}-fallback" data-fallback-emoji="${emo}" />`;
+  const motion = entry?.motion || stickerMotionClass(entry?.url || emo);
+  const safeCls = esc(`${cls} ${motion}`);
+  if (!entry) return `<span class="${esc(cls)}-fallback ${motion}">${emo}</span>`;
+  const fbSrc = entry.fallback ? ` data-fallback-src="${esc(entry.fallback)}"` : '';
+  return `<img class="${safeCls}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-fallback-cls="${esc(cls)}-fallback" data-fallback-emoji="${emo}" />`;
 }
 
-function verdictCornerStickersHtml() {
-  const list = THEME_3D_STICKERS[state.theme] || THEME_3D_STICKERS.bubblegum;
-  return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((src, i) => `<img class="vc-stk vc-stk-${i + 1}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" />`).join('')}</div>`;
+function verdictCornerStickersHtml(verdictObj = null, theme = state.theme) {
+  const list = resolveVerdictAmbientStickers(verdictObj, theme, 8);
+  return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((item, i) => {
+    const fbSrc = item.fallback ? ` data-fallback-src="${esc(item.fallback)}"` : '';
+    return `<span class="vc-stk vc-stk-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
+  }).join('')}</div>`;
 }
 
-// Borderless studio-lit Microsoft Fluent 3D stickers for Report chapter headings
+// Live animated Google Noto WebP stickers for Report chapter headings (with static Fluent 3D fallback)
 const CHAPTER_3D_MAP = [
-  { re: /yarn|thread|knot|tangle|web|string|mess|twist|story|loop|🧶/i, url: fluent3d('Yarn', 'yarn_3d.png') },
-  { re: /clock|alarm|time|late|wait|delay|hour|minute|schedule|⏰|🕒|⌚/i, url: fluent3d('Alarm clock', 'alarm_clock_3d.png') },
-  { re: /hourglass|slow|fade|patien|forever|countdown|endless|⏳|⌛/i, url: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png') },
-  { re: /moon|night|sleep|3\s*am|2\s*am|midnight|insomnia|late-night|🌙|😴/i, url: fluent3d('Crescent moon', 'crescent_moon_3d.png') },
-  { re: /mask|theater|drama|lie|fake|act|pretend|persona|stage|secret|🎭/i, url: fluent3d('Performing arts', 'performing_arts_3d.png') },
-  { re: /fire|fight|burn|chaos|wild|explosion|hot|intense|roast|🔥/i, url: fluent3d('Fire', 'fire_3d.png') },
-  { re: /broken|break|split|end|goodbye|hurt|apart|crash|💔/i, url: fluent3d('Broken heart', 'broken_heart_3d.png') },
-  { re: /heart|love|crush|romance|miss|obsession|passion|feel|❤️|💕|💗|💘|💖/i, url: fluent3d('Heart on fire', 'heart_on_fire_3d.png') },
-  { re: /lock|block|vanish|ghost|silent|silence|closed|door|trust|🔒|🔐|🚪/i, url: fluent3d('Locked', 'locked_3d.png') },
-  { re: /key|unlock|truth|reveal|clue|answer|honest|open|🔑|🗝/i, url: fluent3d('Key', 'key_3d.png') },
-  { re: /phone|call|text|whatsapp|app|screen|chat|dm|mobile|account|burner|📱|☎️/i, url: fluent3d('Mobile phone', 'mobile_phone_3d.png') },
-  { re: /speech|talk|word|say|quote|reply|message|convo|💬|💭|🗨/i, url: fluent3d('Speech balloon', 'speech_balloon_3d.png') },
-  { re: /book|exam|study|college|class|note|viva|school|📚|📖|📝/i, url: fluent3d('Books', 'books_3d.png') },
-  { re: /work|project|code|laptop|deadline|build|job|office|💻|💼/i, url: fluent3d('Laptop', 'laptop_3d.png') },
-  { re: /chai|coffee|tea|cafe|morning|mug|☕|🍵/i, url: fluent3d('Hot beverage', 'hot_beverage_3d.png') },
-  { re: /food|khana|dinner|eat|paneer|hostel|cook|meal|hungry|🍲|🍛|🍕|🍜/i, url: fluent3d('Pot of food', 'pot_of_food_3d.png') },
-  { re: /laugh|funny|joke|meme|reel|lol|humor|sarcasm|😂|🤣|😆/i, url: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png') },
-  { re: /music|song|spotify|playlist|blend|vibe|🎵|🎶|🎧/i, url: fluent3d('Musical notes', 'musical_notes_3d.png') },
-  { re: /gift|birthday|party|celebrat|wish|present|🎁|🎉|🎂/i, url: fluent3d('Wrapped gift', 'wrapped_gift_3d.png') },
-  { re: /movie|film|scene|cinema|show|episode|plot|🎬|🍿/i, url: fluent3d('Clapper board', 'clapper_board_3d.png') },
-  { re: /map|trip|travel|distance|city|country|timezone|world|home|🗺|✈️|🏡/i, url: fluent3d('World map', 'world_map_3d.png') },
-  { re: /friend|team|squad|trust|promise|bond|support|rescue|hand|🤝/i, url: fluent3d('Handshake', 'handshake_3d.png') },
-  { re: /star|spark|bright|magic|dream|hope|🌟|⭐/i, url: fluent3d('Glowing star', 'glowing_star_3d.png') },
-  { re: /mail|letter|email|send|envelope|📩|✉️/i, url: fluent3d('Envelope with arrow', 'envelope_with_arrow_3d.png') },
+  { re: /yarn|thread|knot|tangle|web|string|mess|twist|story|loop|🧶/i, url: notoAnim('1f4ab'), fallback: fluent3d('Yarn', 'yarn_3d.png'), motion: 'stk-spin-slow' },
+  { re: /clock|alarm|time|late|wait|delay|hour|minute|schedule|⏰|🕒|⌚/i, url: notoAnim('23f0'), fallback: fluent3d('Alarm clock', 'alarm_clock_3d.png'), motion: 'stk-wobble' },
+  { re: /hourglass|slow|fade|patien|forever|countdown|endless|pending|⏳|⌛/i, url: notoAnim('23f3'), fallback: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png'), motion: 'stk-wobble' },
+  { re: /moon|night|sleep|3\s*am|2\s*am|midnight|insomnia|late-night|🌙|😴/i, url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), motion: 'stk-bob' },
+  { re: /mask|theater|drama|lie|fake|act|pretend|persona|stage|secret|🎭/i, url: notoAnim('1f440'), fallback: fluent3d('Performing arts', 'performing_arts_3d.png'), motion: 'stk-wobble' },
+  { re: /fire|fight|burn|chaos|wild|explosion|hot|intense|roast|🔥/i, url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), motion: 'stk-flicker' },
+  { re: /broken|break|split|end|goodbye|hurt|apart|crash|💔/i, url: notoAnim('1f494'), fallback: fluent3d('Broken heart', 'broken_heart_3d.png'), motion: 'stk-beat' },
+  { re: /heart|love|crush|romance|miss|obsession|passion|feel|❤️|💕|💗|💘|💖/i, url: notoAnim('2764_fe0f_200d_1f525'), fallback: fluent3d('Heart on fire', 'heart_on_fire_3d.png'), motion: 'stk-beat' },
+  { re: /lock|block|vanish|ghost|silent|silence|closed|door|trust|🔒|🔐|🚪/i, url: notoAnim('1f47b'), fallback: fluent3d('Locked', 'locked_3d.png'), motion: 'stk-bob' },
+  { re: /key|unlock|truth|reveal|clue|answer|honest|open|🔑|🗝/i, url: notoAnim('1f4a1'), fallback: fluent3d('Key', 'key_3d.png'), motion: 'stk-flicker' },
+  { re: /phone|call|text|whatsapp|app|screen|chat|dm|mobile|account|burner|📱|☎️/i, url: notoAnim('1f4ab'), fallback: fluent3d('Mobile phone', 'mobile_phone_3d.png'), motion: 'stk-spin-slow' },
+  { re: /speech|talk|word|say|quote|reply|message|convo|💬|💭|🗨/i, url: notoAnim('1f48c'), fallback: fluent3d('Speech balloon', 'speech_balloon_3d.png'), motion: 'stk-bob' },
+  { re: /book|exam|study|college|class|note|viva|school|📚|📖|📝/i, url: notoAnim('1f4da'), fallback: fluent3d('Books', 'books_3d.png'), motion: 'stk-bob' },
+  { re: /work|project|code|laptop|deadline|build|job|office|💻|💼/i, url: notoAnim('1f680'), fallback: fluent3d('Laptop', 'laptop_3d.png'), motion: 'stk-bob' },
+  { re: /chai|coffee|tea|cafe|morning|mug|☕|🍵/i, url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), motion: 'stk-wobble' },
+  { re: /food|khana|dinner|eat|paneer|hostel|cook|meal|hungry|🍲|🍛|🍕|🍜/i, url: notoAnim('1f35c'), fallback: fluent3d('Pot of food', 'pot_of_food_3d.png'), motion: 'stk-wobble' },
+  { re: /laugh|funny|joke|meme|reel|lol|humor|sarcasm|😂|🤣|😆/i, url: notoAnim('1f602'), fallback: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), motion: 'stk-wobble' },
+  { re: /music|song|spotify|playlist|blend|vibe|🎵|🎶|🎧/i, url: notoAnim('1f3b6'), fallback: fluent3d('Musical notes', 'musical_notes_3d.png'), motion: 'stk-bob' },
+  { re: /gift|birthday|party|celebrat|wish|present|🎁|🎉|🎂/i, url: notoAnim('1f381'), fallback: fluent3d('Wrapped gift', 'wrapped_gift_3d.png'), motion: 'stk-wobble' },
+  { re: /movie|film|scene|cinema|show|episode|plot|🎬|🍿/i, url: notoAnim('1f37f'), fallback: fluent3d('Clapper board', 'clapper_board_3d.png'), motion: 'stk-wobble' },
+  { re: /map|trip|travel|distance|city|country|timezone|world|home|🗺|✈️|🏡/i, url: notoAnim('1f308'), fallback: fluent3d('World map', 'world_map_3d.png'), motion: 'stk-bob' },
+  { re: /friend|team|squad|trust|promise|bond|support|rescue|hand|🤝/i, url: notoAnim('1f91d'), fallback: fluent3d('Handshake', 'handshake_3d.png'), motion: 'stk-wobble' },
+  { re: /star|spark|bright|magic|dream|hope|🌟|⭐/i, url: notoAnim('1f31f'), fallback: fluent3d('Glowing star', 'glowing_star_3d.png'), motion: 'stk-flicker' },
+  { re: /mail|letter|email|send|envelope|📩|✉️/i, url: notoAnim('1f48c'), fallback: fluent3d('Envelope with arrow', 'envelope_with_arrow_3d.png'), motion: 'stk-beat' },
 ];
 
 function chapter3dStickerHtml(emoji = '✨', title = '') {
   const hay = `${emoji || ''} ${title || ''}`;
   const hit = CHAPTER_3D_MAP.find((item) => item.re.test(hay));
-  const url = hit ? hit.url : fluent3d('Sparkles', 'sparkles_3d.png');
+  const url = hit ? hit.url : notoAnim('2728');
+  const fallback = hit ? hit.fallback : fluent3d('Sparkles', 'sparkles_3d.png');
+  const motion = hit ? hit.motion : 'stk-spin-slow';
   const emo = esc(emoji || '✨');
-  return `<img class="br-chapter-sticker" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="br-chapter-sticker-fallback" data-fallback-emoji="${emo}" />`;
+  return `<img class="br-chapter-sticker ${motion}" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-src="${esc(fallback)}" data-fallback-cls="br-chapter-sticker-fallback" data-fallback-emoji="${emo}" />`;
 }
 
 const ROULETTE_ITEMS = [
@@ -488,6 +615,9 @@ const state = {
   editorialBusy: false,
   editorialStatus: '',
   editorialPct: 0,
+  surpriseBusy: false,
+  surprisePick: null,
+  seenSurpriseDates: [],
 };
 
 /* ---------- Utilities ---------- */
@@ -3301,32 +3431,32 @@ function matchesMoodFilter(d) {
 /* ---------- v116: Playful Helpers (Day Stamps, Canvas Poster PNG Export, Story Poster Bands) ---------- */
 const DAY_STAMP_OPTIONS = ['❤️', '😂', '☕', '🔥', '🌙', '✨'];
 const STAMP_3D_MAP = {
-  '❤️': { url: fluent3d('Red heart', 'red_heart_3d.png'), label: 'Heart' },
-  '😂': { url: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), label: 'Funny' },
-  '☕': { url: fluent3d('Hot beverage', 'hot_beverage_3d.png'), label: 'Coffee' },
-  '🔥': { url: fluent3d('Fire', 'fire_3d.png'), label: 'Peak' },
-  '🌙': { url: fluent3d('Crescent moon', 'crescent_moon_3d.png'), label: 'Late night' },
-  '✨': { url: fluent3d('Sparkles', 'sparkles_3d.png'), label: 'Magic' },
+  '❤️': { url: notoAnim('2764_fe0f'), fallback: fluent3d('Red heart', 'red_heart_3d.png'), label: 'Heart', motion: 'stk-beat' },
+  '😂': { url: notoAnim('1f602'), fallback: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), label: 'Funny', motion: 'stk-wobble' },
+  '☕': { url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), label: 'Coffee', motion: 'stk-wobble' },
+  '🔥': { url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), label: 'Peak', motion: 'stk-flicker' },
+  '🌙': { url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), label: 'Late night', motion: 'stk-bob' },
+  '✨': { url: notoAnim('2728'), fallback: fluent3d('Sparkles', 'sparkles_3d.png'), label: 'Magic', motion: 'stk-spin-slow' },
 };
 function stamp3dHtml(em, cls = 'stamp-3d-img') {
   const entry = STAMP_3D_MAP[em];
   const safeEm = esc(em || '');
   if (!entry) return `<span class="${esc(cls)}-fallback">${safeEm}</span>`;
-  return `<img class="${esc(cls)}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="${esc(cls)}-fallback" data-fallback-emoji="${safeEm}" />`;
+  return `<img class="${esc(cls)} ${entry.motion}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-src="${esc(entry.fallback)}" data-fallback-cls="${esc(cls)}-fallback" data-fallback-emoji="${safeEm}" />`;
 }
 const AWARD_3D_MAP = {
-  '🔥': fluent3d('Fire', 'fire_3d.png'),
-  '⚡': fluent3d('High voltage', 'high_voltage_3d.png'),
-  '📝': fluent3d('Memo', 'memo_3d.png'),
-  '🌙': fluent3d('Crescent moon', 'crescent_moon_3d.png'),
-  '🚀': fluent3d('Rocket', 'rocket_3d.png'),
-  '🏆': fluent3d('Trophy', 'trophy_3d.png'),
+  '🔥': { url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), motion: 'stk-flicker' },
+  '⚡': { url: notoAnim('26a1'), fallback: fluent3d('High voltage', 'high_voltage_3d.png'), motion: 'stk-flicker' },
+  '📝': { url: notoAnim('1f4da'), fallback: fluent3d('Memo', 'memo_3d.png'), motion: 'stk-bob' },
+  '🌙': { url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), motion: 'stk-bob' },
+  '🚀': { url: notoAnim('1f680'), fallback: fluent3d('Rocket', 'rocket_3d.png'), motion: 'stk-bob' },
+  '🏆': { url: notoAnim('1f3c6'), fallback: fluent3d('Trophy', 'trophy_3d.png'), motion: 'stk-wobble' },
 };
 function award3dHtml(em) {
-  const url = AWARD_3D_MAP[em];
+  const entry = AWARD_3D_MAP[em];
   const safeEm = esc(em || '✨');
-  if (!url) return `<span class="award-emo-fallback">${safeEm}</span>`;
-  return `<img class="award-3d-img" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="award-emo-fallback" data-fallback-emoji="${safeEm}" />`;
+  if (!entry) return `<span class="award-emo-fallback">${safeEm}</span>`;
+  return `<img class="award-3d-img ${entry.motion}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-src="${esc(entry.fallback)}" data-fallback-cls="award-emo-fallback" data-fallback-emoji="${safeEm}" />`;
 }
 function dayStampKey(s = state.skeleton) {
   return `ag_stamps_v116_${(s?.meta?.youName || 'y')}_${(s?.meta?.partnerName || 'p')}_${s?.meta?.startDate || '0'}`.slice(0, 64);
@@ -4296,8 +4426,6 @@ function renderStory() {
   const hiddenCount = (s.psychology?.length || 0) + (s.discoveredPatterns?.length || 0) - (visibleLenses.length + visibleSpotted.length);
   const mediaSum = s.meta.mediaSummary || {};
   const mm = moodMeta(s);
-  const modes = [['auto', `Auto (${s.meta.inferredLabel || s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
-  const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const r = 44;
   const c = 2 * Math.PI * r;
   const youLen = (youPct / 100) * c;
@@ -4321,7 +4449,6 @@ function renderStory() {
           <p class="card-sub" style="color:var(--text);opacity:.88;max-width:620px">${esc(s.meta.inferredLabel && activeMirror?.verdict_line ? `${s.meta.inferredLabel} · ${activeMirror.verdict_line}` : `${mm.title} · ${mm.desc}`)}</p>
           ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
           <div class="mode-strip">
-            ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
             <button type="button" class="btn-primary" id="btn-goto-report" style="padding:5px 13px;font-size:12px">📝 Open Report</button>
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
@@ -5002,8 +5129,6 @@ function renderTimeline() {
   const days = s.days.filter((d) => matchesMoodFilter(d) && (!state.search || `${d.date} ${d.tone_tag} ${d.reading} ${d.moments.join(' ')}`.toLowerCase().includes(state.search.toLowerCase())));
   const visibleDays = days.slice(0, state.timelineLimit);
   const filters = [['all', 'All'], ['high', 'Great days (8+)'], ['tension', 'Tense'], ['repair', 'Made up'], ['late', 'Late night']];
-  const modes = [['auto', `Auto (${s.meta.inferredLabel || s.meta.mode || 'friends'})`], ['family', 'Family'], ['friends', 'Friends'], ['work', 'Work / Study'], ['romantic', 'Romantic'], ['solo', 'Solo']];
-  const activeMode = state.modeOverride || s.meta.modeOverride || 'auto';
   const tpChips = (s.arc?.turning_points || []).map((tp) => {
     const m = /^(\d{4}-\d{2}-\d{2}):\s*(.+)$/.exec(tp);
     return m ? `<button type="button" class="tp-chip" data-jump="${m[1]}">${m[1]} · ${esc(m[2])}</button>` : '';
@@ -5013,48 +5138,65 @@ function renderTimeline() {
   const peakHr = peakArchiveHour(s.story.hourly);
   const unAnalyzedMedia = s.meta.mediaSummary?.unAnalyzedCount || 0;
   const mm = moodMeta(s);
+  const aiReady = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+  const sp = state.surprisePick;
 
   return `
     <header class="mood-hero-banner">
-      <div class="mood-scene-fx" aria-hidden="true">
-        ${mm.fx.map((e) => `<span>${e}</span>`).join('')}
-      </div>
       <div class="mood-banner-inner">
         <div class="tl-title-row">
-          <div>
-            <div class="mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days</div>
+          <div class="tl-title-col">
+            <div class="hero-eyebrow mono">${esc(s.meta.startDate)} – ${esc(s.meta.endDate)} · ${s.meta.dayCount} days</div>
             <h1 class="tl-title">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}</h1>
             <div class="mood-big-badge">
-              <span class="mood-big-emoji" aria-hidden="true">${mm.emoji}</span>
-              <span><strong>${esc(mm.title)}</strong> — ${esc(mm.desc)}</span>
-            </div>
-            <div class="mode-strip desktop-timeline-modes">
-              ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
+              <span class="mood-big-icon" aria-hidden="true">${moodIconSvg(s.verdict?.id)}</span>
+              <span class="mood-badge-copy">
+                <strong class="mood-badge-title">${esc(mm.title)}</strong>
+                <span class="mood-badge-sep" aria-hidden="true"></span>
+                <span class="mood-badge-desc">${esc(mm.desc.replace(/\.$/, ''))}</span>
+              </span>
             </div>
           </div>
-          <div class="row-gap" style="gap:10px">
-            <button type="button" class="ripcord-wrap" id="ripcord-btn" title="Jump to a random day">
-              <span class="ripcord-ring">↻</span>
-              <span class="ripcord-lbl">Surprise day</span>
+          <div class="row-gap hero-cta-col">
+            <button type="button" class="ripcord-wrap${state.surpriseBusy ? ' is-thinking' : ''}" id="ripcord-btn" ${state.surpriseBusy ? 'disabled' : ''} title="${aiReady ? 'Let AI uncover a surprising moment in this chat' : 'Uncover a hidden gem in this chat'}">
+              <span class="ripcord-emblem">${surpriseMarkSvg()}</span>
+              <span class="ripcord-copy">
+                <span class="ripcord-lbl">${state.surpriseBusy ? 'Scanning chat…' : 'Surprise day'}</span>
+                <span class="ripcord-sub">${state.surpriseBusy ? 'Finding a twist' : (aiReady ? 'AI pick' : 'Hidden gem')}</span>
+              </span>
             </button>
           </div>
         </div>
+        ${sp ? `
+          <div class="surprise-card" role="region" aria-label="Surprise day discovery">
+            <div class="surprise-card-top">
+              <span class="surprise-kicker">${surpriseMarkSvg()}<span>${esc(sp.kicker)}</span></span>
+              <button type="button" class="surprise-dismiss" id="btn-surprise-close" aria-label="Dismiss surprise">×</button>
+            </div>
+            <div class="surprise-card-body">
+              <div class="surprise-headline">${esc(sp.headline)}</div>
+              <p class="surprise-reason">${esc(sp.reason)}</p>
+              ${sp.quote ? `<button type="button" class="q-chip surprise-quote" data-qdate="${esc(sp.date)}" data-qkey="${esc(sp.quote)}">“${esc(sp.quote)}”</button>` : ''}
+            </div>
+            <div class="surprise-card-foot">
+              <span class="surprise-meta mono">${esc(sp.date)} · ${sp.score}/10 · ${sp.total} msgs</span>
+              <div class="surprise-actions">
+                <button type="button" class="surprise-btn-primary" id="btn-surprise-open" data-jump="${esc(sp.date)}">Open day</button>
+                <button type="button" class="surprise-btn-ghost" id="btn-surprise-again">Another</button>
+              </div>
+            </div>
+          </div>
+        ` : ''}
         <div class="mobile-timeline-tools">
           <div class="mobile-timeline-actions">
             ${s.days[0] ? `<button type="button" class="mobile-read-days" data-jump="${esc(s.days[0].date)}">Read first day ↓</button>` : ''}
-            <button type="button" class="mobile-surprise" data-mobile-surprise>↻ Surprise</button>
+            <button type="button" class="mobile-surprise${state.surpriseBusy ? ' is-thinking' : ''}" data-mobile-surprise ${state.surpriseBusy ? 'disabled' : ''}>${surpriseMarkSvg()}<span>${state.surpriseBusy ? 'Scanning…' : 'Surprise day'}</span></button>
           </div>
           <div class="mobile-timeline-secondary">
-            <details class="mobile-mode-picker">
-              <summary>Chat type · ${esc(modes.find(([id]) => id === activeMode)?.[1] || 'Auto')}</summary>
-              <div class="mode-strip">
-                ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
-              </div>
-            </details>
             <button type="button" class="mobile-ask-muse" data-mobile-ask-muse>✦ Ask Muse</button>
           </div>
         </div>
-        <p class="card-sub" style="margin-top:12px;color:var(--text);opacity:.9;max-width:740px">Read the moments as they unfolded. Open any quote to see the surrounding conversation.</p>
+        <p class="card-sub hero-sub-note">Read the moments as they unfolded. Open any quote to see the surrounding conversation.</p>
         ${tpChips ? `<div class="tp-strip">${tpChips}</div>` : ''}
       </div>
     </header>
@@ -5304,7 +5446,7 @@ function renderVerdict() {
     return `
       <div class="verdict-stage">
         <div class="verdict-roulette-card" role="status" aria-live="polite">
-          ${verdictCornerStickersHtml()}
+          ${verdictCornerStickersHtml(state.verdictSpinItem ? { id: state.verdictSpinItem.id, title: state.verdictSpinItem.label, emoji: state.verdictSpinItem.emoji } : null)}
           <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="verdict-kicker" style="margin-bottom:14px">Reading your vibe…</div>
           <div class="roulette-wheel roulette-wheel-luxe">
@@ -5323,7 +5465,7 @@ function renderVerdict() {
     return `
       <div class="verdict-stage">
         <div class="verdict-locked-card">
-          ${verdictCornerStickersHtml()}
+          ${verdictCornerStickersHtml({ id: 'locked', title: 'crystal ball mystery sparkles', emoji: '🔮' })}
           <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
           <div class="verdict-crest-wrap" aria-hidden="true">${verdict3dHtml('locked', '🔮', 'verdict-3d-emoji')}</div>
           <div class="mono" style="margin-bottom:8px">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · ${s.meta.dayCount} days</div>
@@ -5341,7 +5483,7 @@ function renderVerdict() {
     <div class="verdict-stage">
       <div class="verdict-tilt-frame">
       <section class="verdict-poster-card${popCls}" id="verdict-poster-card">
-        ${verdictCornerStickersHtml()}
+        ${verdictCornerStickersHtml(v)}
         <div class="verdict-glare" aria-hidden="true"></div>
         <div class="verdict-foil" aria-hidden="true"></div>
         <div class="verdict-sparkle-field" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
@@ -5675,6 +5817,13 @@ function renderEditorialReportTab() {
   return `
     <article class="br-report-page">
       <header class="br-hero">
+        ${(() => {
+          const heroAmb = resolveVerdictAmbientStickers({ title: rep.title, tagline: rep.tagline, emoji: s.verdict?.emoji, category: s.meta?.mode }, state.theme, 6);
+          return `<div class="br-hero-ambient" aria-hidden="true">${heroAmb.map((item, i) => {
+            const fbSrc = item.fallback ? ` data-fallback-src="${esc(item.fallback)}"` : '';
+            return `<span class="br-amb-stk br-amb-stk-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
+          }).join('')}</div>`;
+        })()}
         <div class="br-perspective-row">
           <span class="br-pov-pill">Written for ${esc(youLabel)} · reading ${esc(partnerLabel)}</span>
           ${readMins ? `<span class="br-meta-pill">${totalWords.toLocaleString()} words · ~${readMins} min read</span>` : ''}
@@ -5838,19 +5987,148 @@ function bindDashboardEvents() {
     });
   }
 
-  appEl.querySelector('[data-mobile-surprise]')?.addEventListener('click', () => document.getElementById('ripcord-btn')?.click());
+  const pickSurpriseCandidates = (skel, rawMsgs = []) => {
+    const days = (skel?.days || []).filter((d) => d && d.total > 0);
+    if (!days.length) return [];
+    const avgTotal = days.reduce((acc, d) => acc + (d.total || 0), 0) / days.length;
+    const dayMs = (ds) => Date.parse(`${ds}T00:00:00Z`) || 0;
+    const byDate = new Map();
+    for (const m of rawMsgs) {
+      if (!m?.text || m.isMediaOnly) continue;
+      if (/^https?:\/\//i.test(m.text.trim()) || m.text.trim().length < 14 || m.text.trim().length > 130) continue;
+      if (!byDate.has(m.date)) byDate.set(m.date, []);
+      byDate.get(m.date).push(m);
+    }
+    const sampleQuote = (d) => {
+      const msgs = byDate.get(d.date) || [];
+      const rich = msgs.filter((m) => /\?|!|laugh|miss|sorry|love|remember|never|always|wait|crazy|wild|wtf|bro|yaar|feel|scared|proud|happy/i.test(m.text));
+      const pool = rich.length ? rich : msgs;
+      if (pool.length) return pool[Math.floor(pool.length / 2)].text.replace(/\s+/g, ' ').trim();
+      const firstMoment = Array.isArray(d.moments) ? d.moments.find((x) => typeof x === 'string' && x.length > 12) : '';
+      return firstMoment ? firstMoment.slice(0, 120) : '';
+    };
+    const scored = days.map((d, i) => {
+      const gap = i > 0 ? Math.max(0, Math.round((dayMs(d.date) - dayMs(days[i - 1].date)) / 86400000) - 1) : 0;
+      const swing = i > 0 ? Math.abs((Number(d.score) || 0) - (Number(days[i - 1].score) || 0)) : 0;
+      const latePct = Number(d.rhythm?.late_pct || 0);
+      const hasPhotos = (d.photos || []).length > 0;
+      let kind = 'Hidden gem';
+      let weight = (Number(d.score) || 0) * 0.55 + Math.min(4, d.total / Math.max(10, avgTotal)) * 1.4 + (hasPhotos ? 1.8 : 0);
+      if (gap >= 2) { kind = 'Comeback day'; weight += Math.min(6, gap * 0.85); }
+      else if (swing >= 2.1) { kind = (Number(d.score) > Number(days[i - 1].score)) ? 'Mood turnaround' : 'Plot twist'; weight += swing * 1.6; }
+      else if (latePct >= 28 && d.total >= 6) { kind = 'Late-night peak'; weight += (latePct / 20) + 1.4; }
+      else if (d.total >= avgTotal * 1.55 && d.total >= 12) { kind = 'Biggest burst'; weight += 3.1; }
+      else if (Number(d.score) >= 8.2) { kind = 'Standout high'; weight += 2.2; }
+      return { day: d, kind, gap, swing: Number(swing.toFixed(1)), latePct, weight, quote: sampleQuote(d) };
+    });
+    const unseen = scored.filter((c) => !state.seenSurpriseDates.includes(c.day.date));
+    const pool = unseen.length >= 2 ? unseen : scored;
+    if (unseen.length < 2) state.seenSurpriseDates = [];
+    pool.sort((a, b) => b.weight - a.weight);
+    const chosen = [];
+    const usedKinds = new Set();
+    for (const c of pool) {
+      if (chosen.length >= 6) break;
+      if (!usedKinds.has(c.kind) || chosen.length >= 4) {
+        chosen.push(c);
+        usedKinds.add(c.kind);
+      }
+    }
+    return chosen;
+  };
+
+  const buildLocalSurpriseCopy = (c, meta) => {
+    const d = c.day;
+    const tone = d.aiEnriched ? d.tone_tag : (d.scenes?.[0]?.title || d.tone_tag || 'Unexpected turn');
+    const reasonMap = {
+      'Comeback day': `After ${c.gap} quiet day${c.gap === 1 ? '' : 's'}, the chat came right back to life with ${d.total} messages.`,
+      'Mood turnaround': `A ${c.swing}-point lift in energy compared with the day right before it.`,
+      'Plot twist': `The vibe shifted by ${c.swing} points from the previous day — worth revisiting how it turned.`,
+      'Late-night peak': `${c.latePct}% of the ${d.total} messages landed late at night.`,
+      'Biggest burst': `${d.total} messages flew back and forth — one of the heaviest stretches between ${meta.youName} and ${meta.partnerName}.`,
+      'Standout high': `Rated ${d.score}/10 across ${d.total} messages — one of the warmest moments in the archive.`,
+      'Hidden gem': `${d.total} messages of unhurried back-and-forth that is easy to miss in a quick scroll.`,
+    };
+    return {
+      date: d.date,
+      kicker: `Hidden gem · ${c.kind}`,
+      headline: tone,
+      reason: reasonMap[c.kind] || `${d.total} messages scored ${d.score}/10.`,
+      quote: c.quote || '',
+      score: d.score,
+      total: d.total,
+      source: 'local',
+    };
+  };
+
+  const triggerSurpriseDay = async () => {
+    const s = state.skeleton;
+    const days = s?.days || [];
+    if (!days.length || state.surpriseBusy) return;
+    const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+    const candidates = pickSurpriseCandidates(s, rawMsgs);
+    if (!candidates.length) return;
+    const aiReady = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+    let pick = buildLocalSurpriseCopy(candidates[0], s.meta || {});
+    if (aiReady) {
+      state.surpriseBusy = true;
+      render();
+      try {
+        const digest = candidates.map((c) => ({
+          date: c.day.date,
+          kind: c.kind,
+          score: c.day.score,
+          messages: c.day.total,
+          latePct: c.latePct,
+          gapDaysBefore: c.gap,
+          scoreSwing: c.swing,
+          title: c.day.scenes?.[0]?.title || c.day.tone_tag || '',
+          reading: String(c.day.reading || '').slice(0, 140),
+          quote: c.quote.slice(0, 110),
+        }));
+        const prompt = [
+          `Pick the single most genuinely surprising, memorable, or plot-twist day from this chat between ${s.meta?.youName || 'Person A'} and ${s.meta?.partnerName || 'Person B'}.`,
+          'Only pick a date present in the candidates list. Never invent facts, quotes, or dates.',
+          'Return strict JSON only with keys:',
+          '{"date":"YYYY-MM-DD","kicker":"2-3 words e.g. Plot twist","headline":"4-8 word intriguing spoiler-free title","reason":"one crisp sentence why revisiting this day will surprise them","quote":"exact quote copied from that candidate or empty string"}',
+          'Candidates:',
+          JSON.stringify(digest),
+        ].join('\n');
+        const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4500));
+        const res = await Promise.race([
+          runPrompt(prompt, { engine: state.engine, workerUrl: state.workerUrl, geminiKey: state.geminiKey, jsonMode: true, maxOutputTokens: 280 }),
+          timeout,
+        ]);
+        const parsed = extractJson(typeof res === 'string' ? res : (res?.text || ''));
+        const matched = candidates.find((c) => c.day.date === parsed?.date);
+        if (matched && parsed?.headline && parsed?.reason) {
+          pick = {
+            date: matched.day.date,
+            kicker: `AI pick · ${String(parsed.kicker || matched.kind).slice(0, 26)}`,
+            headline: String(parsed.headline).slice(0, 84),
+            reason: String(parsed.reason).slice(0, 200),
+            quote: (parsed.quote && matched.quote && matched.quote.toLowerCase().includes(String(parsed.quote).toLowerCase().slice(0, 14))) ? matched.quote : matched.quote,
+            score: matched.day.score,
+            total: matched.day.total,
+            source: 'ai',
+          };
+        }
+      } catch {
+        // Silent instant fallback to grounded local candidate
+      } finally {
+        state.surpriseBusy = false;
+      }
+    }
+    if (!state.seenSurpriseDates.includes(pick.date)) state.seenSurpriseDates.push(pick.date);
+    state.surprisePick = pick;
+    render();
+  };
+
+  appEl.querySelector('[data-mobile-surprise]')?.addEventListener('click', () => triggerSurpriseDay());
   appEl.querySelectorAll('[data-mobile-ask-muse]').forEach(btn => btn.addEventListener('click', () => museFab?.click()));
-  document.getElementById('ripcord-btn')?.addEventListener('click', () => {
-    const days = state.skeleton?.days || [];
-    if (!days.length) return;
-    shellEl?.classList.remove('revving');
-    void shellEl?.offsetWidth;
-    shellEl?.classList.add('revving');
-    const photoDays = days.filter((d) => (d.photos || []).length > 0);
-    const pool = photoDays.length >= 3 ? photoDays : days;
-    const pick = pool[Math.floor(Math.random() * pool.length)];
-    setTimeout(() => jumpToDate(pick.date), 260);
-  });
+  document.getElementById('ripcord-btn')?.addEventListener('click', () => triggerSurpriseDay());
+  document.getElementById('btn-surprise-again')?.addEventListener('click', () => triggerSurpriseDay());
+  document.getElementById('btn-surprise-close')?.addEventListener('click', () => { state.surprisePick = null; render(); });
 
   appEl.querySelectorAll('[data-set-pfp]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -7411,6 +7689,12 @@ function showToast(msg, kind = 'info') {
 document.addEventListener('error', (e) => {
   const img = e.target;
   if (!(img instanceof HTMLImageElement)) return;
+  if (img.dataset.fallbackSrc) {
+    const next = img.dataset.fallbackSrc;
+    delete img.dataset.fallbackSrc;
+    img.src = next;
+    return;
+  }
   if (img.dataset.hideOnError) {
     img.remove();
     return;
