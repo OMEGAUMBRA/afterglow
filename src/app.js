@@ -30,7 +30,7 @@ import {
 } from './ai-engine.js?v=156';
 import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
-import { initOneko } from './oneko.js?v=119';
+import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=169';
 import { buildContextModalController } from './context-viewer.js?v=169';
@@ -1057,6 +1057,58 @@ const SETUP_COIN_COLORS = [
   'linear-gradient(135deg,#fb7185,#e11d48)',
 ];
 
+function safeAvatarSrc(val) {
+  return typeof val === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(val) ? val : '';
+}
+
+function getSpeakerAvatar(name) {
+  if (!name) return '';
+  const skelAv = state.skeleton?.meta?.avatars;
+  if (skelAv && skelAv[name]) return safeAvatarSrc(skelAv[name]);
+  const wizAv = state.setup?.avatars;
+  if (wizAv && wizAv[name]) return safeAvatarSrc(wizAv[name]);
+  return '';
+}
+
+function avatarDotHtml(name, color, cls = 'ed-swatch') {
+  const src = getSpeakerAvatar(name);
+  if (src) {
+    return `<img class="ag-pfp-dot" src="${src}" alt="" style="--sw-c:${color};border-color:${color}" />`;
+  }
+  return `<span class="${cls}" style="--sw-c:${color};background:${color}" aria-hidden="true"></span>`;
+}
+
+function cropAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\/(jpeg|png|webp|gif|heic|heif)$/i.test(file.type || '')) {
+      reject(new Error('Pick a PNG, JPG, or WebP image.'));
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const size = 160;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
+        const sx = ((img.naturalWidth || img.width) - side) / 2;
+        const sy = ((img.naturalHeight || img.height) - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.86));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Could not read that image.')); };
+    img.src = url;
+  });
+}
+
 function startSetupWizard() {
   const msgs = state.parsed?.messages || [];
   let parts = state.participants || [];
@@ -1079,6 +1131,7 @@ function startSetupWizard() {
     modeOverride: 'auto',
     youOrig: topParts[0]?.name || 'You',
     nameEdits,
+    avatars: {},
     focus: 'all',
     lang: 'auto',
     burstPlayed: false,
@@ -1099,16 +1152,23 @@ function finishSetupWizard({ skip = false } = {}) {
       if (cleaned && cleaned !== orig) nameMap[orig] = cleaned;
     }
   }
+  const avatars = {};
+  if (!skip && wiz.avatars) {
+    for (const [orig, dataUrl] of Object.entries(wiz.avatars)) {
+      const safe = safeAvatarSrc(dataUrl);
+      if (safe) avatars[nameMap[orig] || orig] = safe;
+    }
+  }
   const youName = nameMap[rawYou] || rawYou;
   const partnerName = nameMap[rawPartner] || rawPartner;
   const modeOverride = skip ? 'auto' : (wiz.modeOverride || 'auto');
   const focus = skip ? 'all' : (wiz.focus || 'all');
   const lang = skip ? 'auto' : (wiz.lang || 'auto');
   state.setup = null;
-  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap });
+  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap, avatars });
 }
 
-async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null } = {}) {
+async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null, avatars = null } = {}) {
   if (nameMap && Object.keys(nameMap).length && state.parsed?.messages?.length) {
     state.parsed.messages = state.parsed.messages.map((m) => (
       m && Object.prototype.hasOwnProperty.call(nameMap, m.sender)
@@ -1210,6 +1270,9 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     if (state.skeleton?.meta) {
       state.skeleton.meta.reportFocus = focus;
       state.skeleton.meta.reportLang = lang;
+      if (avatars && Object.keys(avatars).length) {
+        state.skeleton.meta.avatars = { ...(state.skeleton.meta.avatars || {}), ...avatars };
+      }
     }
     const dayCount = state.skeleton?.meta?.dayCount || state.skeleton?.days?.length || 0;
     state.scanState.stage = 1;
@@ -1669,7 +1732,12 @@ function renderSetupWizard() {
             <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" style="--sp-i:${i};--oi:${i}">
               <div class="ag-wiz-sp-top">
                 <span class="ag-wiz-sp-name">
-                  <span class="ag-wiz-sp-dot" style="background:${color}" aria-hidden="true"></span>
+                  ${(() => {
+                    const av = safeAvatarSrc(wiz.avatars?.[p.name]);
+                    return av
+                      ? `<img class="ag-pfp-dot" src="${av}" alt="" style="border-color:var(--accent)" />`
+                      : `<span class="ag-wiz-sp-dot" style="background:${color}" aria-hidden="true"></span>`;
+                  })()}
                   <strong>${esc(display)}</strong>
                   ${isYou ? '<span class="ag-wiz-you-pill">You ✓</span>' : ''}
                 </span>
@@ -1687,20 +1755,25 @@ function renderSetupWizard() {
   } else if (step === 3) {
     bodyHtml = `
       <h2 class="ag-wiz-title">Clean up the names</h2>
-      <p class="ag-wiz-sub">Replace nicknames, handles, or emojis so your story reads naturally.</p>
+      <p class="ag-wiz-sub">Replace nicknames or emojis — tap any circle to add a profile picture (stays 100% local).</p>
       <div class="ag-wiz-names">
         ${topParts.map((p, i) => {
           const val = wiz.nameEdits[p.name] ?? p.name;
           const initial = (Array.from(String(val || p.name || '?').trim())[0] || '?').toUpperCase();
           const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
+          const av = safeAvatarSrc(wiz.avatars?.[p.name]);
           return `
-            <label class="ag-wiz-name-row" style="--oi:${i}">
-              <span class="ag-wiz-coin" style="background:${color};--oi:${i}" aria-hidden="true">${esc(initial)}</span>
-              <span class="ag-wiz-name-field">
+            <div class="ag-wiz-name-row" style="--oi:${i}">
+              <button type="button" class="ag-wiz-coin ${av ? 'has-pfp' : ''}" data-wiz-pfp-btn="${esc(p.name)}" style="background:${color};--oi:${i}" title="Add profile picture" aria-label="Add profile picture for ${esc(val)}">
+                ${av ? `<img src="${av}" alt="" />` : `<span>${esc(initial)}</span>`}
+                <span class="ag-wiz-coin-cam" aria-hidden="true">📷</span>
+              </button>
+              <input type="file" class="hidden" accept="image/*" data-wiz-pfp-input="${esc(p.name)}" />
+              <label class="ag-wiz-name-field">
                 <span class="ag-wiz-name-orig">${wiz.youOrig === p.name ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
                 <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" />
-              </span>
-            </label>
+              </label>
+            </div>
           `;
         }).join('')}
       </div>
@@ -1816,7 +1889,7 @@ function renderSetupWizard() {
         liquidEl?.classList.add('is-settled');
         if (countEl) countEl.textContent = totalMsgs.toLocaleString();
       } else {
-        setTimeout(startCount, 2050);
+        setTimeout(startCount, 2120);
       }
     }
     appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
@@ -1840,18 +1913,46 @@ function renderSetupWizard() {
       render();
     });
   } else if (step === 3) {
+    appEl.querySelectorAll('[data-wiz-pfp-btn]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const orig = btn.dataset.wizPfpBtn;
+        const inp = [...appEl.querySelectorAll('[data-wiz-pfp-input]')].find((el) => el.dataset.wizPfpInput === orig);
+        inp?.click();
+      });
+    });
+    appEl.querySelectorAll('[data-wiz-pfp-input]').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        const orig = inp.dataset.wizPfpInput;
+        try {
+          const dataUrl = await cropAvatarFile(file);
+          wiz.avatars = { ...(wiz.avatars || {}), [orig]: dataUrl };
+          const btn = [...appEl.querySelectorAll('[data-wiz-pfp-btn]')].find((el) => el.dataset.wizPfpBtn === orig);
+          if (btn) {
+            btn.classList.add('has-pfp', 'is-pop');
+            const cam = btn.querySelector('.ag-wiz-coin-cam');
+            btn.innerHTML = `<img src="${dataUrl}" alt="" />`;
+            if (cam) btn.appendChild(cam);
+          }
+        } catch (err) {
+          alert(err?.message || 'Could not load that image.');
+        }
+      });
+    });
     appEl.querySelectorAll('.ag-wiz-input').forEach((inp) => {
       inp.addEventListener('input', () => {
         const orig = inp.dataset.wizOrig;
         wiz.nameEdits[orig] = inp.value;
-        const coin = inp.closest('.ag-wiz-name-row')?.querySelector('.ag-wiz-coin');
+        const coin = inp.closest('.ag-wiz-name-row')?.querySelector('.ag-wiz-coin > span:not(.ag-wiz-coin-cam)');
         if (coin) {
           const ch = (Array.from(inp.value.trim() || orig || '?')[0] || '?').toUpperCase();
           if (coin.textContent !== ch) {
             coin.textContent = ch;
-            coin.classList.remove('is-pop');
-            void coin.offsetWidth;
-            coin.classList.add('is-pop');
+            const wrap = coin.closest('.ag-wiz-coin');
+            wrap?.classList.remove('is-pop');
+            void wrap?.offsetWidth;
+            wrap?.classList.add('is-pop');
           }
         }
       });
@@ -2879,12 +2980,12 @@ function renderEditorialBlock(ed, s, rawCount) {
           </div>
           <div class="ed-legend-grid">
             ${ed.speakers.map((sp) => `
-              <div class="ed-legend-pill">
-                <span class="ed-swatch" style="--sw-c:${sp.color};background:${sp.color}"></span>
+              <button type="button" class="ed-legend-pill ag-pfp-trigger" data-set-pfp="${esc(sp.name)}" title="Click to add or change profile picture">
+                ${avatarDotHtml(sp.name, sp.color)}
                 <span class="ed-leg-name">${esc(sp.name)}</span>
                 <strong class="ed-leg-val">${sp.pct}%</strong>
                 <span class="ed-leg-sub">${sp.count.toLocaleString()}</span>
-              </div>
+              </button>
             `).join('')}
           </div>
           ${hasStart ? `
@@ -2911,7 +3012,7 @@ function renderEditorialBlock(ed, s, rawCount) {
         <div class="ed-rhythm-pills">
           ${ed.medianReplies.map((r) => `
             <div class="ed-stat-chip">
-              <span class="ed-swatch" style="--sw-c:${r.color};background:${r.color}"></span>
+              ${avatarDotHtml(r.name, r.color)}
               <span class="ed-chip-lbl">${esc(r.name)} median reply</span>
               <strong>${esc(r.label)}</strong>
             </div>
@@ -3425,12 +3526,12 @@ function renderStory() {
 
     <div class="story-magazine">
       <div class="card">
-        <div class="row-between">
-          <div>
+        <div class="row-between hourly-head">
+          <div class="hourly-head-copy">
             <div class="card-title">When you talk most</div>
             <p class="card-sub" id="hour-readout">Hover any bar to see messages sent in that hour</p>
           </div>
-          <div class="row-gap mono">
+          <div class="row-gap mono hourly-legend">
             <span style="color:var(--you)">● ${esc(s.meta.youName)}</span>
             <span style="color:var(--partner)">● ${esc(s.meta.partnerName)}</span>
           </div>
@@ -3469,8 +3570,8 @@ function renderStory() {
             </div>
           </div>
           <div class="donut-legend">
-            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--you)"></span>${esc(s.meta.youName)}</span><span class="mono">${youPct}% (${s.story.you_total.toLocaleString()})</span></div>
-            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--partner)"></span>${esc(s.meta.partnerName)}</span><span class="mono">${partnerPct}% (${s.story.partner_total.toLocaleString()})</span></div>
+            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--you)"></span><span class="donut-name">${esc(s.meta.youName)}</span></span><span class="mono">${youPct}% (${s.story.you_total.toLocaleString()})</span></div>
+            <div class="donut-row"><span class="donut-key"><span class="legend-swatch" style="background:var(--partner)"></span><span class="donut-name">${esc(s.meta.partnerName)}</span></span><span class="mono">${partnerPct}% (${s.story.partner_total.toLocaleString()})</span></div>
           </div>
         </div>
         <div class="card-sub" style="font-size:12px">Avg length: ${st.youAvgChars ?? 0} vs ${st.partnerAvgChars ?? 0} characters per text.</div>
@@ -4496,6 +4597,29 @@ function bindDashboardEvents() {
     setTimeout(() => jumpToDate(pick.date), 260);
   });
 
+  appEl.querySelectorAll('[data-set-pfp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.setPfp;
+      if (!name || !state.skeleton?.meta) return;
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.onchange = async () => {
+        const file = inp.files?.[0];
+        if (!file) return;
+        try {
+          const dataUrl = await cropAvatarFile(file);
+          state.skeleton.meta.avatars = { ...(state.skeleton.meta.avatars || {}), [name]: dataUrl };
+          saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex).catch(() => {});
+          render();
+        } catch (err) {
+          alert(err?.message || 'Could not load that image.');
+        }
+      };
+      inp.click();
+    });
+  });
+
   document.getElementById('btn-goto-story')?.addEventListener('click', () => { state.tab = 'story'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-goto-verdict')?.addEventListener('click', () => { state.tab = 'verdict'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
   document.getElementById('btn-goto-quiz')?.addEventListener('click', () => { state.tab = 'quiz'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -4546,6 +4670,9 @@ function bindDashboardEvents() {
         phraseOverrides: state.phraseOverrides,
       });
       if (seq !== state._reanalyzeSeq) return;
+      if (meta.avatars && next?.meta) next.meta.avatars = meta.avatars;
+      if (meta.reportFocus && next?.meta) next.meta.reportFocus = meta.reportFocus;
+      if (meta.reportLang && next?.meta) next.meta.reportLang = meta.reportLang;
       state.skeleton = next;
     } else {
       const res = buildArchivePsychology(state.skeleton.days, [], meta.youName, meta.partnerName, mode === 'auto' ? 'friends' : mode, [], state.phraseOverrides);
@@ -4814,9 +4941,17 @@ function bindDashboardEvents() {
   const hourReadout = document.getElementById('hour-readout');
   if (hourReadout) {
     const baseText = hourReadout.textContent;
+    const hourlyChart = hourReadout.closest('.card')?.querySelector('.hourly-chart');
+    if (hourlyChart) {
+      hourlyChart.onpointerleave = () => {
+        if (hourReadout.textContent !== baseText) hourReadout.textContent = baseText;
+      };
+    }
     appEl.querySelectorAll('.hour-col[data-hour]').forEach((col) => {
-      col.onmouseenter = () => { hourReadout.textContent = col.dataset.hour; };
-      col.onmouseleave = () => { hourReadout.textContent = baseText; };
+      col.onpointerenter = () => {
+        const next = col.dataset.hour;
+        if (hourReadout.textContent !== next) hourReadout.textContent = next;
+      };
     });
   }
 
@@ -5155,6 +5290,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => {
 });
 
 document.addEventListener('visibilitychange', () => {
+  document.body.classList.toggle('ag-tab-hidden', document.hidden);
   if (document.hidden) cancelVerdictEffects();
 });
 
