@@ -13910,8 +13910,18 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   .fp-stk { animation: none !important; }
 }
 
-/* Background Animated Chinese Dragon Sticker (strictly inside .theme-bg, behind all content) */
+/* Lower-Sky Portal Chinese Dragon (strictly inside .theme-bg, behind all content, never over hero headline) */
 .ag-bg-dragon {
+  --p-x: 4.5vw;
+  --p-y: 72vh;
+  --p-w: 42px;
+  --p-h: 186px;
+  --d-w: clamp(138px, 14vw, 198px);
+  --d-cycle: 44s;
+  --portal-a: #ec4899;
+  --portal-b: #8b5cf6;
+  --portal-c: #ffffff;
+  --portal-deep: #2b133d;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -13919,16 +13929,152 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   z-index: 1;
   contain: strict;
 }
+[data-theme="bubblegum"] .ag-bg-dragon {
+  --portal-a: #ff6b2b;
+  --portal-b: #ec4899;
+  --portal-c: #fff9f2;
+  --portal-deep: #241935;
+}
+[data-theme="cafe"] .ag-bg-dragon {
+  --portal-a: #f59e0b;
+  --portal-b: #e07a5f;
+  --portal-c: #fef3c7;
+  --portal-deep: #140b07;
+}
+
+/* Clipped corridor strictly between Portal L center and Portal R center */
+.ag-dragon-corridor {
+  position: absolute;
+  left: var(--p-x);
+  right: var(--p-x);
+  top: calc(var(--p-y) - 160px);
+  height: 320px;
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0px, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0px, #000 18px, #000 calc(100% - 18px), transparent 100%);
+}
+
+/* Premium Elliptical Portals */
+.ag-portal {
+  position: absolute;
+  top: var(--p-y);
+  width: var(--p-w);
+  height: var(--p-h);
+  margin-top: calc(var(--p-h) * -0.5);
+  margin-left: calc(var(--p-w) * -0.5);
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(0.08, 0.16);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+.ag-portal-l {
+  left: var(--p-x);
+  animation: agPortalLeft var(--d-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: -4.8s;
+}
+.ag-portal-r {
+  left: calc(100% - var(--p-x));
+  animation: agPortalRight var(--d-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation-delay: -4.8s;
+}
+.ag-portal-glow {
+  position: absolute;
+  inset: -42px -40px;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--portal-a) 36%, transparent) 0%,
+    color-mix(in srgb, var(--portal-b) 20%, transparent) 44%,
+    transparent 74%
+  );
+  opacity: 0.92;
+}
+.ag-portal-core {
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse 68% 80% at 50% 50%,
+      color-mix(in srgb, var(--portal-c) 95%, transparent) 0%,
+      color-mix(in srgb, var(--portal-a) 72%, var(--portal-b)) 34%,
+      var(--portal-deep) 86%);
+  box-shadow:
+    inset 0 0 16px color-mix(in srgb, var(--portal-c) 70%, transparent),
+    0 0 24px -4px color-mix(in srgb, var(--portal-a) 62%, transparent),
+    0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+.ag-portal-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: conic-gradient(
+    from 0deg,
+    var(--portal-a),
+    var(--portal-c),
+    var(--portal-b),
+    var(--portal-c),
+    var(--portal-a)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+          mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+          mask-composite: exclude;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--portal-a) 52%, transparent);
+  animation: agPortalSpin 4.6s linear infinite;
+}
+.ag-portal::before {
+  content: "";
+  position: absolute;
+  inset: -9px -8px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--portal-a) 42%, rgba(255, 255, 255, 0.55));
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+@keyframes agPortalSpin {
+  from { filter: hue-rotate(0deg); opacity: 0.92; }
+  50%  { filter: hue-rotate(18deg); opacity: 1; }
+  to   { filter: hue-rotate(0deg); opacity: 0.92; }
+}
+
+/* Slow, unhurried portal bloom/close choreography (44s cycle) */
+@keyframes agPortalLeft {
+  0%, 100% { opacity: 0; transform: scale(0.08, 0.14); }
+  2%       { opacity: 0.95; transform: scale(1.06, 1.03); }
+  5%, 12%  { opacity: 1; transform: scale(1, 1); }
+  17%, 79% { opacity: 0; transform: scale(0.08, 0.14); }
+  82%      { opacity: 0.95; transform: scale(1.06, 1.03); }
+  85%, 90% { opacity: 1; transform: scale(1, 1); }
+  94%      { opacity: 0; transform: scale(0.08, 0.14); }
+}
+@keyframes agPortalRight {
+  0%, 29%  { opacity: 0; transform: scale(0.08, 0.14); }
+  32%      { opacity: 0.95; transform: scale(1.06, 1.03); }
+  35%, 41% { opacity: 1; transform: scale(1, 1); }
+  45%, 48% { opacity: 0; transform: scale(0.08, 0.14); }
+  52%      { opacity: 0.95; transform: scale(1.06, 1.03); }
+  55%, 62% { opacity: 1; transform: scale(1, 1); }
+  67%      { opacity: 0; transform: scale(0.08, 0.14); }
+  100%     { opacity: 0; transform: scale(0.08, 0.14); }
+}
+
+/* Slow, graceful dragon glide strictly inside the lower corridor (never touches hero heading) */
 .ag-bg-dragon-roam {
   position: absolute;
   left: 0;
-  top: 0;
-  width: clamp(140px, 16vw, 220px);
+  top: 50%;
+  width: var(--d-w);
+  margin-top: calc(var(--d-w) * -0.5);
   pointer-events: none;
   user-select: none;
-  will-change: transform;
-  opacity: 0.62;
-  animation: agDragonRoam 26s ease-in-out infinite;
+  will-change: transform, opacity;
+  opacity: 0;
+  animation: agDragonPortalGlide var(--d-cycle) linear infinite;
+  animation-delay: -4.8s;
 }
 .ag-bg-dragon-roam img {
   display: block;
@@ -13937,32 +14083,93 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   pointer-events: none;
   user-select: none;
 }
-[data-theme="cafe"] .ag-bg-dragon-roam {
-  opacity: 0.50;
+[data-theme="cafe"] .ag-bg-dragon-roam img {
+  opacity: 0.88;
 }
-@keyframes agDragonRoam {
-  0%   { transform: translate3d(8vw, 14vh, 0) scaleX(-1) rotate(-4deg); }
-  24%  { transform: translate3d(72vw, 22vh, 0) scaleX(-1) rotate(3deg); }
-  26%  { transform: translate3d(74vw, 25vh, 0) scaleX(1) rotate(3deg); }
-  50%  { transform: translate3d(14vw, 60vh, 0) scaleX(1) rotate(-4deg); }
-  52%  { transform: translate3d(12vw, 62vh, 0) scaleX(-1) rotate(-3deg); }
-  76%  { transform: translate3d(68vw, 68vh, 0) scaleX(-1) rotate(2deg); }
-  78%  { transform: translate3d(70vw, 65vh, 0) scaleX(1) rotate(2deg); }
-  100% { transform: translate3d(8vw, 14vh, 0) scaleX(1) rotate(-4deg); }
+
+@keyframes agDragonPortalGlide {
+  /* Pass 1: Emerge from Portal L -> glide slowly RIGHT into Portal R (100% cqw = corridor width) */
+  0%, 3% {
+    opacity: 0;
+    transform: translate3d(calc(var(--d-w) * -1.05), 4px, 0) scaleX(-1) rotate(-2deg);
+  }
+  5% {
+    opacity: 0.72;
+    transform: translate3d(calc(var(--d-w) * -0.78), 2px, 0) scaleX(-1) rotate(-2deg);
+  }
+  15% {
+    opacity: 0.78;
+    transform: translate3d(22cqw, -22px, 0) scaleX(-1) rotate(-3deg);
+  }
+  26% {
+    opacity: 0.78;
+    transform: translate3d(58cqw, 16px, 0) scaleX(-1) rotate(2.5deg);
+  }
+  37% {
+    opacity: 0.72;
+    transform: translate3d(calc(100cqw - var(--d-w) * 0.22), -4px, 0) scaleX(-1) rotate(-1deg);
+  }
+  40% {
+    opacity: 0;
+    transform: translate3d(calc(100cqw + 24px), 0px, 0) scaleX(-1) rotate(0deg);
+  }
+
+  /* Rest between passes while portals are sealed */
+  41%, 52% {
+    opacity: 0;
+    transform: translate3d(calc(100cqw + 24px), 0px, 0) scaleX(1) rotate(0deg);
+  }
+
+  /* Pass 2: Emerge from Portal R -> glide slowly LEFT into Portal L */
+  54% {
+    opacity: 0.72;
+    transform: translate3d(calc(100cqw - var(--d-w) * 0.22), 4px, 0) scaleX(1) rotate(2deg);
+  }
+  65% {
+    opacity: 0.78;
+    transform: translate3d(58cqw, -20px, 0) scaleX(1) rotate(2.5deg);
+  }
+  76% {
+    opacity: 0.78;
+    transform: translate3d(22cqw, 18px, 0) scaleX(1) rotate(-2.5deg);
+  }
+  87% {
+    opacity: 0.72;
+    transform: translate3d(calc(var(--d-w) * -0.78), 2px, 0) scaleX(1) rotate(1deg);
+  }
+  90%, 100% {
+    opacity: 0;
+    transform: translate3d(calc(var(--d-w) * -1.05), 0px, 0) scaleX(1) rotate(0deg);
+  }
 }
+
+.ag-dragon-corridor {
+  container-type: inline-size;
+}
+
 @media (max-width: 640px) {
-  .ag-bg-dragon-roam {
-    width: clamp(104px, 30vw, 138px);
-    opacity: 0.44;
+  .ag-bg-dragon {
+    --p-x: 6.5vw;
+    --p-y: 76vh;
+    --p-w: 28px;
+    --p-h: 126px;
+    --d-w: clamp(104px, 28vw, 134px);
+  }
+  .ag-dragon-corridor {
+    top: calc(var(--p-y) - 120px);
+    height: 240px;
+  }
+  .ag-bg-dragon-roam img {
+    opacity: 0.82;
   }
 }
-body.ag-tab-hidden .ag-bg-dragon-roam { animation-play-state: paused !important; }
+body.ag-tab-hidden .ag-bg-dragon-roam,
+body.ag-tab-hidden .ag-portal,
+body.ag-tab-hidden .ag-portal-ring {
+  animation-play-state: paused !important;
+}
 @media (prefers-reduced-motion: reduce) {
-  .ag-bg-dragon-roam {
-    animation: none !important;
-    transform: translate3d(74vw, 16vh, 0) scaleX(-1);
-    opacity: 0.42;
-  }
+  .ag-bg-dragon { display: none !important; }
 }
 
 /* Pause living sticker loops when tab is hidden or reduced motion is requested */
