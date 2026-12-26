@@ -8,11 +8,19 @@ const MAX_IP_HITS_ENTRIES = 5000;
 
 const MAX_BODY_BYTES = 96 * 1024;
 const MAX_PROMPT_CHARS = 48000;
-const UPSTREAM_TIMEOUT_MS = 55000;
+const UPSTREAM_TIMEOUT_MS = 28000;
 const DEFAULT_DAILY_LIMIT = 80;
 const DEFAULT_TEMPERATURE = 0.55;
 const MIN_OUTPUT_TOKENS = 1024;
 const MAX_OUTPUT_TOKENS = 8192;
+const DEFAULT_GEMINI_FALLBACKS = ['gemini-3.1-flash-lite'];
+const RETRYABLE_UPSTREAM = new Set([429, 500, 502, 503, 504]);
+const GEMINI_SAFETY_SETTINGS = [
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_ONLY_HIGH' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_ONLY_HIGH' },
+];
 const textEncoder = new TextEncoder();
 
 function securityHeaders(origin, allowed) {
@@ -64,13 +72,37 @@ function clampOutputTokens(raw) {
   return Math.min(MAX_OUTPUT_TOKENS, Math.max(MIN_OUTPUT_TOKENS, Math.round(n)));
 }
 
-function makeProviderError(message, status) {
+function makeProviderError(message, status, reason = '') {
   const err = new Error(message);
   err.status = status;
+  if (reason) err.reason = reason;
   return err;
 }
 
-async function callGemini(prompt, apiKey, model = 'gemini-3.5-flash-lite', jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
+function getGeminiModelChain(env) {
+  const primary = String(env?.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  const extraRaw = env?.GEMINI_FALLBACK_MODELS;
+  const extras = typeof extraRaw === 'string'
+    ? extraRaw.split(',').map((s) => s.trim()).filter(Boolean)
+    : DEFAULT_GEMINI_FALLBACKS;
+  return [...new Set([primary, ...extras].filter(Boolean))];
+}
+
+function sleep(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+function extractGeminiText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts)) return '';
+  return parts
+    .filter((p) => p && !p.thought && typeof p.text === 'string')
+    .map((p) => p.text)
+    .join('')
+    .trim();
+}
+
+async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const generationConfig = {
     temperature: DEFAULT_TEMPERATURE,
@@ -84,13 +116,69 @@ async function callGemini(prompt, apiKey, model = 'gemini-3.5-flash-lite', jsonM
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig,
+      safetySettings: GEMINI_SAFETY_SETTINGS,
     }),
   });
-  if (!res.ok) throw makeProviderError(`Gemini ${res.status}`, res.status);
+  if (!res.ok) {
+    let reason = '';
+    try {
+      const errBody = await res.json();
+      reason = String(errBody?.error?.status || '').slice(0, 48);
+    } catch {}
+    throw makeProviderError(`Gemini ${model} ${res.status}`, res.status, reason);
+  }
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) throw makeProviderError('Gemini empty response', 502);
-  return { text, provider: 'gemini' };
+  const text = extractGeminiText(data);
+  if (!text) {
+    const blockReason = data?.promptFeedback?.blockReason || data?.candidates?.[0]?.finishReason || 'EMPTY';
+    throw makeProviderError(`Gemini ${model} empty (${blockReason})`, 502, String(blockReason).slice(0, 48));
+  }
+  return { text, provider: 'gemini', model };
+}
+
+async function callGeminiChain(prompt, env, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
+  const models = getGeminiModelChain(env);
+  let lastErr = null;
+  let sawRateLimit = false;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    try {
+      return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, jsonMode, maxOutputTokens);
+    } catch (e) {
+      lastErr = e;
+      if (e?.status === 429) sawRateLimit = true;
+      console.warn('Gemini attempt failed:', e.message, e.reason || '');
+
+      // If JSON mode triggered a 400 or empty response, retry once without responseMimeType
+      if (jsonMode && (e?.status === 400 || e?.status === 502) && !/SAFETY|PROHIBITED|BLOCKLIST/i.test(e?.reason || '')) {
+        try {
+          return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, false, maxOutputTokens);
+        } catch (e2) {
+          lastErr = e2;
+          if (e2?.status === 429) sawRateLimit = true;
+          console.warn('Gemini plain retry failed:', e2.message, e2.reason || '');
+        }
+      }
+
+      // On transient overload/timeout, wait briefly before next fallback (or quick retry if last model)
+      const isTimeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
+      if (i === models.length - 1 && (isTimeout || RETRYABLE_UPSTREAM.has(e?.status))) {
+        await sleep(650 + Math.floor(Math.random() * 350));
+        try {
+          return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, false, maxOutputTokens);
+        } catch (e3) {
+          lastErr = e3;
+          if (e3?.status === 429) sawRateLimit = true;
+          console.warn('Gemini final retry failed:', e3.message, e3.reason || '');
+        }
+      } else if (i < models.length - 1 && (isTimeout || RETRYABLE_UPSTREAM.has(e?.status))) {
+        await sleep(250);
+      }
+    }
+  }
+  const err = lastErr || makeProviderError('Gemini unavailable', 503);
+  err.sawRateLimit = sawRateLimit;
+  throw err;
 }
 
 async function callOpenAICompat(url, apiKey, model, prompt, provider, maxOutputTokens = MAX_OUTPUT_TOKENS) {
@@ -325,18 +413,16 @@ export default {
 
     // Try configured providers in priority order; keep client errors generic and retry-aware.
     let sawRateLimit = false;
+    let lastStatus = 503;
+    let lastReason = '';
     if (env.GEMINI_API_KEY) {
       try {
-        const out = await callGemini(
-          prompt,
-          env.GEMINI_API_KEY,
-          env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
-          jsonMode,
-          maxOutputTokens,
-        );
+        const out = await callGeminiChain(prompt, env, jsonMode, maxOutputTokens);
         return Response.json(out, { headers });
       } catch (e) {
-        if (e?.status === 429) sawRateLimit = true;
+        if (e?.status === 429 || e?.sawRateLimit) sawRateLimit = true;
+        if (Number.isFinite(e?.status)) lastStatus = e.status;
+        if (e?.reason) lastReason = String(e.reason);
         console.warn('Provider error:', e.message);
       }
     }
@@ -353,6 +439,7 @@ export default {
         return Response.json(out, { headers });
       } catch (e) {
         if (e?.status === 429) sawRateLimit = true;
+        if (Number.isFinite(e?.status)) lastStatus = e.status;
         console.warn('Provider error:', e.message);
       }
     }
@@ -369,24 +456,31 @@ export default {
         return Response.json(out, { headers });
       } catch (e) {
         if (e?.status === 429) sawRateLimit = true;
+        if (Number.isFinite(e?.status)) lastStatus = e.status;
         console.warn('Provider error:', e.message);
       }
     }
 
-    const retryHeaders = { ...headers, 'Retry-After': '2' };
+    const retryHeaders = { ...headers, 'Retry-After': '3' };
     if (sawRateLimit) {
       return Response.json({
         error: 'AI provider is momentarily rate-limited. Retrying shortly.',
         code: 'UPSTREAM_RATE_LIMIT',
+        upstreamStatus: 429,
         retryable: true,
-        retryAfterMs: 1800,
+        retryAfterMs: 2500,
       }, { status: 429, headers: retryHeaders });
     }
+    const isBlocked = /SAFETY|PROHIBITED|BLOCKLIST/i.test(lastReason);
     return Response.json({
-      error: 'All AI providers are currently unavailable. Please retry in a moment.',
-      code: 'UPSTREAM_UNAVAILABLE',
-      retryable: true,
-      retryAfterMs: 2000,
-    }, { status: 503, headers: retryHeaders });
+      error: isBlocked
+        ? 'That excerpt triggered a content filter — skipped automatically on retry.'
+        : 'All AI providers are currently busy. Please retry in a moment.',
+      code: isBlocked ? 'UPSTREAM_BLOCKED' : 'UPSTREAM_UNAVAILABLE',
+      upstreamStatus: lastStatus,
+      ...(lastReason ? { reason: lastReason } : {}),
+      retryable: !isBlocked,
+      retryAfterMs: 2500,
+    }, { status: isBlocked ? 422 : 503, headers: retryHeaders });
   },
 };

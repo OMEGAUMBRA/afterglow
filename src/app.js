@@ -29,7 +29,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=191';
+} from './ai-engine.js?v=196';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -375,6 +375,9 @@ const state = {
   mirrorBusy: false,
   mirrorStatus: '',
   mirrorAbort: null,
+  editorialBusy: false,
+  editorialStatus: '',
+  editorialPct: 0,
 };
 
 /* ---------- Utilities ---------- */
@@ -1183,6 +1186,7 @@ function startSetupWizard() {
     chatTypeId: '',
     modeOverride: 'auto',
     youOrig: topParts[0]?.name || 'You',
+    youConfirmed: false,
     nameEdits,
     avatars: {},
     focus: 'all',
@@ -1217,11 +1221,12 @@ function finishSetupWizard({ skip = false } = {}) {
   const modeOverride = skip ? 'auto' : (wiz.modeOverride || 'auto');
   const focus = skip ? 'all' : (wiz.focus || 'all');
   const lang = skip ? 'auto' : (wiz.lang || 'auto');
+  const youConfirmed = !skip && Boolean(wiz.youConfirmed);
   state.setup = null;
-  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap, avatars });
+  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap, avatars, youConfirmed });
 }
 
-async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null, avatars = null } = {}) {
+async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null, avatars = null, youConfirmed = false } = {}) {
   if (nameMap && Object.keys(nameMap).length && state.parsed?.messages?.length) {
     state.parsed.messages = state.parsed.messages.map((m) => (
       m && Object.prototype.hasOwnProperty.call(nameMap, m.sender)
@@ -1326,6 +1331,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     if (state.skeleton?.meta) {
       state.skeleton.meta.reportFocus = focus;
       state.skeleton.meta.reportLang = lang;
+      state.skeleton.meta.readerPerspectiveConfirmed = Boolean(youConfirmed);
       if (avatars && Object.keys(avatars).length) {
         state.skeleton.meta.avatars = { ...(state.skeleton.meta.avatars || {}), ...avatars };
       }
@@ -1556,8 +1562,9 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
 
     // Call 2+: Write warm Offline-App-style daily stories for EVERY day in the archive (maxBatches: 0!)
     const needsDailyAi = (state.skeleton.days || []).some((d) => !d.aiEnriched);
+    let dailyResult = null;
     if (needsDailyAi && !ac.signal.aborted) {
-      await generateAfterglowAI(state.skeleton, {
+      dailyResult = await generateAfterglowAI(state.skeleton, {
         engine: eng,
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
@@ -1574,25 +1581,63 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         },
       });
     }
-    // Call 3: Literary, humor-aware Brandon-style Chaptered Editorial Report!
-    if (!state.skeleton.meta?.editorialReport?.chapters?.length && !ac.signal.aborted) {
-      onScanProgress?.('Writing your full chaptered report…', 93);
-      const edRep = await generateEditorialReportAI(
-        rawMsgs,
-        state.skeleton.days || [],
-        { ...state.skeleton.meta, mode: state.skeleton.meta.mode || effectiveMode },
-        { engine: eng, workerUrl: state.workerUrl, geminiKey: state.geminiKey, signal: ac.signal },
-      ).catch(() => null);
-      if (edRep && state.skeleton?.meta) {
-        state.skeleton.meta.editorialReport = edRep;
+    // Call 3: Multi-stage Book-Length Chaptered Editorial Report (Architect -> Chapter-by-Chapter Writer)
+    if ((!state.skeleton.meta?.editorialReport?.chapters?.length || state.skeleton.meta?.editorialReport?.incomplete) && !ac.signal.aborted) {
+      onScanProgress?.('Planning your chaptered book report…', 84);
+      const prevRep = state.skeleton.meta?.editorialReport?.incomplete ? state.skeleton.meta.editorialReport : null;
+      try {
+        const edRep = await generateEditorialReportAI(
+          rawMsgs,
+          state.skeleton.days || [],
+          { ...state.skeleton.meta, mode: state.skeleton.meta.mode || effectiveMode },
+          {
+            engine: eng,
+            workerUrl: state.workerUrl,
+            geminiKey: state.geminiKey,
+            signal: ac.signal,
+            resumeFrom: prevRep,
+            onProgress: (label, pct) => {
+              const mapped = 84 + Math.round(((pct || 0) / 100) * 14);
+              onScanProgress?.(label || 'Writing your report chapters…', mapped);
+            },
+            onCheckpoint: async (partial) => {
+              if (state.skeleton?.meta) {
+                state.skeleton.meta.editorialReport = partial;
+                await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+              }
+            },
+          },
+        );
+        if (edRep && state.skeleton?.meta) {
+          state.skeleton.meta.editorialReport = edRep;
+        }
+      } catch (edErr) {
+        if (edErr?.name === 'AbortError') throw edErr;
+        console.warn('Editorial report stopped early:', edErr?.message || edErr);
+        state.editorialStatus = edErr?.message || 'Report stopped early — open the Report tab to continue.';
       }
     }
-    state.mirrorStatus = 'AI reading ready';
+    const enrichedCount = (state.skeleton.days || []).filter((d) => d.aiEnriched).length;
+    state.mirrorStatus = dailyResult?.incomplete
+      ? `Saved ${enrichedCount} of ${(state.skeleton.days || []).length} days — AI paused briefly, re-run anytime to finish the rest.`
+      : 'AI reading ready';
     state.cachedReportKey = '';
     await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-    return { ok: true };
+    return { ok: true, partial: Boolean(dailyResult?.incomplete) };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, cancelled: true, error: 'AI reading cancelled.' };
+    // Never trap the user on an error screen if core story, mirror, or some daily entries already saved
+    const hasSavedAi = Boolean(
+      state.skeleton?.meta?.mirrorAiReport?.source === 'ai'
+      || state.skeleton?.meta?.aiExtras?.deep_reading?.big_questions?.length
+      || (state.skeleton?.days || []).some((d) => d.aiEnriched),
+    );
+    if (hasSavedAi) {
+      state.mirrorStatus = `Saved your core reading — some extra sections paused (${err?.message || 'temporary error'}).`;
+      state.cachedReportKey = '';
+      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      return { ok: true, partial: true };
+    }
     state.mirrorStatus = err?.message || 'AI reading failed.';
     return { ok: false, error: err?.message || 'Could not finish AI processing.' };
   } finally {
@@ -2051,30 +2096,41 @@ function renderSetupWizard() {
   } else if (step === 3) {
     bodyHtml = `
       <h2 class="ag-wiz-title">Clean up the names</h2>
-      <p class="ag-wiz-sub">Replace nicknames or emojis — tap any circle to add a profile picture (stays 100% local).</p>
+      <p class="ag-wiz-sub">Rename anyone, add a photo, and pick <strong>which person is you</strong> — the whole report is written from your point of view.</p>
       <div class="ag-wiz-names">
         ${topParts.map((p, i) => {
           const val = wiz.nameEdits[p.name] ?? p.name;
           const initial = (Array.from(String(val || p.name || '?').trim())[0] || '?').toUpperCase();
           const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
           const av = safeAvatarSrc(wiz.avatars?.[p.name]);
+          const isMe = wiz.youConfirmed && wiz.youOrig === p.name;
           return `
-            <div class="ag-wiz-name-row" style="--oi:${i}">
+            <div class="ag-wiz-name-row ${isMe ? 'is-you-row' : ''}" data-wiz-row="${esc(p.name)}" style="--oi:${i}">
               <button type="button" class="ag-wiz-coin ${av ? 'has-pfp' : ''}" data-wiz-pfp-btn="${esc(p.name)}" style="background:${color};--oi:${i}" title="Add profile picture" aria-label="Add profile picture for ${esc(val)}">
                 ${av ? `<img src="${av}" alt="" />` : `<span>${esc(initial)}</span>`}
                 <span class="ag-wiz-coin-cam" aria-hidden="true">📷</span>
               </button>
               <input type="file" class="hidden" accept="image/*" data-wiz-pfp-input="${esc(p.name)}" />
-              <label class="ag-wiz-name-field">
-                <span class="ag-wiz-name-orig">${wiz.youOrig === p.name ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
-                <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" />
-              </label>
+              <div class="ag-wiz-name-field">
+                <div class="ag-wiz-name-head">
+                  <span class="ag-wiz-name-orig">${isMe ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
+                  <button type="button" class="ag-wiz-me-btn ${isMe ? 'is-me' : ''}" data-wiz-role="${esc(p.name)}" aria-pressed="${isMe ? 'true' : 'false'}">
+                    ${isMe ? '✓ This is me' : 'This is me'}
+                  </button>
+                </div>
+                <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" aria-label="Display name for ${esc(p.name)}" />
+              </div>
             </div>
           `;
         }).join('')}
       </div>
+      <p class="ag-wiz-role-hint ${wiz.youConfirmed ? 'is-ok' : ''}" id="ag-wiz-role-hint" role="status">
+        ${wiz.youConfirmed
+          ? `Report will be written directly to <strong>${esc(wiz.nameEdits[wiz.youOrig] || wiz.youOrig)}</strong>.`
+          : 'Tap <strong>This is me</strong> on your name so we know who is reading this chat.'}
+      </p>
       <div class="ag-wiz-actions">
-        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next">Looks good →</button>
+        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next" ${wiz.youConfirmed ? '' : 'disabled'}>Looks good →</button>
       </div>
     `;
   } else {
@@ -2191,6 +2247,7 @@ function renderSetupWizard() {
     appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
       btn.addEventListener('click', () => {
         wiz.youOrig = btn.dataset.wizYou;
+        wiz.youConfirmed = true;
         appEl.querySelectorAll('[data-wiz-you]').forEach((el) => {
           const isYou = el.dataset.wizYou === wiz.youOrig;
           el.classList.toggle('is-you', isYou);
@@ -2236,6 +2293,36 @@ function renderSetupWizard() {
         }
       });
     });
+    const syncRoleHint = () => {
+      const hint = document.getElementById('ag-wiz-role-hint');
+      const nextBtn = document.getElementById('ag-wiz-next');
+      if (nextBtn) nextBtn.disabled = !wiz.youConfirmed;
+      if (hint) {
+        hint.classList.toggle('is-ok', Boolean(wiz.youConfirmed));
+        hint.innerHTML = wiz.youConfirmed
+          ? `Report will be written directly to <strong>${esc(wiz.nameEdits[wiz.youOrig] || wiz.youOrig)}</strong>.`
+          : 'Tap <strong>This is me</strong> on your name so we know who is reading this chat.';
+      }
+    };
+    appEl.querySelectorAll('[data-wiz-role]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        wiz.youOrig = btn.dataset.wizRole;
+        wiz.youConfirmed = true;
+        appEl.querySelectorAll('[data-wiz-row]').forEach((row) => {
+          const isMe = row.dataset.wizRow === wiz.youOrig;
+          row.classList.toggle('is-you-row', isMe);
+          const origLbl = row.querySelector('.ag-wiz-name-orig');
+          if (origLbl) origLbl.textContent = `${isMe ? 'You · ' : ''}Exported as “${row.dataset.wizRow}”`;
+          const rBtn = row.querySelector('[data-wiz-role]');
+          if (rBtn) {
+            rBtn.classList.toggle('is-me', isMe);
+            rBtn.setAttribute('aria-pressed', isMe ? 'true' : 'false');
+            rBtn.textContent = isMe ? '✓ This is me' : 'This is me';
+          }
+        });
+        syncRoleHint();
+      });
+    });
     appEl.querySelectorAll('.ag-wiz-input').forEach((inp) => {
       inp.addEventListener('input', () => {
         const orig = inp.dataset.wizOrig;
@@ -2251,11 +2338,13 @@ function renderSetupWizard() {
             wrap?.classList.add('is-pop');
           }
         }
+        if (wiz.youConfirmed && orig === wiz.youOrig) syncRoleHint();
       });
     });
     document.getElementById('ag-wiz-next')?.addEventListener('click', () => {
+      if (!wiz.youConfirmed) { syncRoleHint(); return; }
       wiz.dir = 1;
-      wiz.step = 4;
+      wiz.step = 3 + 1;
       render();
     });
   } else {
@@ -5239,20 +5328,33 @@ function renderEditorialReportTab() {
   const activeMirror = s?.meta?.mirrorAiReport;
   const deep = state.cachedDeepReport || null;
   const busy = Boolean(state.editorialBusy);
+  const statusMsg = state.editorialStatus || '';
+  const pct = Math.max(0, Math.min(100, Number(state.editorialPct) || 0));
+  const youLabel = rep?.readerYou || s?.meta?.youName || 'You';
+  const partnerLabel = rep?.readerPartner || s?.meta?.partnerName || 'Partner';
+  const totalWords = rep?.wordCount || ((rep?.intro_blocks || []).concat(...(rep?.chapters || []).map((c) => c.blocks || []))
+    .filter((b) => b?.type === 'p' && b.text)
+    .reduce((n, b) => n + String(b.text).trim().split(/\s+/).filter(Boolean).length, 0));
+  const readMins = totalWords ? Math.max(1, Math.round(totalWords / 210)) : 0;
 
-  if (!rep?.chapters?.length) {
+  if (!rep?.chapters?.length && !rep?.intro_blocks?.length) {
     return `
       <div class="br-report-page">
         <div class="br-gen-card">
           <div class="br-chapter-badge" aria-hidden="true">🎭</div>
           <h1 class="br-hero-title" style="text-align:center">${esc(activeMirror?.headline || `${s.meta.messageCount.toLocaleString()} Messages & Every Story Inside`)}</h1>
-          <p class="br-byline-sub" style="text-align:center;max-width:480px;margin:0 auto 20px">Turn your entire chat — the jokes, contradictions, side characters, and quiet endings — into a sharp, chaptered magazine essay.</p>
+          <p class="br-byline-sub" style="text-align:center;max-width:500px;margin:0 auto 20px">Written directly to <strong>${esc(youLabel)}</strong> — turning your entire chat with ${esc(partnerLabel)} into a full, multi-chapter book with jokes, side characters, and real quotes.</p>
           <div class="rgb-cta-wrap" style="max-width:340px;margin:0 auto">
             <button type="button" class="rgb-cta-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>
               ${busy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
-              <span>${busy ? 'Reading every chapter…' : 'Write my full report'}</span>
+              <span>${busy ? 'Writing your book…' : 'Write my full report'}</span>
             </button>
           </div>
+          ${busy || statusMsg ? `
+            <div class="br-progress" role="status" aria-live="polite">
+              ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
+              <p class="br-progress-txt">${esc(statusMsg || 'Planning chapters from your full archive…')}</p>
+            </div>` : ''}
         </div>
         ${renderEmailReportSection(s, activeMirror, deep)}
       </div>`;
@@ -5261,6 +5363,10 @@ function renderEditorialReportTab() {
   return `
     <article class="br-report-page">
       <header class="br-hero">
+        <div class="br-perspective-row">
+          <span class="br-pov-pill">Written for ${esc(youLabel)} · reading ${esc(partnerLabel)}</span>
+          ${readMins ? `<span class="br-meta-pill">${totalWords.toLocaleString()} words · ~${readMins} min read</span>` : ''}
+        </div>
         <h1 class="br-hero-title">${esc(rep.title)}</h1>
         <div class="br-byline">
           <div class="br-avatar" aria-hidden="true">
@@ -5278,19 +5384,26 @@ function renderEditorialReportTab() {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
             <span>Share the report</span>
           </button>
-          <button type="button" class="br-regen-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Rewriting…' : 'Rewrite'}</button>
+          ${rep.incomplete ? `<button type="button" class="br-share-btn br-continue-btn" id="btn-continue-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : `Finish ${Math.max(1, (rep.outline?.length || 0) - rep.chapters.length)} remaining`}</button>` : ''}
+          <button type="button" class="br-regen-btn" id="btn-gen-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : 'Rewrite'}</button>
         </div>
-        <p class="br-privacy-line">Selected excerpts were processed by AI to write this essay. Quotes are checked verbatim against your chat.</p>
+        ${busy || (rep.incomplete && (rep.lastError || statusMsg)) ? `
+          <div class="br-progress" role="status" aria-live="polite">
+            ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
+            <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : (statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
+          </div>` : ''}
+        <p class="br-privacy-line">Selected conversation scenes were processed by AI chapter by chapter. Every quote bubble is verified verbatim against your chat.</p>
       </header>
 
       <section class="br-section br-intro">
         ${renderEditorialBlocks(rep.intro_blocks)}
       </section>
 
-      ${rep.chapters.map((ch) => `
+      ${rep.chapters.map((ch, idx) => `
         <section class="br-chapter reveal-card">
           <div class="br-chapter-head">
             <div class="br-chapter-badge" aria-hidden="true">${esc(ch.emoji || '✨')}</div>
+            <div class="br-chapter-kicker">Chapter ${idx + 1}${rep.outline?.length ? ` of ${rep.outline.length}` : ''}</div>
             <h2 class="br-chapter-title">${esc(ch.title)}</h2>
             <div class="br-ornament" aria-hidden="true"><span></span><i>◆</i><span></span></div>
           </div>
@@ -5996,31 +6109,54 @@ function bindDashboardEvents() {
     state.walkthroughExpanded = {};
     render();
   });
-  document.getElementById('btn-gen-editorial')?.addEventListener('click', async () => {
+  const runEditorialGeneration = async ({ resume = false } = {}) => {
     if (state.editorialBusy || !state.skeleton) return;
     state.editorialBusy = true;
+    state.editorialPct = 5;
+    state.editorialStatus = resume ? 'Picking up the remaining chapters…' : 'Reading your full timeline and planning chapters…';
     render();
     try {
       const rawMsgs = await ensureMessagesLoaded();
+      const prevRep = resume && state.skeleton.meta?.editorialReport?.incomplete
+        ? state.skeleton.meta.editorialReport
+        : null;
       const edRep = await generateEditorialReportAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
         engine: state.engine === 'local' ? 'auto' : (state.engine || 'auto'),
         workerUrl: state.workerUrl || DEFAULT_WORKER_URL,
         geminiKey: state.geminiKey,
+        resumeFrom: prevRep,
+        onProgress: (label, pct, partial) => {
+          state.editorialStatus = label || '';
+          state.editorialPct = Number(pct) || 0;
+          if (partial && state.skeleton?.meta) state.skeleton.meta.editorialReport = partial;
+          render();
+        },
+        onCheckpoint: async (partial) => {
+          if (state.skeleton?.meta) {
+            state.skeleton.meta.editorialReport = partial;
+            await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+          }
+        },
       });
       if (edRep && state.skeleton?.meta) {
         state.skeleton.meta.editorialReport = edRep;
         await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-        showToast('Your chaptered report is ready.');
+        state.editorialStatus = edRep.incomplete ? (edRep.lastError || '') : '';
+        showToast(edRep.incomplete ? `Saved ${edRep.chapters.length} of ${edRep.outline.length} chapters — tap Finish remaining anytime.` : 'Your full book report is ready.');
       } else {
         showToast('Need more text messages to write the full essay.', 'error');
       }
     } catch (e) {
+      state.editorialStatus = e?.message || 'Could not write report right now.';
       showToast(e?.message || 'Could not write report right now.', 'error');
     } finally {
       state.editorialBusy = false;
+      state.editorialPct = 0;
       render();
     }
-  });
+  };
+  document.getElementById('btn-gen-editorial')?.addEventListener('click', () => runEditorialGeneration({ resume: false }));
+  document.getElementById('btn-continue-editorial')?.addEventListener('click', () => runEditorialGeneration({ resume: true }));
   document.getElementById('btn-share-editorial')?.addEventListener('click', async () => {
     const rep = state.skeleton?.meta?.editorialReport;
     const url = window.location.href;
