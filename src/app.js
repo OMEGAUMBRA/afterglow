@@ -34,14 +34,14 @@ import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=169';
 import { buildContextModalController } from './context-viewer.js?v=169';
-import { buildDeepReport } from './deep-patterns.js?v=174';
+import { buildDeepReport } from './deep-patterns.js?v=181';
 import {
   buildMirrorEvidencePacket,
   buildLocalMirrorReport,
   buildMirrorAiPrompt,
   generateMirrorReportAI,
   parsePastedMirrorReport,
-} from './mirror-report.js?v=175';
+} from './mirror-report.js?v=181';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
