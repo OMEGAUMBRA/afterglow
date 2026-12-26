@@ -496,12 +496,21 @@
       watchdogTimer = setTimeout(cleanup, Math.ceil((TOTAL_MS - fromMs + 1200) / safeRate));
     }
 
+    const INTRO_SEEN_KEY = 'ag_intro_seen';
+    function wasIntroSeen() {
+      try { return sessionStorage.getItem(INTRO_SEEN_KEY) === '1'; } catch { return false; }
+    }
+    function markIntroSeen() {
+      try { sessionStorage.setItem(INTRO_SEEN_KEY, '1'); } catch {}
+    }
+
     function runEntrance(opts = {}) {
-      if (reduced.matches && !opts.force) {
+      if ((reduced.matches || (opts.auto && wasIntroSeen())) && !opts.force) {
         triggerPageBoot();
         return cleanup();
       }
-      const rate = typeof opts.rate === 'number' && opts.rate > 0 ? opts.rate : 1;
+      if (opts.auto) markIntroSeen();
+      const rate = typeof opts.rate === 'number' && opts.rate > 0 ? opts.rate : (opts.auto ? 1.5 : 1);
       cleanup(true);
       bootTriggered = false;
       document.documentElement.dataset.boot = 'wait';
@@ -1019,5 +1028,5 @@
       setRate,
       duration: TOTAL_MS
     };
-    runEntrance();
+    runEntrance({ auto: true });
   })();
