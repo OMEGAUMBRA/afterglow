@@ -1377,17 +1377,24 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
         updateScanDom();
       });
       if (aiRes && aiRes.ok === false && !aiRes.cancelled) {
-        state.scanError = {
-          message: aiRes.error || 'Could not reach the AI reading service right now.',
-          rawMsgs,
-          effectiveMode,
-          youName,
-          partnerName,
-        };
-        state.parsingBusy = false;
-        state.scanState = null;
-        render();
-        return;
+        // Fail-safe: never trap anyone on a dead-end 503 screen — open the full local reading now and allow one-tap AI resume
+        if (state.skeleton?.meta) {
+          state.skeleton.meta.aiPending = true;
+          state.skeleton.meta.aiPendingMsg = aiRes.error || 'AI service was temporarily busy — your local reading is ready now.';
+        }
+        state.aiBannerDismissed = false;
+        state.scanState.discoveries.push('Local reading ready · AI can resume anytime');
+        if (persist) await saveArchive(state.skeleton, rawMsgs, state.parsed.mediaIndex);
+      } else if (aiRes?.partial) {
+        if (state.skeleton?.meta) {
+          state.skeleton.meta.aiPending = true;
+          state.skeleton.meta.aiPendingMsg = state.mirrorStatus || 'Some extra sections paused — tap to finish with AI.';
+        }
+        state.aiBannerDismissed = false;
+      } else if (state.skeleton?.meta) {
+        delete state.skeleton.meta.aiPending;
+        delete state.skeleton.meta.aiPendingMsg;
+        state.aiBannerDismissed = false;
       }
     }
 
@@ -1618,12 +1625,22 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
       }
     }
     const enrichedCount = (state.skeleton.days || []).filter((d) => d.aiEnriched).length;
-    state.mirrorStatus = dailyResult?.incomplete
+    const isPartial = Boolean(dailyResult?.incomplete);
+    if (state.skeleton?.meta) {
+      if (isPartial) {
+        state.skeleton.meta.aiPending = true;
+        state.skeleton.meta.aiPendingMsg = `Saved ${enrichedCount} of ${(state.skeleton.days || []).length} days — AI paused briefly.`;
+      } else {
+        delete state.skeleton.meta.aiPending;
+        delete state.skeleton.meta.aiPendingMsg;
+      }
+    }
+    state.mirrorStatus = isPartial
       ? `Saved ${enrichedCount} of ${(state.skeleton.days || []).length} days — AI paused briefly, re-run anytime to finish the rest.`
       : 'AI reading ready';
     state.cachedReportKey = '';
     await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-    return { ok: true, partial: Boolean(dailyResult?.incomplete) };
+    return { ok: true, partial: isPartial };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, cancelled: true, error: 'AI reading cancelled.' };
     // Never trap the user on an error screen if core story, mirror, or some daily entries already saved
@@ -6472,7 +6489,49 @@ function render() {
   else if (state.tab === 'quiz') viewHtml = renderQuiz();
   else viewHtml = renderOracle();
 
-  appEl.innerHTML = `<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>${state.tab === 'timeline' ? renderMobileReadingProgress() : ''}`;
+  const showAiBanner = Boolean(s.meta?.aiPending && !state.aiBannerDismissed && state.engine !== 'local' && (state.workerUrl || state.geminiKey));
+  const aiBannerHtml = showAiBanner ? `
+    <div class="ag-ai-banner" role="status" aria-live="polite">
+      <div class="ag-ai-banner-text">
+        <strong>${state.aiBusy ? 'Finishing AI reading…' : 'AI paused — your reading is open'}</strong>
+        <span>${esc(state.aiBusy ? (state.mirrorStatus || 'Resuming where it left off…') : (s.meta.aiPendingMsg || 'Retry anytime to add the full AI layer without re-uploading.'))}</span>
+      </div>
+      <div class="ag-ai-banner-actions">
+        <button type="button" class="ag-ai-banner-btn" id="btn-ai-banner-retry"${state.aiBusy ? ' disabled' : ''}>${state.aiBusy ? 'Working…' : 'Finish with AI'}</button>
+        <button type="button" class="ag-ai-banner-x" id="btn-ai-banner-dismiss" aria-label="Dismiss notice">×</button>
+      </div>
+    </div>` : '';
+
+  appEl.innerHTML = `${aiBannerHtml}<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>${state.tab === 'timeline' ? renderMobileReadingProgress() : ''}`;
+
+  if (showAiBanner) {
+    document.getElementById('btn-ai-banner-dismiss')?.addEventListener('click', () => {
+      state.aiBannerDismissed = true;
+      render();
+    });
+    document.getElementById('btn-ai-banner-retry')?.addEventListener('click', async () => {
+      if (state.aiBusy) return;
+      const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+      if (!rawMsgs.length) return;
+      state.aiBusy = true;
+      render();
+      const res = await autoEnrichUploadedArchive(rawMsgs, s.meta?.mode || 'auto', (msg) => {
+        state.mirrorStatus = msg;
+        const txt = appEl.querySelector('.ag-ai-banner-text span');
+        if (txt) txt.textContent = msg;
+      });
+      if (res?.ok && !res?.partial && state.skeleton?.meta) {
+        delete state.skeleton.meta.aiPending;
+        delete state.skeleton.meta.aiPendingMsg;
+        state.aiBannerDismissed = false;
+        await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      } else if (res?.error && state.skeleton?.meta) {
+        state.skeleton.meta.aiPendingMsg = res.error;
+      }
+      state.cachedReportKey = '';
+      render();
+    });
+  }
 
   if (state.walkthroughStep > 0) {
     const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];

@@ -463,6 +463,7 @@ export default {
 
     const retryHeaders = { ...headers, 'Retry-After': '3' };
     if (sawRateLimit) {
+      console.warn('Returning 429:', lastStatus, lastReason || 'RATE_LIMIT');
       return Response.json({
         error: 'AI provider is momentarily rate-limited. Retrying shortly.',
         code: 'UPSTREAM_RATE_LIMIT',
@@ -472,6 +473,7 @@ export default {
       }, { status: 429, headers: retryHeaders });
     }
     const isBlocked = /SAFETY|PROHIBITED|BLOCKLIST/i.test(lastReason);
+    console.warn('Returning failure:', isBlocked ? 422 : 503, lastStatus, lastReason || 'UNAVAILABLE');
     return Response.json({
       error: isBlocked
         ? 'That excerpt triggered a content filter — skipped automatically on retry.'
