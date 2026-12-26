@@ -11639,3 +11639,109 @@ body.ag-tab-hidden .ag-wiz-bub {
     animation: none !important;
   }
 }
+
+/* v223: Glassy jewel-tone mood grid cubes matching the mobile mood grid palette */
+.cube-wall-card .tier-legend .tl-dot:nth-child(1) i { background: #2cc48b !important; box-shadow: 0 0 8px rgba(44, 196, 139, 0.72) !important; }
+.cube-wall-card .tier-legend .tl-dot:nth-child(2) i { background: #d45fa6 !important; box-shadow: 0 0 8px rgba(212, 95, 166, 0.72) !important; }
+.cube-wall-card .tier-legend .tl-dot:nth-child(3) i { background: #dd961c !important; box-shadow: 0 0 8px rgba(221, 150, 28, 0.72) !important; }
+.cube-wall-card .tier-legend .tl-dot:nth-child(4) i { background: #e04646 !important; box-shadow: 0 0 8px rgba(224, 69, 69, 0.72) !important; }
+
+.cube-wall-card .heat-cube[data-tier="high"],
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="high"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="high"] {
+  --cube-c: #2cc48b;
+  background: linear-gradient(158deg, rgba(64, 212, 155, 0.90) 0%, rgba(34, 158, 113, 0.88) 54%, rgba(20, 108, 76, 0.94) 100%) !important;
+  border-color: rgba(164, 245, 213, 0.42) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.46),
+    inset 0 -10px 20px rgba(8, 52, 36, 0.24),
+    0 10px 22px -12px rgba(22, 150, 102, 0.62) !important;
+}
+.cube-wall-card .heat-cube[data-tier="mid"],
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="mid"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="mid"] {
+  --cube-c: #d45fa6;
+  background: linear-gradient(158deg, rgba(226, 118, 184, 0.90) 0%, rgba(178, 74, 138, 0.88) 54%, rgba(124, 44, 94, 0.94) 100%) !important;
+  border-color: rgba(248, 198, 228, 0.42) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -10px 20px rgba(72, 18, 52, 0.24),
+    0 10px 22px -12px rgba(176, 68, 134, 0.62) !important;
+}
+.cube-wall-card .heat-cube[data-tier="low"],
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="low"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="low"] {
+  --cube-c: #dd961c;
+  background: linear-gradient(158deg, rgba(235, 174, 58, 0.92) 0%, rgba(188, 120, 18, 0.90) 54%, rgba(132, 80, 9, 0.95) 100%) !important;
+  border-color: rgba(255, 226, 162, 0.44) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -10px 20px rgba(78, 44, 4, 0.24),
+    0 10px 22px -12px rgba(190, 122, 16, 0.62) !important;
+}
+.cube-wall-card .heat-cube[data-tier="dip"],
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier="dip"],
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier="dip"] {
+  --cube-c: #e04646;
+  background: linear-gradient(158deg, rgba(238, 96, 96, 0.92) 0%, rgba(190, 50, 52, 0.90) 54%, rgba(128, 28, 32, 0.95) 100%) !important;
+  border-color: rgba(255, 188, 188, 0.44) !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.44),
+    inset 0 -10px 20px rgba(74, 10, 14, 0.26),
+    0 10px 22px -12px rgba(196, 48, 50, 0.66) !important;
+}
+
+.cube-wall-card .heat-cube[data-tier] {
+  color: #ffffff !important;
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+}
+.cube-wall-card .heat-cube[data-tier]::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(142deg, rgba(255, 255, 255, 0.30) 0%, rgba(255, 255, 255, 0.08) 32%, transparent 56%);
+  opacity: 0.85;
+}
+.cube-wall-card .heat-cube[data-tier] .cube-date {
+  color: rgba(255, 255, 255, 0.88) !important;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+.cube-wall-card .heat-cube[data-tier] .cube-dot {
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.65) !important;
+}
+.cube-wall-card .heat-cube[data-tier] .cube-score {
+  color: #ffffff !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+}
+.cube-wall-card .heat-cube[data-tier] .cube-score small {
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+.cube-wall-card .heat-cube[data-tier] .cube-meter {
+  background: rgba(0, 0, 0, 0.22) !important;
+}
+.cube-wall-card .heat-cube[data-tier] .cube-meter i {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.86), rgba(255, 255, 255, 1)) !important;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.45);
+}
+.cube-wall-card .heat-cube[data-tier]:hover,
+.cube-wall-card .heat-cube[data-tier]:focus-visible,
+.cube-wall-card .heat-cube[data-tier].is-selected,
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier]:hover,
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier]:focus-visible,
+[data-theme="cafe"] .view-shell[data-view="days"] .heat-cube[data-tier].is-selected,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier]:hover,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier]:focus-visible,
+:is([data-theme="anime"], [data-theme="bubblegum"]) .heat-cube[data-tier].is-selected {
+  transform: translate3d(0, -3px, 0) scale(1.02) !important;
+  border-color: rgba(255, 255, 255, 0.96) !important;
+  box-shadow:
+    0 0 0 2.5px rgba(255, 255, 255, 0.95),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.62),
+    0 14px 28px -10px color-mix(in srgb, var(--cube-c) 72%, rgba(0, 0, 0, 0.36)) !important;
+  z-index: 4;
+}
