@@ -1207,7 +1207,7 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     'STYLE & QUALITY RULES (QUALITY OVER QUANTITY):',
     '- Write like a sharp, observant friend who read EVERY message and is giving you the real truth in simple words — NOT a chatbot, NOT a therapist, NOT a professor.',
     '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
-    '- SHORT, PUNCHY, SPECIFIC > long and padded. Catch real patterns: silence gaps, sudden shifts, who checks in first, missing/blocked replies, handles/accounts moved to, named side people, running jokes, and Hinglish slang.',
+    '- DEEP, SPECIFIC, ZERO FILLER: Take as much space as the real chat deserves — do NOT rush or shrink the report into a short summary. Catch real patterns: silence gaps, sudden shifts, who checks in first, missing/blocked replies, handles/accounts moved to, named side people, running jokes, and Hinglish slang.',
     '- Put **bold** ONLY on the 1 real takeaway line per paragraph — never spam bold everywhere. Use `backticks` only for handles, usernames, or exact slang words.',
     '- Put short exact `bubbles` stacks right after the line that sets them up (1–4 real lines — just like proof screenshots).',
     '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO "Here is an analysis of...".',
@@ -1249,7 +1249,7 @@ export async function generateEditorialReportAI(
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  const targetChapters = pool.length >= 60 ? '3' : '2';
+  const targetChapters = pool.length >= 250 ? '5' : pool.length >= 60 ? '4' : '2 to 3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1267,13 +1267,13 @@ export async function generateEditorialReportAI(
       proportionBlock,
       dossierHeader,
       '',
-      'YOUR TASK FOR STAGE 1 (SHORT, SHARP BRIEFING + CHAPTER PLAN):',
-      `Plan exactly ${targetChapters} tight, focused chapters — each about ONE real pattern or story in the chat (ZERO filler, ZERO overlapping chapters!).`,
-      'Also write a gripping, brief OPENING (`intro_blocks`) just like the best chat readings:',
+      'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
+      `Plan ${targetChapters} rich, focused chapters — each covering ONE distinct real pattern or story in the chat (ZERO overlapping chapters, ZERO skipping important parts!).`,
+      'Also write a gripping, detailed OPENING (`intro_blocks`) just like the best chat readings:',
       '- Open right on the ENDING, the silence gap, the biggest shift, or the funniest running pattern — NEVER a generic intro.',
-      '- Write 2 to 3 crisp paragraphs (3–4 short, simple sentences EACH — every sentence earns its spot!).',
-      '- Drop 1 to 2 short exact `bubbles` stacks right where they hit hardest.',
-      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (3–4 quick story beats).',
+      '- Write 3 to 4 full, flowing paragraphs (4–6 simple, clear sentences EACH — do NOT cut the opening short!).',
+      '- Drop 1 to 3 short exact `bubbles` stacks right where they hit hardest.',
+      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (4–6 ordered story beats).',
       '',
       'Return ONLY valid JSON matching this exact schema:',
       '{',
@@ -1315,7 +1315,7 @@ export async function generateEditorialReportAI(
         beats: Array.isArray(ch?.beats) ? ch.beats.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 6) : [],
       }))
       .filter((ch) => ch.title)
-      .slice(0, 5);
+      .slice(0, 6);
 
     if (!outline.length) {
       throw new Error('The AI returned an empty chapter plan. Please try again.');
@@ -1372,18 +1372,18 @@ export async function generateEditorialReportAI(
         `- Single thesis: ${bp.thesis}`,
         bp.beats.length ? `- Narrative beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
-        'QUALITY OVER QUANTITY (BRIEF, SHARP, SIMPLE ENGLISH):',
-        `- Write ${pool.length >= 120 ? '3 to 4' : '2 to 3'} tight, punchy paragraphs (3–5 short, simple sentences each — **220 to 380 words total**). No padding, no repeating yourself!`,
-        '- Every paragraph should hit a real moment, show a real pattern across dates (silence, shift in effort, joke vs. real feeling, handles/side people), and end with one clean punchline.',
-        '- Weave **1 to 3 short verbatim `bubbles` stacks** (1–4 consecutive lines each) right after the sentence that sets them up.',
-        '- End on one crisp line that sticks with the reader (never "In conclusion").',
+        'FULL DEPTH, NO SHORT SUMMARY (SIMPLE, EVERYDAY ENGLISH):',
+        `- Do NOT cap yourself short or summarize! Take all the space the real moments deserve — write ${pool.length >= 120 ? '5 to 8' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **650 to 1,200 words** when the chat has rich material, and stay honest with zero fluff on tiny chats).`,
+        '- Stay on each real moment long enough to tell what actually happened, connect patterns across different dates (silence, shift in effort, joke vs. real feeling, handles/side people), and land one strong punchline.',
+        '- Weave **2 to 4 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the sentence that sets them up.',
+        '- End on one clear line that sticks with the reader (never "In conclusion").',
         '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
         '',
         'Return ONLY valid JSON matching this exact schema:',
         '{',
         '  "summary": "1 simple sentence noting what this chapter covered (for continuity with the next chapter)",',
         '  "blocks": [',
-        '    {"type":"p","text":"rich 3-5 sentence paragraph in simple everyday English with **bold** punchlines and *italics*..."},',
+        '    {"type":"p","text":"full 4-7 sentence paragraph in simple everyday English with **bold** punchlines and *italics*..."},',
         '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
         '  ]',
         '}',

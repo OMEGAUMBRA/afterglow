@@ -29,7 +29,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=201';
+} from './ai-engine.js?v=204';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -5059,13 +5059,21 @@ function renderVerdict() {
     caveat: 'Playful reading based on your chat.',
   };
   const vo = s.meta?.aiExtras?.verdict_override;
+  const aiReceipts = Array.isArray(s.meta?.mirrorAiReport?.receipts)
+    ? s.meta.mirrorAiReport.receipts.filter((r) => r?.quote).slice(0, 4).map((r) => ({
+        date: r.date || '',
+        quote: r.quote,
+        note: r.note || r.label || '',
+      }))
+    : [];
   const v = vo?.title ? {
     ...baseV,
     title: vo.title,
     tagline: vo.tagline || baseV.tagline,
     traits: Array.isArray(vo.traits) && vo.traits.length ? vo.traits : baseV.traits,
+    evidence: aiReceipts.length ? aiReceipts : baseV.evidence,
     caveat: vo.caveat || baseV.caveat,
-  } : baseV;
+  } : (aiReceipts.length ? { ...baseV, evidence: aiReceipts } : baseV);
 
   const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
   const catLabel = s.meta?.inferredLabel || categoryLabels[v.category] || 'Chat Match';
@@ -5143,8 +5151,8 @@ function renderVerdict() {
               ${v.evidence.map((e, i) => `
                 <div class="verdict-receipt">
                   <span class="receipt-idx">${String(i + 1).padStart(2, '0')}</span>
-                  <button type="button" class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>
-                  <span>“${esc(e.quote)}”</span>
+                  ${e.date ? `<button type="button" class="date-chip" data-jump="${esc(e.date)}">${esc(e.date)}</button>` : ''}
+                  <span>“${esc(e.quote)}”${e.note ? `<small style="display:block;opacity:.68;margin-top:3px;font-size:12px">${esc(e.note)}</small>` : ''}</span>
                 </div>
               `).join('')}
             </div>
