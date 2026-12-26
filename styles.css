@@ -1590,16 +1590,31 @@ button.stat-card:active { transform: translate3d(0, -1px, 0) scale(0.985); }
   gap: 10px;
   padding: 7px 16px 7px 7px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-solid) 90%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  box-shadow: 0 2px 8px -2px rgba(0, 0, 0, 0.08), 0 10px 24px -14px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  background: color-mix(in srgb, var(--surface-solid) 94%, var(--accent) 6%);
+  border: 1.5px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+  box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--accent) 26%, transparent), 0 10px 24px -14px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.8);
   color: var(--text);
   cursor: pointer;
   transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
+[data-theme="anime"] .ripcord-wrap {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, #fff0f7 100%);
+  border-color: rgba(236, 72, 153, 0.36);
+  box-shadow: 0 4px 14px -4px rgba(236, 72, 153, 0.26), 0 1px 0 rgba(255, 255, 255, 0.95) inset;
+}
+[data-theme="anime"] .ripcord-emblem {
+  background: linear-gradient(145deg, #f472b6 0%, #ec4899 100%);
+  color: #ffffff;
+  box-shadow: 0 4px 12px -3px rgba(236, 72, 153, 0.48);
+}
+[data-theme="bubblegum"] .ripcord-wrap {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(29, 29, 31, 0.16);
+  box-shadow: 0 4px 14px -6px rgba(29, 29, 31, 0.18), 0 1px 0 rgba(255, 255, 255, 0.9) inset;
+}
 [data-theme="cafe"] .ripcord-wrap {
-  background: rgba(255, 255, 255, 0.075);
-  border-color: rgba(246, 226, 204, 0.22);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(246, 226, 204, 0.24);
   box-shadow: 0 6px 20px -10px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .ripcord-wrap:hover:not(:disabled) {
@@ -4622,7 +4637,7 @@ button.stat-card:focus-visible,
     font: 700 14px/1.4 var(--font-body); cursor: pointer;
   }
   .mobile-read-days { background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); }
-  .mobile-surprise {
+  .mobile-timeline-actions button.mobile-surprise {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4630,21 +4645,36 @@ button.stat-card:focus-visible,
     padding: 0 18px 0 14px;
     min-height: 44px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--surface-solid) 92%, transparent);
+    background: color-mix(in srgb, var(--surface-solid) 94%, var(--accent) 6%);
     color: var(--text);
-    border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
-    box-shadow: 0 2px 10px -2px rgba(0, 0, 0, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    border: 1.5px solid color-mix(in srgb, var(--accent) 34%, var(--border));
+    box-shadow: 0 3px 12px -4px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.72);
     font: 650 13.5px/1 var(--font-body);
     letter-spacing: -0.012em;
-    transition: transform 0.16s ease, border-color 0.16s ease;
+    transition: transform 0.16s ease, border-color 0.16s ease, background-color 0.16s ease;
+    -webkit-tap-highlight-color: transparent;
   }
-  [data-theme="cafe"] .mobile-surprise {
-    background: rgba(255, 255, 255, 0.09);
-    border-color: rgba(246, 226, 204, 0.24);
-    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  [data-theme="anime"] .mobile-timeline-actions button.mobile-surprise {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, #fff0f7 100%);
+    border-color: rgba(236, 72, 153, 0.38);
+    box-shadow: 0 4px 14px -4px rgba(236, 72, 153, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    color: #2d1b2e;
   }
-  .mobile-surprise:active:not(:disabled) { transform: scale(0.97); }
-  .mobile-surprise .surprise-mark { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+  [data-theme="bubblegum"] .mobile-timeline-actions button.mobile-surprise {
+    background: rgba(255, 255, 255, 0.96);
+    border-color: rgba(29, 29, 31, 0.16);
+    box-shadow: 0 4px 12px -4px rgba(29, 29, 31, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  [data-theme="cafe"] .mobile-timeline-actions button.mobile-surprise {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(246, 226, 204, 0.28);
+    box-shadow: 0 6px 18px -8px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    color: #f6e2cc;
+  }
+  .mobile-timeline-actions button.mobile-surprise:active:not(:disabled) { transform: scale(0.97); }
+  .mobile-timeline-actions button.mobile-surprise:disabled { opacity: 0.72; }
+  .mobile-timeline-actions button.mobile-surprise .surprise-mark { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
+  [data-theme="cafe"] .mobile-timeline-actions button.mobile-surprise .surprise-mark { color: #f0a96b; }
   .mobile-mode-picker summary { color: var(--muted); }
   .mobile-mode-picker .mode-strip { padding: 2px 0 8px; }
   .mobile-mode-picker .mode-pill { min-height: 44px; }
@@ -13914,14 +13944,14 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
 .ag-bg-dragon {
   --p-x: 4.5vw;
   --p-y: 72vh;
-  --p-w: 42px;
-  --p-h: 186px;
+  --p-w: 44px;
+  --p-h: 196px;
   --d-w: clamp(138px, 14vw, 198px);
-  --d-cycle: 44s;
+  --d-cycle: 72s;
   --portal-a: #ec4899;
-  --portal-b: #8b5cf6;
-  --portal-c: #ffffff;
-  --portal-deep: #2b133d;
+  --portal-b: #a855f7;
+  --portal-c: #fff5fa;
+  --portal-deep: #240c36;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -13951,11 +13981,11 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   height: 320px;
   overflow: hidden;
   pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0px, #000 18px, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0px, #000 18px, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0px, #000 34px, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0px, #000 34px, #000 calc(100% - 34px), transparent 100%);
 }
 
-/* Premium Elliptical Portals */
+/* Soft, Layered Energy Portals */
 .ag-portal {
   position: absolute;
   top: var(--p-y);
@@ -13965,104 +13995,102 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   margin-left: calc(var(--p-w) * -0.5);
   pointer-events: none;
   opacity: 0;
-  transform: scale(0.08, 0.16);
+  transform: scale(0.06, 0.14);
   transform-origin: center center;
   will-change: transform, opacity;
 }
 .ag-portal-l {
   left: var(--p-x);
-  animation: agPortalLeft var(--d-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  animation-delay: -4.8s;
+  animation: agPortalLeft var(--d-cycle) linear infinite;
 }
 .ag-portal-r {
   left: calc(100% - var(--p-x));
-  animation: agPortalRight var(--d-cycle) cubic-bezier(0.22, 1, 0.36, 1) infinite;
-  animation-delay: -4.8s;
+  animation: agPortalRight var(--d-cycle) linear infinite;
 }
 .ag-portal-glow {
   position: absolute;
-  inset: -42px -40px;
+  inset: -52px -46px;
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    color-mix(in srgb, var(--portal-a) 36%, transparent) 0%,
-    color-mix(in srgb, var(--portal-b) 20%, transparent) 44%,
+    color-mix(in srgb, var(--portal-a) 42%, transparent) 0%,
+    color-mix(in srgb, var(--portal-b) 22%, transparent) 42%,
     transparent 74%
   );
-  opacity: 0.92;
+  filter: blur(8px);
+  opacity: 0.9;
 }
 .ag-portal-core {
   position: absolute;
   inset: 2px;
   border-radius: 50%;
   background:
-    radial-gradient(ellipse 68% 80% at 50% 50%,
-      color-mix(in srgb, var(--portal-c) 95%, transparent) 0%,
-      color-mix(in srgb, var(--portal-a) 72%, var(--portal-b)) 34%,
-      var(--portal-deep) 86%);
+    radial-gradient(ellipse 62% 76% at 50% 50%,
+      color-mix(in srgb, var(--portal-c) 90%, transparent) 0%,
+      color-mix(in srgb, var(--portal-a) 68%, var(--portal-b)) 42%,
+      var(--portal-deep) 88%);
   box-shadow:
-    inset 0 0 16px color-mix(in srgb, var(--portal-c) 70%, transparent),
-    0 0 24px -4px color-mix(in srgb, var(--portal-a) 62%, transparent),
-    0 0 0 1px rgba(255, 255, 255, 0.65);
+    inset 0 0 22px color-mix(in srgb, var(--portal-c) 60%, transparent),
+    0 0 28px -2px color-mix(in srgb, var(--portal-a) 58%, transparent),
+    0 0 54px -10px color-mix(in srgb, var(--portal-b) 48%, transparent);
+  filter: blur(0.4px);
 }
 .ag-portal-ring {
   position: absolute;
-  inset: -3px;
+  inset: -4px;
   border-radius: 50%;
   padding: 2.5px;
   background: conic-gradient(
     from 0deg,
-    var(--portal-a),
-    var(--portal-c),
-    var(--portal-b),
-    var(--portal-c),
-    var(--portal-a)
+    transparent 0deg,
+    var(--portal-a) 55deg,
+    var(--portal-c) 95deg,
+    var(--portal-b) 150deg,
+    transparent 195deg,
+    var(--portal-a) 250deg,
+    var(--portal-c) 295deg,
+    var(--portal-b) 340deg,
+    transparent 360deg
   );
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
           mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
           mask-composite: exclude;
-  box-shadow: 0 0 16px color-mix(in srgb, var(--portal-a) 52%, transparent);
-  animation: agPortalSpin 4.6s linear infinite;
+  opacity: 0.92;
+  animation: agPortalSpin 7s linear infinite;
 }
 .ag-portal::before {
   content: "";
   position: absolute;
-  inset: -9px -8px;
+  inset: -12px -10px;
   border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--portal-a) 42%, rgba(255, 255, 255, 0.55));
-  opacity: 0.72;
+  border: 1px solid color-mix(in srgb, var(--portal-a) 32%, transparent);
+  filter: blur(1px);
+  opacity: 0.65;
   pointer-events: none;
 }
 
 @keyframes agPortalSpin {
-  from { filter: hue-rotate(0deg); opacity: 0.92; }
-  50%  { filter: hue-rotate(18deg); opacity: 1; }
-  to   { filter: hue-rotate(0deg); opacity: 0.92; }
+  0%   { opacity: 0.8; transform: scale(1); }
+  50%  { opacity: 1; transform: scale(1.03); }
+  100% { opacity: 0.8; transform: scale(1); }
 }
 
-/* Slow, unhurried portal bloom/close choreography (44s cycle) */
+/* Exact linear portal bloom/close strictly synced to dragon exit & entry (72s cycle) */
 @keyframes agPortalLeft {
-  0%, 100% { opacity: 0; transform: scale(0.08, 0.14); }
-  2%       { opacity: 0.95; transform: scale(1.06, 1.03); }
-  5%, 12%  { opacity: 1; transform: scale(1, 1); }
-  17%, 79% { opacity: 0; transform: scale(0.08, 0.14); }
-  82%      { opacity: 0.95; transform: scale(1.06, 1.03); }
-  85%, 90% { opacity: 1; transform: scale(1, 1); }
-  94%      { opacity: 0; transform: scale(0.08, 0.14); }
+  0%, 100% { opacity: 0; transform: scale(0.06, 0.14); }
+  2.2%     { opacity: 0.96; transform: scale(1.04, 1.02); }
+  3%, 12%  { opacity: 1; transform: scale(1, 1); }
+  15%, 99% { opacity: 0; transform: scale(0.06, 0.14); }
 }
 @keyframes agPortalRight {
-  0%, 29%  { opacity: 0; transform: scale(0.08, 0.14); }
-  32%      { opacity: 0.95; transform: scale(1.06, 1.03); }
-  35%, 41% { opacity: 1; transform: scale(1, 1); }
-  45%, 48% { opacity: 0; transform: scale(0.08, 0.14); }
-  52%      { opacity: 0.95; transform: scale(1.06, 1.03); }
-  55%, 62% { opacity: 1; transform: scale(1, 1); }
-  67%      { opacity: 0; transform: scale(0.08, 0.14); }
-  100%     { opacity: 0; transform: scale(0.08, 0.14); }
+  0%, 24.5% { opacity: 0; transform: scale(0.06, 0.14); }
+  26.8%     { opacity: 0.96; transform: scale(1.04, 1.02); }
+  28%, 39%  { opacity: 1; transform: scale(1, 1); }
+  42%, 100% { opacity: 0; transform: scale(0.06, 0.14); }
 }
 
-/* Slow, graceful dragon glide strictly inside the lower corridor (never touches hero heading) */
+/* Slow, occasional dragon glide strictly inside the lower corridor */
 .ag-bg-dragon-roam {
   position: absolute;
   left: 0;
@@ -14074,7 +14102,6 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
   will-change: transform, opacity;
   opacity: 0;
   animation: agDragonPortalGlide var(--d-cycle) linear infinite;
-  animation-delay: -4.8s;
 }
 .ag-bg-dragon-roam img {
   display: block;
@@ -14088,58 +14115,37 @@ body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
 }
 
 @keyframes agDragonPortalGlide {
-  /* Pass 1: Emerge from Portal L -> glide slowly RIGHT into Portal R (100% cqw = corridor width) */
+  /* Wait hidden until Portal L is fully open */
   0%, 3% {
     opacity: 0;
-    transform: translate3d(calc(var(--d-w) * -1.05), 4px, 0) scaleX(-1) rotate(-2deg);
+    transform: translate3d(calc(var(--d-w) * -1.08), 0px, 0) scaleX(-1) rotate(0deg);
   }
+  /* Emerge straight out of Portal L mouth */
   5% {
-    opacity: 0.72;
-    transform: translate3d(calc(var(--d-w) * -0.78), 2px, 0) scaleX(-1) rotate(-2deg);
+    opacity: 0.88;
+    transform: translate3d(calc(var(--d-w) * -0.68), 0px, 0) scaleX(-1) rotate(0deg);
   }
-  15% {
-    opacity: 0.78;
-    transform: translate3d(22cqw, -22px, 0) scaleX(-1) rotate(-3deg);
+  11% {
+    opacity: 0.92;
+    transform: translate3d(14cqw, -6px, 0) scaleX(-1) rotate(-1.5deg);
   }
-  26% {
-    opacity: 0.78;
-    transform: translate3d(58cqw, 16px, 0) scaleX(-1) rotate(2.5deg);
+  /* Slow, calm glide across the lower sky */
+  19% {
+    opacity: 0.92;
+    transform: translate3d(42cqw, -18px, 0) scaleX(-1) rotate(-1deg);
   }
-  37% {
-    opacity: 0.72;
-    transform: translate3d(calc(100cqw - var(--d-w) * 0.22), -4px, 0) scaleX(-1) rotate(-1deg);
+  28% {
+    opacity: 0.92;
+    transform: translate3d(70cqw, 8px, 0) scaleX(-1) rotate(1.5deg);
   }
-  40% {
+  /* Align and slip straight into open Portal R mouth */
+  35% {
+    opacity: 0.88;
+    transform: translate3d(calc(100cqw - var(--d-w) * 0.34), 0px, 0) scaleX(-1) rotate(0deg);
+  }
+  38.5%, 100% {
     opacity: 0;
-    transform: translate3d(calc(100cqw + 24px), 0px, 0) scaleX(-1) rotate(0deg);
-  }
-
-  /* Rest between passes while portals are sealed */
-  41%, 52% {
-    opacity: 0;
-    transform: translate3d(calc(100cqw + 24px), 0px, 0) scaleX(1) rotate(0deg);
-  }
-
-  /* Pass 2: Emerge from Portal R -> glide slowly LEFT into Portal L */
-  54% {
-    opacity: 0.72;
-    transform: translate3d(calc(100cqw - var(--d-w) * 0.22), 4px, 0) scaleX(1) rotate(2deg);
-  }
-  65% {
-    opacity: 0.78;
-    transform: translate3d(58cqw, -20px, 0) scaleX(1) rotate(2.5deg);
-  }
-  76% {
-    opacity: 0.78;
-    transform: translate3d(22cqw, 18px, 0) scaleX(1) rotate(-2.5deg);
-  }
-  87% {
-    opacity: 0.72;
-    transform: translate3d(calc(var(--d-w) * -0.78), 2px, 0) scaleX(1) rotate(1deg);
-  }
-  90%, 100% {
-    opacity: 0;
-    transform: translate3d(calc(var(--d-w) * -1.05), 0px, 0) scaleX(1) rotate(0deg);
+    transform: translate3d(calc(100cqw + 20px), 0px, 0) scaleX(-1) rotate(0deg);
   }
 }
 
