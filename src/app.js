@@ -1343,10 +1343,87 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     state.scanState.status = 'Report ready.';
     updateScanDom();
     await new Promise((r) => setTimeout(r, 260));
+    if (persist && rawMsgs.length >= 4 && state.engine !== 'local' && (state.workerUrl || state.geminiKey)) {
+      queueMicrotask(() => { autoEnrichUploadedArchive(rawMsgs, effectiveMode); });
+    }
   } finally {
     state.parsingBusy = false;
     state.scanState = null;
     render();
+  }
+}
+
+/* ---------- Automatic Background AI Pass (runs on every uploaded chat) ---------- */
+async function autoEnrichUploadedArchive(rawMsgs, effectiveMode) {
+  if (!state.skeleton || state.mirrorBusy || state.aiBusy || !rawMsgs?.length) return;
+  if (state.engine === 'local' || (!state.workerUrl && !state.geminiKey)) return;
+  const eng = state.engine || 'auto';
+  const ac = new AbortController();
+  state.mirrorAbort = ac;
+  state.mirrorBusy = true;
+  state.mirrorStatus = 'Enhancing reading with AI…';
+  if (state.tab === 'story') render();
+  try {
+    let changed = false;
+    // 1) Recover placeholder names like "Instagram user" automatically via AI
+    if (isInstagramPlaceholder(state.skeleton?.meta?.partnerName) || isInstagramPlaceholder(state.skeleton?.meta?.youName)) {
+      const found = await inferMissingNamesWithAI(state.skeleton, rawMsgs, {
+        engine: eng,
+        workerUrl: state.workerUrl,
+        geminiKey: state.geminiKey,
+        signal: ac.signal,
+      }).catch(() => null);
+      if (found?.newName) {
+        const { oldName, newName, role } = found;
+        if (role === 'partner') state.skeleton.meta.partnerName = newName;
+        else state.skeleton.meta.youName = newName;
+        for (const m of rawMsgs) { if (m && m.sender === oldName) m.sender = newName; }
+        for (const d of state.skeleton.days || []) {
+          if (typeof d.digest === 'string') d.digest = d.digest.replaceAll(oldName, newName);
+          if (typeof d.reading === 'string') d.reading = d.reading.replaceAll(oldName, newName);
+          if (typeof d.you_text === 'string') d.you_text = d.you_text.replaceAll(oldName, newName);
+          if (typeof d.partner_text === 'string') d.partner_text = d.partner_text.replaceAll(oldName, newName);
+        }
+        if (Array.isArray(state.skeleton.story?.speakers)) {
+          for (const sp of state.skeleton.story.speakers) {
+            if (sp.name === oldName) sp.name = newName;
+          }
+        }
+        changed = true;
+      }
+    }
+    // 2) Run quote-verified Deep AI Mirror automatically (reads Hinglish & real context)
+    if (!state.skeleton.meta?.mirrorAiReport || state.skeleton.meta.mirrorAiReport.mode !== effectiveMode) {
+      const aiReport = await generateMirrorReportAI(
+        rawMsgs,
+        state.skeleton.days || [],
+        { ...state.skeleton.meta, mode: effectiveMode },
+        {
+          voice: state.mirrorVoice || 'mirror',
+          extraContext: state.skeleton.meta.mirrorContext || '',
+          engine: eng,
+          workerUrl: state.workerUrl,
+          geminiKey: state.geminiKey,
+          signal: ac.signal,
+        },
+      );
+      if (state.skeleton?.meta && aiReport) {
+        state.skeleton.meta.mirrorAiReport = aiReport;
+        state.mirrorStatus = `AI Mirror ready · ${aiReport.quoteAudit?.verified || 0}/${aiReport.quoteAudit?.total || 0} quotes verified.`;
+        changed = true;
+      }
+    }
+    if (changed) {
+      state.cachedReportKey = '';
+      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+    }
+  } catch (err) {
+    // Graceful fallback: keep the local report intact without interrupting the user
+    state.mirrorStatus = err?.name === 'AbortError' ? 'AI pass cancelled.' : '';
+  } finally {
+    state.mirrorBusy = false;
+    if (state.mirrorAbort === ac) state.mirrorAbort = null;
+    if (state.tab === 'story') render();
   }
 }
 
