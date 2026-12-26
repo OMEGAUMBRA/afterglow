@@ -1323,15 +1323,17 @@ function renderMuseDrawer() {
 }
 
 const CHAT_TYPE_CARDS = [
-  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', alt: 'Couple propped up in bed reacting playfully to a text message' },
-  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', alt: 'Friends laughing together on a sofa with pizza and a phone' },
-  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', alt: 'Split memory of a happy couple and someone alone scrolling at night' },
-  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', bg: '#8fa284', alt: 'Family gathered around a dinner table laughing at a phone' },
-  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', bg: '#f6bfa0', alt: 'Two people at separate café tables blushing over their phones' },
-  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', bg: '#2f3f58', alt: 'Two people in separate beds under a giant question mark texting' },
-  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', bg: '#95dfad', alt: 'Two best friends in pajamas laughing hard under fairy lights' },
-  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', bg: '#6f91a6', alt: 'Day and night split bedrooms connected by a paper airplane' },
-  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', bg: '#bcc6c9', alt: 'Three coworkers peeking anxiously at a phone across desks' },
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
+  { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
+  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
+  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', bg: '#8fa284', fx: ['🏡', '💛', '✨'], alt: 'Family gathered around a dinner table laughing at a phone' },
+  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', bg: '#f6bfa0', fx: ['✨', '💓', '🌸'], alt: 'Two people at separate café tables blushing over their phones' },
+  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', bg: '#2f3f58', fx: ['❓', '💬', '✨'], alt: 'Two people in separate beds under a giant question mark texting' },
+  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', bg: '#95dfad', fx: ['✨', '🤣', '🎉'], alt: 'Two best friends in pajamas laughing hard under fairy lights' },
+  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', bg: '#6f91a6', fx: ['✈️', '🌙', '💫'], alt: 'Day and night split bedrooms connected by a paper airplane' },
+  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', bg: '#bcc6c9', fx: ['💬', '📌', '⚡'], alt: 'Three coworkers peeking anxiously at a phone across desks' },
 ];
 
 function renderChatTryCarousel() {
@@ -1341,10 +1343,14 @@ function renderChatTryCarousel() {
       <div class="chat-try-stage">
         <div class="chat-try-viewport" id="chat-try-viewport" tabindex="0" role="region" aria-roledescription="carousel" aria-label="Chat type ideas">
           <div class="chat-try-track" id="chat-try-track">
-            ${CHAT_TYPE_CARDS.map((c) => `
-              <button type="button" class="chat-try-card" data-chat-type="${c.id}" style="--card-bg:${c.bg}" aria-label="${esc(c.label)} — upload this chat">
+            ${CHAT_TYPE_CARDS.map((c, idx) => `
+              <button type="button" class="chat-try-card" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
                 <img src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
-                <span class="chat-try-pill"><span aria-hidden="true">${c.emoji}</span><span>${esc(c.label)}</span></span>
+                <span class="chat-try-fx" aria-hidden="true">
+                  ${(c.fx || []).map((em, fi) => `<span class="ct-float ct-f${fi}">${em}</span>`).join('')}
+                </span>
+                <span class="chat-try-sheen" aria-hidden="true"></span>
+                <span class="chat-try-pill"><span class="ct-pill-emo" aria-hidden="true">${c.emoji}</span><span>${esc(c.label)}</span></span>
               </button>
             `).join('')}
           </div>

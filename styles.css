@@ -6589,6 +6589,102 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   cursor: default;
   box-shadow: none;
 }
+
+/* v165 — Live ambient motion for "Not sure which chat to try?" cards */
+.chat-try-card img {
+  transform-origin: 50% 58%;
+  animation: ctKenBurns 11s ease-in-out infinite alternate;
+  animation-delay: calc(var(--ct-i, 0) * -1.7s);
+  will-change: transform;
+}
+.chat-try-card:nth-child(even) img {
+  animation-name: ctKenBurnsAlt;
+  animation-duration: 13s;
+}
+@keyframes ctKenBurns {
+  0%   { transform: scale(1.02) translate3d(-1.2%, 0.4%, 0); }
+  100% { transform: scale(1.085) translate3d(1.2%, -0.8%, 0); }
+}
+@keyframes ctKenBurnsAlt {
+  0%   { transform: scale(1.08) translate3d(1%, -0.6%, 0); }
+  100% { transform: scale(1.02) translate3d(-1.2%, 0.6%, 0); }
+}
+
+.chat-try-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 2;
+}
+.ct-float {
+  position: absolute;
+  font-size: 18px;
+  line-height: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.2));
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: ctFloatUp 5.4s ease-in-out infinite;
+}
+.ct-f0 { right: 16px; top: 34px; font-size: 19px; animation-delay: calc(var(--ct-i, 0) * -0.9s); }
+.ct-f1 { right: 48px; top: 52px; font-size: 14px; animation-duration: 6.2s; animation-delay: calc(var(--ct-i, 0) * -0.9s - 1.8s); }
+.ct-f2 { left: 22px;  top: 28px; font-size: 15px; animation-duration: 5.8s; animation-delay: calc(var(--ct-i, 0) * -0.9s - 3.1s); }
+
+@keyframes ctFloatUp {
+  0%   { opacity: 0;    transform: translate3d(0, 14px, 0) scale(0.68) rotate(-8deg); }
+  18%  { opacity: 0.88; transform: translate3d(3px, 2px, 0) scale(1) rotate(4deg); }
+  58%  { opacity: 0.72; transform: translate3d(-4px, -16px, 0) scale(1.06) rotate(-5deg); }
+  88%, 100% { opacity: 0; transform: translate3d(2px, -30px, 0) scale(0.75) rotate(8deg); }
+}
+
+.chat-try-sheen {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  overflow: hidden;
+}
+.chat-try-sheen::after {
+  content: '';
+  position: absolute;
+  top: -20%; bottom: -20%; left: -40%;
+  width: 34%;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.24) 50%, transparent 100%);
+  transform: skewX(-20deg) translate3d(-120%, 0, 0);
+  animation: ctSheenGlide 7.8s cubic-bezier(.4, 0, .2, 1) infinite;
+  animation-delay: calc(var(--ct-i, 0) * -1.4s);
+}
+@keyframes ctSheenGlide {
+  0%        { transform: skewX(-20deg) translate3d(-120%, 0, 0); }
+  32%, 100% { transform: skewX(-20deg) translate3d(440%, 0, 0); }
+}
+
+.ct-pill-emo {
+  display: inline-block;
+  transform-origin: center 70%;
+  animation: ctEmoBob 3.2s ease-in-out infinite;
+  animation-delay: calc(var(--ct-i, 0) * -0.45s);
+}
+@keyframes ctEmoBob {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg) scale(1); }
+  50%      { transform: translate3d(0, -1.5px, 0) rotate(-6deg) scale(1.09); }
+}
+
+.chat-try-pill { z-index: 3; }
+
+@media (hover: hover) and (pointer: fine) {
+  .chat-try-card:hover .ct-float { animation-duration: 3.4s; }
+  .chat-try-card:hover .ct-pill-emo { transform: scale(1.18) rotate(-8deg); animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-try-card img,
+  .ct-float,
+  .chat-try-sheen::after,
+  .ct-pill-emo {
+    animation: none !important;
+  }
+  .ct-float { opacity: 0; }
+}
 [data-theme="cafe"] .chat-try-arrow:disabled {
   opacity: 0.44;
   color: var(--muted);
