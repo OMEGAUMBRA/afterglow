@@ -215,8 +215,48 @@ function themeStickerIcon(themeId) {
 
 function renderAmbientStickers(themeId) {
   if (!ambientStickersEl) return;
-  const list = THEME_SIDE_STICKERS[themeId] || THEME_SIDE_STICKERS.anime;
-  ambientStickersEl.innerHTML = list.map((s, i) => `<span class="amb-stk as-${i + 1}" aria-hidden="true">${s}</span>`).join('');
+  const sideSets = {
+    anime: [
+      { code: '1f344', motion: 'stk-bob' },     // retro red mushroom (Mario vibe!)
+      { code: '1f338', motion: 'stk-bob' },     // sakura blossom
+      { code: '1f47e', motion: 'stk-bob' },     // pixel arcade invader
+      { code: '1f31f', motion: 'stk-flicker' }, // super star
+      { code: '1f331', motion: 'stk-bob' },     // sprouting plant
+      { code: '1f98a', motion: 'stk-wobble' },  // fox
+    ],
+    bubblegum: [
+      { code: '1f344', motion: 'stk-bob' },     // retro red mushroom
+      { code: '1f47e', motion: 'stk-bob' },     // pixel arcade invader
+      { code: '1fa77', motion: 'stk-beat' },    // pink heart
+      { code: '1f31f', motion: 'stk-flicker' }, // super star
+      { code: '1f388', motion: 'stk-bob' },     // balloon
+      { code: '1f984', motion: 'stk-bob' },     // unicorn
+    ],
+    cafe: [
+      { code: '1f344', motion: 'stk-bob' },     // retro red mushroom
+      { code: '2615',  motion: 'stk-wobble' },  // hot coffee
+      { code: '1fa90', motion: 'stk-spin-slow' }, // ringed planet
+      { code: '1f47e', motion: 'stk-bob' },     // pixel arcade invader
+      { code: '1f989', motion: 'stk-bob' },     // night owl
+      { code: '1f331', motion: 'stk-bob' },     // sprouting plant
+    ],
+  };
+  const list = sideSets[themeId] || sideSets.anime;
+  ambientStickersEl.innerHTML = list.map((it, i) => `<span class="amb-stk amb-stk-live as-${i + 1}" aria-hidden="true"><img class="vc-stk-img ${it.motion}" src="${esc(notoAnim(it.code))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('');
+}
+
+function renderFrontPageFunStickers() {
+  const picks = [
+    { code: '1f344', motion: 'stk-bob',     cls: 'fp-stk-1' }, // mushroom (power-up vibe!)
+    { code: '1f47e', motion: 'stk-bob',     cls: 'fp-stk-2' }, // pixel arcade monster
+    { code: '1f31f', motion: 'stk-flicker', cls: 'fp-stk-3' }, // super star
+    { code: '1f331', motion: 'stk-bob',     cls: 'fp-stk-4' }, // sprouting plant
+    { code: '1f98b', motion: 'stk-bob',     cls: 'fp-stk-5' }, // butterfly
+    { code: '1f409', motion: 'stk-flicker', cls: 'fp-stk-6' }, // dragon
+    { code: '1f9cb', motion: 'stk-wobble',  cls: 'fp-stk-7' }, // boba
+    { code: '1fa90', motion: 'stk-spin-slow', cls: 'fp-stk-8' }, // ringed planet
+  ];
+  return `<div class="ag-front-stickers" aria-hidden="true">${picks.map((p) => `<span class="fp-stk ${p.cls}"><img class="vc-stk-img ${p.motion}" src="${esc(notoAnim(p.code))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('')}</div>`;
 }
 
 function moodIconSvg(vId) {
@@ -2581,7 +2621,7 @@ function renderSetupWizard() {
   } else {
     bodyHtml = `
       <h2 class="ag-wiz-title">How should Afterglow read it?</h2>
-      <p class="ag-wiz-sub">Pick the lens you care about most — everything stays private on this device.</p>
+      <p class="ag-wiz-sub">Pick the lens you care about most — no sign-up, no server uploads.</p>
       <div class="ag-wiz-focus-grid">
         ${SETUP_FOCUS_OPTIONS.map((f, i) => `
           <button type="button" class="ag-wiz-focus ${wiz.focus === f.id ? 'is-selected' : ''}" data-wiz-focus="${f.id}" style="--oi:${i}">
@@ -2913,7 +2953,7 @@ function buildLensPreviewRows(msgs = []) {
     { sender: 'You', time: '00:02', text: 'Mapping silences, replies, and who starts', side: 'b' },
     { sender: 'Afterglow', time: '00:03', text: 'Checking late-night shifts and bursts', side: 'a' },
     { sender: 'You', time: '00:04', text: 'Catching inside words and rituals…', side: 'b' },
-    { sender: 'Afterglow', time: '00:05', text: 'Everything stays right on this device.', side: 'a' },
+    { sender: 'Afterglow', time: '00:05', text: 'No sign-up, no server uploads.', side: 'a' },
     { sender: 'You', time: '00:06', text: 'Building your deep story report…', side: 'b' },
   ];
   const base = previews.length >= 4 ? previews : fallback;
@@ -3086,6 +3126,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     shouldBootLanding ? ` data-pn-rise="load" style="--pn-d:${delay}s;--pn-y:${y};--pn-dur:${dur};--pn-s:${scale}"` : '';
   appEl.innerHTML = `
     <div class="landing-grid${bootCls}">
+      ${renderFrontPageFunStickers()}
       <section class="hero">
         <div class="hero-title-wrap">
           <button type="button" class="splash-tag" id="hero-splash" title="Click for another fact"${pnRise(0, '12px', '0.8s')}>

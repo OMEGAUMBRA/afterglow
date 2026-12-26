@@ -13684,6 +13684,60 @@ body.ag-tab-hidden .br-chapter-sticker {
   }
 }
 
+/* v238 — Fun retro-gaming & nature live animated stickers on the Front Page */
+.amb-stk-live {
+  opacity: 0.72 !important;
+  width: 48px !important;
+  height: 48px !important;
+}
+[data-theme="bubblegum"] .amb-stk-live,
+[data-theme="cafe"] .amb-stk-live {
+  opacity: 0.72 !important;
+}
+.amb-stk-live img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.landing-grid { position: relative; }
+.landing-grid > :not(.ag-front-stickers) { position: relative; z-index: 1; }
+.ag-front-stickers {
+  position: absolute;
+  inset: -10px -18px 0 -18px;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+  contain: layout style paint;
+}
+.fp-stk {
+  position: absolute;
+  display: inline-flex;
+  pointer-events: none;
+  user-select: none;
+  animation: agAmbEnter 700ms cubic-bezier(0.22, 1, 0.36, 1) both, vcFloat 6.2s ease-in-out infinite;
+}
+.fp-stk-1 { left: 6px;   top: 8px;    width: 48px; height: 48px; --rot: -10deg; opacity: 0.86; animation-delay: 0ms, 0s; }
+.fp-stk-2 { right: 12px; top: 14px;   width: 46px; height: 46px; --rot: 10deg;  opacity: 0.84; animation-delay: 100ms, 0.7s; }
+.fp-stk-3 { left: 46%;   top: 0px;    width: 40px; height: 40px; --rot: -6deg;  opacity: 0.82; animation-delay: 180ms, 1.3s; }
+.fp-stk-4 { left: 10px;  top: 290px;  width: 46px; height: 46px; --rot: 8deg;   opacity: 0.80; animation-delay: 240ms, 1.9s; }
+.fp-stk-5 { right: 18px; top: 270px;  width: 44px; height: 44px; --rot: -9deg;  opacity: 0.78; animation-delay: 300ms, 2.4s; }
+.fp-stk-6 { right: 44%;  top: 430px;  width: 42px; height: 42px; --rot: 7deg;   opacity: 0.62; animation-delay: 360ms, 2.8s; }
+.fp-stk-7 { left: 4px;   top: 520px;  width: 44px; height: 44px; --rot: -8deg;  opacity: 0.66; animation-delay: 420ms, 1.5s; }
+.fp-stk-8 { right: 10px; top: 530px;  width: 46px; height: 46px; --rot: 11deg;  opacity: 0.68; animation-delay: 480ms, 2.1s; }
+@media (max-width: 780px) {
+  .ag-front-stickers { inset: -4px 0 0 0; }
+  .fp-stk-4, .fp-stk-5, .fp-stk-6, .fp-stk-7 { display: none; }
+  .fp-stk-1 { left: 2px;  top: 2px;   width: 38px; height: 38px; opacity: 0.82; }
+  .fp-stk-2 { right: 4px; top: 6px;   width: 36px; height: 36px; opacity: 0.80; }
+  .fp-stk-3 { left: 44%;  top: -2px;  width: 30px; height: 30px; opacity: 0.76; }
+  .fp-stk-8 { right: 4px; top: 320px; width: 34px; height: 34px; opacity: 0.68; }
+}
+body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
+@media (prefers-reduced-motion: reduce) {
+  .fp-stk { animation: none !important; }
+}
+
 /* Pause living sticker loops when tab is hidden or reduced motion is requested */
 body.ag-tab-hidden .stk-beat,
 body.ag-tab-hidden .stk-bob,
