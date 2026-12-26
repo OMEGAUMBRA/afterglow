@@ -14230,3 +14230,41 @@ body.ag-tab-hidden .br-amb-stk {
   .top-dock { gap: 4px; padding: 5px 6px; }
   .dock-right { gap: 4px; min-width: 0; }
 }
+
+/* =====================================================================
+   120 FPS Compositor & Mobile GPU Guardrails
+   - Avoids heavy multi-pass blur stalls on iOS Safari / Android / laptops
+   - Keeps frosted glass aesthetic while cutting GPU fill-rate cost
+   ===================================================================== */
+.theme-bg {
+  contain: strict;
+  transform: translateZ(0);
+}
+.ag-bg-dragon,
+.ag-portal,
+.ag-bg-dragon-roam {
+  display: none !important;
+  animation: none !important;
+}
+@media (max-width: 768px) {
+  /* Lighter blur radius on mobile preserves frosted glass at smooth 60-120Hz */
+  .top-dock,
+  .mood-hero-banner,
+  .surprise-card,
+  .kpi-cell,
+  .ai-bar,
+  .day-card,
+  .modal-card {
+    -webkit-backdrop-filter: blur(10px) saturate(1.25) !important;
+    backdrop-filter: blur(10px) saturate(1.25) !important;
+  }
+  /* Release unnecessary compositor layers on small screens */
+  .kpi-cell,
+  .tp-chip,
+  .date-chip {
+    will-change: auto !important;
+  }
+  html, body {
+    overscroll-behavior-y: contain;
+  }
+}
