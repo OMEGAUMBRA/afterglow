@@ -11693,8 +11693,8 @@ body.ag-tab-hidden .ag-wiz-bub {
 
 .cube-wall-card .heat-cube[data-tier] {
   color: #ffffff !important;
-  backdrop-filter: blur(12px) saturate(1.25);
-  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 .cube-wall-card .heat-cube[data-tier]::before {
   content: '';
@@ -11843,3 +11843,587 @@ body.ag-tab-hidden .ag-wiz-bub {
   transform: translate3d(120%, 0, 0);
 }
 .days-grid .mini-day:active { transform: translate3d(0, -1px, 0) scale(0.985) !important; }
+
+/* v226: Unified 4px glass-tube border rails — same thickness everywhere with a curved glass cover over the flowing light field */
+:root { --ag-tube-w: 4px; }
+
+/* Horizontal live light tubes (top strips) */
+.mr-section::before,
+.mr-half-card.is-you::before,
+.mr-half-card.is-them::before,
+.mr-turning-card::before,
+.wrapped-stat::before,
+[data-theme="bubblegum"] .wrapped-stat::before,
+.ed-odo-card::before,
+.ed-odo-rail .ed-odo-card::before {
+  height: var(--ag-tube-w) !important;
+  border-radius: 999px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(0, 0, 0, 0.34),
+    0 2px 10px -1px rgba(255, 255, 255, 0.22);
+}
+.mr-section::after,
+.mr-half-card.is-you::after,
+.mr-half-card.is-them::after,
+.mr-turning-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--ag-tube-w);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(255, 255, 255, 0.24) 30%,
+    rgba(255, 255, 255, 0) 56%,
+    rgba(0, 0, 0, 0.26) 100%
+  );
+}
+
+/* Vertical live light tubes (left strips across chat, flags, watch-outs, notes & Verdict quiet truth) */
+.mr-flag-item::before,
+.psych-box::before,
+.chapter-next::before,
+.verdict-quiet-truth::before,
+.view-shell:not([data-view="timeline"]) .day-entry[data-tier]::before {
+  width: var(--ag-tube-w) !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  border-radius: 999px;
+  box-shadow:
+    inset 1px 0 0 rgba(255, 255, 255, 0.74),
+    inset -1px 0 0 rgba(0, 0, 0, 0.28),
+    0 0 0 0.5px rgba(0, 0, 0, 0.34),
+    2px 0 12px -2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.mr-flag-item::after,
+.psych-box::after,
+.chapter-next::after,
+.verdict-quiet-truth::after,
+.view-shell:not([data-view="timeline"]) .day-entry[data-tier]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--ag-tube-w);
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.70) 0%,
+    rgba(255, 255, 255, 0.24) 32%,
+    rgba(255, 255, 255, 0) 56%,
+    rgba(0, 0, 0, 0.28) 100%
+  );
+}
+
+/* Timeline full-perimeter rounded glass tube — uniform 4px all around, seamless flow under a curved glass shell */
+.view-shell[data-view="timeline"] .day-entry[data-tier] {
+  border: 0 !important;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.36),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.24),
+    0 14px 32px -18px rgba(0, 0, 0, 0.45);
+}
+.view-shell[data-view="timeline"] .day-entry[data-tier] > * {
+  position: relative;
+  z-index: 1;
+}
+.view-shell[data-view="timeline"] .day-entry[data-tier]::before {
+  padding: var(--ag-tube-w) !important;
+  opacity: 1 !important;
+  z-index: 2;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.14) 10%, transparent 42%, rgba(255, 255, 255, 0.08) 92%, rgba(0, 0, 0, 0.18) 100%),
+    var(--flow-colors) !important;
+  background-size: 100% 100%, 200% 100% !important;
+  background-repeat: no-repeat, repeat-x !important;
+  animation: agBorderFlowX 7s linear infinite !important;
+  box-shadow: inset 0 1.5px 1px rgba(255, 255, 255, 0.65), inset 0 -1px 1px rgba(0, 0, 0, 0.24);
+}
+.view-shell[data-view="timeline"] .day-entry[data-tier]::after {
+  height: 16px !important;
+  background-size: 200% 100% !important;
+  background-repeat: repeat-x !important;
+  animation: agBorderFlowX 7s linear infinite !important;
+  opacity: 0.24;
+}
+@media (prefers-reduced-motion: reduce) {
+  .view-shell[data-view="timeline"] .day-entry[data-tier]::before,
+  .view-shell[data-view="timeline"] .day-entry[data-tier]::after {
+    animation: none !important;
+  }
+}
+
+/* =====================================================================
+   v225 — Mobile Polish + Apple-Grade Glass Performance + 3D Stickers
+   (Calendar, Setup Wizard & Story Hall of Fame)
+   ===================================================================== */
+
+/* 1. Premium 3D Stamp Tray & Floating Cube Seals */
+.stamp-tray {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  margin: 14px 0 8px;
+  padding: 10px 14px;
+  border-radius: 18px;
+}
+.stamp-tray-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.stamp-tray-lbl {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--muted);
+  margin: 0;
+  white-space: nowrap;
+}
+.stamp-count {
+  margin-left: 0;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  white-space: nowrap;
+}
+.stamp-mode-btn {
+  padding: 4px 11px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--accent-ink, #fff);
+  background: var(--accent);
+  border: 0;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+  transition: transform 120ms ease, opacity 140ms ease;
+}
+.stamp-mode-btn:active { transform: scale(0.95); }
+.stamp-tray-scroll {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 1px;
+}
+.stamp-tray-scroll::-webkit-scrollbar { display: none; }
+.stamp-pick {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+.stamp-pick:hover { transform: translate3d(0, -1px, 0) scale(1.06); }
+.stamp-pick:active { transform: scale(0.93); transition-duration: 80ms; }
+.stamp-pick.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, rgba(255, 255, 255, 0.88));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 32%, transparent), 0 6px 14px -6px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+[data-theme="cafe"] .stamp-pick.active {
+  background: color-mix(in srgb, var(--accent) 26%, rgba(44, 34, 29, 0.92));
+}
+.stamp-3d-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+}
+.stamp-3d-img-fallback { font-size: 18px; line-height: 1; }
+.cube-stamp {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  transform: none;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.32));
+  animation: stampSlam3d 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.cube-stamp-img {
+  width: 21px;
+  height: 21px;
+  object-fit: contain;
+  display: block;
+}
+.cube-stamp-img-fallback { font-size: 15px; line-height: 1; }
+@keyframes stampSlam3d {
+  from { opacity: 0; transform: scale(1.6); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.cube-preview-count {
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* 2. Story Hall of Fame — Real Frosted 3D Collectible Badges */
+.award-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+.award-sticker {
+  min-width: 0;
+  width: 100%;
+  padding: 18px 14px 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.78);
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    color-mix(in srgb, var(--st-c, var(--accent)) 8%, rgba(255, 255, 255, 0.48)) 100%
+  );
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 -1px 0 color-mix(in srgb, var(--st-c, var(--accent)) 14%, rgba(255, 255, 255, 0.4)),
+    0 14px 30px -18px rgba(29, 22, 36, 0.22);
+  transform: none;
+  gap: 6px;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, box-shadow 220ms ease;
+}
+.award-sticker::before { content: none; }
+.award-sticker:hover,
+.award-sticker:focus-visible {
+  transform: translate3d(0, -3px, 0);
+  border-color: color-mix(in srgb, var(--st-c, var(--accent)) 45%, #fff);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 18px 34px -16px color-mix(in srgb, var(--st-c, var(--accent)) 36%, rgba(29, 22, 36, 0.22));
+}
+.award-sticker:active { transform: scale(0.97); transition-duration: 80ms; }
+[data-theme="cafe"] .award-sticker {
+  border: 1px solid rgba(255, 236, 210, 0.14);
+  background: linear-gradient(
+    160deg,
+    rgba(52, 41, 36, 0.78) 0%,
+    color-mix(in srgb, var(--st-c, var(--accent)) 12%, rgba(30, 22, 19, 0.86)) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 210, 0.14),
+    0 16px 32px -18px rgba(0, 0, 0, 0.58);
+}
+.award-emo {
+  width: 60px;
+  height: 60px;
+  margin-bottom: 2px;
+  border-radius: 0;
+  border: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--st-c, var(--accent)) 22%, transparent) 0%, transparent 72%);
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+.award-3d-img {
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 12px rgba(24, 16, 30, 0.24));
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.award-sticker:hover .award-3d-img { transform: scale(1.09) translate3d(0, -2px, 0); }
+.award-emo-fallback { font-size: 38px; line-height: 1; }
+.award-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--st-c, var(--accent));
+  text-align: center;
+}
+.award-who {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  text-align: center;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 3. Setup Wizard Apple-Grade Glass (Anime & Bubblegum) + Zero Mobile Overflow */
+:is([data-theme="anime"], [data-theme="bubblegum"]) .ag-wiz-card {
+  backdrop-filter: blur(28px) saturate(185%);
+  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  border: 1px solid rgba(255, 255, 255, 0.84);
+  background: linear-gradient(156deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+  box-shadow:
+    0 24px 54px -26px rgba(29, 22, 36, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+.ag-wiz-shell,
+.ag-wiz-card,
+.ag-wiz-speakers,
+.ag-wiz-speaker,
+.ag-wiz-names,
+.ag-wiz-name-row {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ag-wiz-you-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.ag-wiz-coin-cam {
+  display: grid;
+  place-items: center;
+}
+
+/* 4. Tight, Crisp Mobile Hardening (<= 640px & <= 360px) */
+@media (max-width: 640px) {
+  /* Setup Wizard */
+  .ag-wiz-shell {
+    margin: 6px auto 32px;
+    padding: 0;
+  }
+  .ag-wiz-top {
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .ag-wiz-back { width: 38px; height: 38px; }
+  .ag-wiz-step-lbl { font-size: 11px; flex-shrink: 0; }
+  .ag-wiz-skip { font-size: 12.5px; padding: 6px 8px; flex-shrink: 0; }
+  .ag-wiz-card {
+    padding: 20px 15px 18px;
+    border-radius: 24px;
+  }
+  .ag-wiz-title { font-size: 22px; line-height: 1.15; }
+  .ag-wiz-sub { font-size: 13.5px; margin: 6px 0 16px; }
+  .ag-wiz-liquid { height: 142px; border-radius: 20px; }
+  .ag-wiz-speaker {
+    padding: 12px 13px;
+    border-radius: 16px;
+  }
+  .ag-wiz-sp-top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "name pill"
+      "meta meta";
+    align-items: center;
+    gap: 4px 10px;
+    margin-bottom: 9px;
+  }
+  .ag-wiz-sp-name {
+    display: contents;
+  }
+  .ag-wiz-sp-name strong {
+    grid-area: name;
+    font-size: 15px;
+    line-height: 1.25;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .ag-wiz-sp-name .ag-wiz-sp-dot,
+  .ag-wiz-sp-name .ag-pfp-dot {
+    display: none;
+  }
+  .ag-wiz-you-pill {
+    grid-area: pill;
+    font-size: 11px;
+    padding: 4px 10px;
+  }
+  .ag-wiz-sp-meta {
+    grid-area: meta;
+    font-size: 11.5px;
+    white-space: normal;
+  }
+  .ag-wiz-name-row {
+    padding: 11px 12px;
+    gap: 11px;
+    border-radius: 16px;
+  }
+  .ag-wiz-coin { width: 44px; height: 44px; font-size: 18px; }
+  .ag-wiz-input { font-size: 16px; padding: 10px 12px; min-height: 44px; }
+  .ag-wiz-cta { width: 100%; min-height: 48px; font-size: 15px; }
+
+  /* Calendar ("Every day at a glance") */
+  .cube-wall-card {
+    padding: 18px 14px 16px;
+    border-radius: 24px;
+  }
+  .cube-wall-card > .row-between {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 12px !important;
+  }
+  .cube-wall-card .card-title {
+    font-size: clamp(20px, 5.6vw, 24px) !important;
+    line-height: 1.15;
+  }
+  .cube-wall-card .card-sub {
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .tier-legend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+  .tl-dot {
+    justify-content: center;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    white-space: nowrap;
+  }
+  .stamp-tray {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 11px;
+    border-radius: 16px;
+    margin: 12px 0 8px;
+  }
+  .stamp-tray-head {
+    justify-content: space-between;
+  }
+  .stamp-tray-scroll {
+    gap: 8px;
+    justify-content: space-between;
+    scroll-snap-type: x proximity;
+  }
+  .stamp-pick {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    scroll-snap-align: start;
+  }
+  .stamp-3d-img { width: 26px; height: 26px; }
+  .cube-preview-bar {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 12px;
+    min-height: 36px;
+    font-size: 12px;
+    border-radius: 13px;
+    gap: 8px;
+  }
+  .cube-preview-bar > span:first-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cube-wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .heat-cube {
+    min-height: 78px;
+    padding: 10px 10px;
+    border-radius: 16px !important;
+    gap: 6px;
+    min-width: 0;
+  }
+  .cube-top { gap: 5px; }
+  .cube-dot { width: 6px; height: 6px; }
+  .cube-date { font-size: 10.5px; }
+  .cube-score { font-size: 19px; }
+  .cube-score small { font-size: 10px; }
+  .cube-stamp { top: 5px; right: 6px; width: 20px; height: 20px; }
+  .cube-stamp-img { width: 19px; height: 19px; }
+  .month-strip {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 1px 6px;
+    gap: 8px;
+    scroll-snap-type: x proximity;
+  }
+  .month-strip::-webkit-scrollbar { display: none; }
+  .month-pill {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
+    padding: 9px 13px;
+    border-radius: 15px;
+  }
+
+  /* Story Hall of Fame Stickers — crisp 2-column grid, zero overflow */
+  .award-wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .award-sticker {
+    padding: 15px 10px 13px;
+    border-radius: 20px;
+  }
+  .award-emo { width: 52px; height: 52px; }
+  .award-3d-img { width: 42px; height: 42px; }
+  .award-lbl { font-size: 10px; }
+  .award-who { font-size: 14.5px; }
+
+  /* Verdict corner stickers stay tucked cleanly out of text */
+  .vc-stk { width: 30px; height: 30px; opacity: 0.24; }
+}
+
+@media (max-width: 360px) {
+  .cube-wall { gap: 6px; }
+  .heat-cube { padding: 9px 8px; min-height: 74px; border-radius: 14px !important; }
+  .cube-score { font-size: 17px; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .award-sticker,
+  :is([data-theme="anime"], [data-theme="bubblegum"]) .ag-wiz-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: var(--surface-solid);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cube-stamp { animation: none !important; }
+  .award-sticker:hover,
+  .award-sticker:active,
+  .award-sticker:hover .award-3d-img,
+  .stamp-pick:hover,
+  .stamp-pick:active { transform: none !important; }
+}
