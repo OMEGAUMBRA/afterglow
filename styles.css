@@ -9943,16 +9943,40 @@ body.ag-tab-hidden .ag-wiz-bub {
   margin-bottom: 26px;
 }
 .br-chapter-badge {
-  width: 56px;
-  height: 56px;
-  border-radius: 999px;
-  background: var(--bg);
-  border: 1px solid var(--border);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.08);
+  width: 82px;
+  height: 82px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   display: grid;
   place-items: center;
-  font-size: 26px;
-  margin: 0 auto 16px;
+  margin: 0 auto 12px;
+}
+.br-chapter-sticker {
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 14px 22px rgba(20, 14, 28, 0.20));
+  animation: brStickerFloat 5.4s ease-in-out infinite;
+  user-select: none;
+  pointer-events: none;
+}
+.br-chapter-sticker-fallback {
+  font-size: 52px;
+  line-height: 1;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.16));
+}
+@keyframes brStickerFloat {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-5px) rotate(2deg); }
+}
+@media (max-width: 600px) {
+  .br-chapter-badge { width: 68px; height: 68px; margin-bottom: 10px; }
+  .br-chapter-sticker { width: 64px; height: 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .br-chapter-sticker { animation: none !important; }
 }
 .br-chapter-title {
   font-family: 'Fraunces', Georgia, 'Times New Roman', serif;

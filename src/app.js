@@ -256,6 +256,42 @@ function verdictCornerStickersHtml() {
   return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((src, i) => `<img class="vc-stk vc-stk-${i + 1}" src="${esc(src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" />`).join('')}</div>`;
 }
 
+// Borderless studio-lit Microsoft Fluent 3D stickers for Report chapter headings
+const CHAPTER_3D_MAP = [
+  { re: /yarn|thread|knot|tangle|web|string|mess|twist|story|loop|🧶/i, url: fluent3d('Yarn', 'yarn_3d.png') },
+  { re: /clock|alarm|time|late|wait|delay|hour|minute|schedule|⏰|🕒|⌚/i, url: fluent3d('Alarm clock', 'alarm_clock_3d.png') },
+  { re: /hourglass|slow|fade|patien|forever|countdown|endless|⏳|⌛/i, url: fluent3d('Hourglass not done', 'hourglass_not_done_3d.png') },
+  { re: /moon|night|sleep|3\s*am|2\s*am|midnight|insomnia|late-night|🌙|😴/i, url: fluent3d('Crescent moon', 'crescent_moon_3d.png') },
+  { re: /mask|theater|drama|lie|fake|act|pretend|persona|stage|secret|🎭/i, url: fluent3d('Performing arts', 'performing_arts_3d.png') },
+  { re: /fire|fight|burn|chaos|wild|explosion|hot|intense|roast|🔥/i, url: fluent3d('Fire', 'fire_3d.png') },
+  { re: /broken|break|split|end|goodbye|hurt|apart|crash|💔/i, url: fluent3d('Broken heart', 'broken_heart_3d.png') },
+  { re: /heart|love|crush|romance|miss|obsession|passion|feel|❤️|💕|💗|💘|💖/i, url: fluent3d('Heart on fire', 'heart_on_fire_3d.png') },
+  { re: /lock|block|vanish|ghost|silent|silence|closed|door|trust|🔒|🔐|🚪/i, url: fluent3d('Locked', 'locked_3d.png') },
+  { re: /key|unlock|truth|reveal|clue|answer|honest|open|🔑|🗝/i, url: fluent3d('Key', 'key_3d.png') },
+  { re: /phone|call|text|whatsapp|app|screen|chat|dm|mobile|account|burner|📱|☎️/i, url: fluent3d('Mobile phone', 'mobile_phone_3d.png') },
+  { re: /speech|talk|word|say|quote|reply|message|convo|💬|💭|🗨/i, url: fluent3d('Speech balloon', 'speech_balloon_3d.png') },
+  { re: /book|exam|study|college|class|note|viva|school|📚|📖|📝/i, url: fluent3d('Books', 'books_3d.png') },
+  { re: /work|project|code|laptop|deadline|build|job|office|💻|💼/i, url: fluent3d('Laptop', 'laptop_3d.png') },
+  { re: /chai|coffee|tea|cafe|morning|mug|☕|🍵/i, url: fluent3d('Hot beverage', 'hot_beverage_3d.png') },
+  { re: /food|khana|dinner|eat|paneer|hostel|cook|meal|hungry|🍲|🍛|🍕|🍜/i, url: fluent3d('Pot of food', 'pot_of_food_3d.png') },
+  { re: /laugh|funny|joke|meme|reel|lol|humor|sarcasm|😂|🤣|😆/i, url: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png') },
+  { re: /music|song|spotify|playlist|blend|vibe|🎵|🎶|🎧/i, url: fluent3d('Musical notes', 'musical_notes_3d.png') },
+  { re: /gift|birthday|party|celebrat|wish|present|🎁|🎉|🎂/i, url: fluent3d('Wrapped gift', 'wrapped_gift_3d.png') },
+  { re: /movie|film|scene|cinema|show|episode|plot|🎬|🍿/i, url: fluent3d('Clapper board', 'clapper_board_3d.png') },
+  { re: /map|trip|travel|distance|city|country|timezone|world|home|🗺|✈️|🏡/i, url: fluent3d('World map', 'world_map_3d.png') },
+  { re: /friend|team|squad|trust|promise|bond|support|rescue|hand|🤝/i, url: fluent3d('Handshake', 'handshake_3d.png') },
+  { re: /star|spark|bright|magic|dream|hope|🌟|⭐/i, url: fluent3d('Glowing star', 'glowing_star_3d.png') },
+  { re: /mail|letter|email|send|envelope|📩|✉️/i, url: fluent3d('Envelope with arrow', 'envelope_with_arrow_3d.png') },
+];
+
+function chapter3dStickerHtml(emoji = '✨', title = '') {
+  const hay = `${emoji || ''} ${title || ''}`;
+  const hit = CHAPTER_3D_MAP.find((item) => item.re.test(hay));
+  const url = hit ? hit.url : fluent3d('Sparkles', 'sparkles_3d.png');
+  const emo = esc(emoji || '✨');
+  return `<img class="br-chapter-sticker" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="br-chapter-sticker-fallback" data-fallback-emoji="${emo}" />`;
+}
+
 const ROULETTE_ITEMS = [
   { id: 'home-base',          label: 'Home Base & Daily Check-Ins', emoji: '🏡' },
   { id: 'khana-hotline',      label: 'The "Did You Eat?" Hotline', emoji: '🍲' },
@@ -5322,7 +5358,7 @@ function renderEditorialReportTab() {
     return `
       <div class="br-report-page">
         <div class="br-gen-card br-quiz-card">
-          <div class="br-chapter-badge" aria-hidden="true">📝</div>
+          <div class="br-chapter-badge" aria-hidden="true">${chapter3dStickerHtml('📝', 'report setup memo')}</div>
           <h1 class="br-hero-title" style="text-align:center;margin-bottom:8px">${hasExisting ? 'Customize & rewrite' : 'Quick report setup'}</h1>
           <p class="br-byline-sub" style="text-align:center;max-width:460px;margin:0 auto 24px">3 quick taps so your report reads the real story in simple, everyday English — zero fluff.</p>
 
@@ -5417,7 +5453,7 @@ function renderEditorialReportTab() {
           return `
         <section class="br-chapter reveal-card">
           <div class="br-chapter-head">
-            <div class="br-chapter-badge" aria-hidden="true">${esc(ch.emoji || '✨')}</div>
+            <div class="br-chapter-badge" aria-hidden="true">${chapter3dStickerHtml(ch.emoji || '✨', ch.title || '')}</div>
             <div class="br-chapter-kicker">Chapter ${idx + 1}${rep.outline?.length ? ` of ${rep.outline.length}` : ''}</div>
             <h2 class="br-chapter-title">${esc(ch.title)}</h2>
             <div class="br-ornament" aria-hidden="true"><span></span><i>◆</i><span></span></div>
@@ -5430,7 +5466,7 @@ function renderEditorialReportTab() {
         return `
         <section class="br-chapter br-chapter-loading${busy ? ' is-writing' : ''}" aria-busy="${busy ? 'true' : 'false'}">
           <div class="br-chapter-head">
-            <div class="br-chapter-badge" aria-hidden="true">${esc(item.emoji || '⏳')}</div>
+            <div class="br-chapter-badge" aria-hidden="true">${chapter3dStickerHtml(item.emoji || '⏳', item.title || '')}</div>
             <div class="br-chapter-kicker">Chapter ${idx + 1} of ${rep.outline.length}${busy ? ' · Writing…' : ' · Waiting'}</div>
             <h2 class="br-chapter-title">${esc(item.title)}</h2>
             <p class="br-chapter-sub">${esc(busy ? 'Connecting the real moments and quotes for this chapter…' : (item.thesis || 'Tap Finish remaining above to write this chapter.'))}</p>
