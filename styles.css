@@ -6208,3 +6208,222 @@ body.cv-open { overflow: hidden; }
     animation: none !important; transition: none !important; opacity: 1 !important;
   }
 }
+
+/* =========================================================================
+   v164 — Afterglow Lens Scanner (Clip-Path Illuminated Chat + Logo Rider)
+   Used for BOTH local chat parsing AND live AI processing.
+   ========================================================================= */
+.ag-ai-lens-wrap { margin-bottom: 18px; }
+.ag-lens-card {
+  max-width: 680px; margin: 28px auto; padding: 26px;
+  border-radius: 26px;
+  background: var(--glass, var(--surface-solid));
+  color: var(--text);
+  backdrop-filter: blur(24px) saturate(1.4);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid var(--ed-hairline, var(--border));
+  box-shadow: var(--ed-shadow-modal, var(--shadow-lg)), var(--ed-spec, inset 0 1px 0 rgba(255,255,255,0.4));
+}
+.ag-lens-card.is-compact {
+  max-width: 100%; margin: 0; padding: 18px 20px; border-radius: 22px;
+}
+.ag-lens-head-badge {
+  width: 40px; height: 40px; border-radius: 13px; flex-shrink: 0;
+  display: grid; place-items: center;
+  background: linear-gradient(145deg, #1e1628 0%, #100c16 100%);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, rgba(255,255,255,0.22));
+  box-shadow: 0 4px 16px -4px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.ag-lens-head-badge svg { width: 24px; height: 24px; }
+
+/* Dual-layer viewport: muted base feed + clip-path lit glowing feed */
+.ag-lens-viewport {
+  --lens-h: 296px;
+  --lens-band: 62px;
+  position: relative;
+  height: var(--lens-h);
+  overflow: hidden;
+  border-radius: 22px;
+  background: var(--ed-glass-sub, var(--surface-2));
+  border: 1px solid var(--ed-hairline, var(--border));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 24px rgba(0, 0, 0, 0.03);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 12%, #000 88%, transparent 100%);
+}
+.ag-lens-card.is-compact .ag-lens-viewport { --lens-h: 196px; --lens-band: 52px; }
+
+.ag-lens-feed {
+  position: absolute; left: 0; right: 0; top: 0;
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 16px 22px;
+  animation: agLensFeedScroll 11s linear infinite;
+  will-change: transform;
+}
+.ag-lens-feed-base { opacity: 0.56; }
+
+/* Lit duplicate layer clipped to a tight horizontal slice riding the scanline! */
+.ag-lens-lit-clip {
+  position: absolute; inset: 0; pointer-events: none;
+  animation: agLensClip 2.9s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  will-change: clip-path;
+}
+.ag-lens-card.is-compact .ag-lens-lit-clip {
+  animation-name: agLensClipCompact;
+}
+.ag-lens-feed-lit { opacity: 1; }
+
+.ag-lbub {
+  max-width: 76%;
+  padding: 9px 14px 8px;
+  border-radius: 16px;
+  display: flex; flex-direction: column; gap: 2px;
+  font-size: 13px; line-height: 1.38;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  position: relative;
+}
+.ag-lbub.ag-lside-a {
+  align-self: flex-start;
+  background: var(--surface-solid, #fff);
+  color: var(--text);
+  border-bottom-left-radius: 5px;
+}
+.ag-lbub.ag-lside-b {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-solid, #fff));
+  color: var(--text);
+  border-bottom-right-radius: 5px;
+}
+html[data-theme="cafe"] .ag-lbub.ag-lside-b {
+  background: color-mix(in srgb, var(--accent) 20%, var(--surface-solid));
+}
+.ag-lwho { font-size: 10.5px; font-weight: 700; color: var(--accent-2, var(--accent)); }
+.ag-lbub.ag-lside-b .ag-lwho { color: var(--accent); }
+.ag-ltxt { color: var(--text); font-weight: 500; word-break: break-word; }
+.ag-ltime { align-self: flex-end; font-size: 9.5px; color: var(--muted); font-variant-numeric: tabular-nums; margin-top: 1px; }
+
+/* Illuminated slice gets crisp glowing theme outline! */
+.ag-lens-feed-lit .ag-lbub {
+  border-color: var(--accent);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 8px 22px -6px color-mix(in srgb, var(--accent) 72%, transparent);
+}
+.ag-lens-feed-lit .ag-lbub.ag-lside-a {
+  border-color: var(--accent-2, var(--accent));
+  box-shadow:
+    0 0 0 2px var(--accent-2, var(--accent)),
+    0 8px 22px -6px color-mix(in srgb, var(--accent-2, var(--accent)) 72%, transparent);
+}
+.ag-lens-feed-lit .ag-ltxt { font-weight: 600; }
+
+/* Sweeping beam + Afterglow Logo Badge + Magnifying Glass Rider */
+.ag-lens-beam {
+  position: absolute; left: 0; right: 0; top: 0; height: 0;
+  pointer-events: none; z-index: 4;
+  animation: agLensBeam 2.9s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  will-change: transform;
+}
+.ag-lens-card.is-compact .ag-lens-beam {
+  animation-name: agLensBeamCompact;
+}
+.ag-lens-aura {
+  position: absolute; left: 0; right: 0; top: -36px; height: 72px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent) 22%, transparent) 46%,
+    color-mix(in srgb, var(--accent-2, var(--accent)) 18%, transparent) 54%,
+    transparent 100%
+  );
+}
+.ag-lens-line {
+  position: absolute; left: 0; right: 0; top: -1px; height: 2.5px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent-2, var(--accent)) 16%, var(--accent) 50%, var(--accent-2, var(--accent)) 84%, transparent 100%);
+  box-shadow:
+    0 0 14px 2px color-mix(in srgb, var(--accent) 72%, transparent),
+    0 0 28px 4px color-mix(in srgb, var(--accent-2, var(--accent)) 36%, transparent);
+}
+.ag-lens-rider {
+  position: absolute; left: 50%; top: 0;
+  transform: translate3d(-50%, -50%, 0);
+  display: inline-flex; align-items: center; gap: 6px;
+}
+.ag-rider-logo {
+  width: 54px; height: 54px; border-radius: 50%;
+  display: grid; place-items: center;
+  background: linear-gradient(155deg, #1d1527 0%, #0f0b14 100%);
+  color: var(--accent);
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 26px 2px color-mix(in srgb, var(--accent) 60%, transparent),
+    0 10px 24px -8px rgba(0, 0, 0, 0.45);
+}
+.ag-lens-card.is-compact .ag-rider-logo { width: 44px; height: 44px; }
+.ag-rider-logo svg { width: 28px; height: 28px; }
+.ag-lens-card.is-compact .ag-rider-logo svg { width: 23px; height: 23px; }
+
+.ag-rider-glass {
+  width: 44px; height: 44px; margin-left: -4px; margin-top: 4px;
+  color: #18181b;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.24));
+  animation: agGlassBob 2.2s ease-in-out infinite;
+}
+html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
+.ag-rider-glass svg { width: 100%; height: 100%; }
+
+.ag-rider-pop {
+  position: absolute; right: -10px; top: -24px;
+  font-size: 16px;
+  animation: agSparkPop 2.9s ease-in-out infinite;
+}
+
+/* Synchronized 1:1 clip-path + beam keyframes (desktop 296px viewport) */
+@keyframes agLensFeedScroll {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -50%, 0); }
+}
+@keyframes agLensBeam {
+  0%   { transform: translate3d(0, 44px, 0); }
+  100% { transform: translate3d(0, 252px, 0); }
+}
+@keyframes agLensClip {
+  0%   { clip-path: inset(13px 0px 221px 0px round 18px); }
+  100% { clip-path: inset(221px 0px 13px 0px round 18px); }
+}
+/* Compact AI processing viewport (196px) */
+@keyframes agLensBeamCompact {
+  0%   { transform: translate3d(0, 38px, 0); }
+  100% { transform: translate3d(0, 158px, 0); }
+}
+@keyframes agLensClipCompact {
+  0%   { clip-path: inset(12px 0px 132px 0px round 16px); }
+  100% { clip-path: inset(132px 0px 12px 0px round 16px); }
+}
+@keyframes agGlassBob {
+  0%, 100% { transform: rotate(-4deg) translate3d(0, 0, 0); }
+  50%      { transform: rotate(7deg) translate3d(2px, -2px, 0); }
+}
+@keyframes agSparkPop {
+  0%, 18%  { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.5); }
+  36%, 54% { opacity: 1; transform: translate3d(6px, -6px, 0) scale(1.08); }
+  75%, 100%{ opacity: 0; transform: translate3d(10px, -16px, 0) scale(0.6); }
+}
+
+@media (max-width: 640px) {
+  .ag-lens-card { padding: 18px 14px; border-radius: 22px; }
+  .ag-lens-viewport { --lens-h: 256px; }
+  .ag-lens-feed { padding: 14px 12px; }
+  .ag-lbub { max-width: 84%; font-size: 12.5px; }
+  .ag-rider-logo { width: 46px; height: 46px; }
+  .ag-rider-glass { width: 36px; height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ed-stg, .cv-backdrop, .cv-sheet, .cv-jump-btn, .cv-close-btn, .cv-pager-btn,
+  .ag-lens-feed, .ag-lens-beam, .ag-lens-lit-clip, .ag-rider-glass, .ag-rider-pop {
+    animation: none !important; transition: none !important; opacity: 1 !important;
+  }
+  .ag-lens-beam { transform: translate3d(0, 148px, 0); }
+  .ag-lens-lit-clip { clip-path: inset(117px 0px 117px 0px); }
+}

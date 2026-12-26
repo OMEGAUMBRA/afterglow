@@ -32,9 +32,9 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=161';
-import { buildContextModalController } from './context-viewer.js?v=161';
-import { buildDeepReport } from './deep-patterns.js?v=161';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=164';
+import { buildContextModalController } from './context-viewer.js?v=164';
+import { buildDeepReport } from './deep-patterns.js?v=164';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1058,7 +1058,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true } = {}) {
     state.oracleLog = [];
     if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
     const elapsed = performance.now() - startedAt;
-    if (elapsed < 1850) await new Promise((r) => setTimeout(r, 1850 - elapsed));
+    if (elapsed < 2600) await new Promise((r) => setTimeout(r, 2600 - elapsed));
   } finally {
     state.parsingBusy = false;
     render();
@@ -1345,68 +1345,120 @@ function renderLanding() {
     return;
   }
 
+function buildLensPreviewRows(msgs = []) {
+  const previews = [];
+  const youName = state.skeleton?.meta?.youName || '';
+  for (const m of msgs) {
+    if (!m || m.isMediaOnly || !m.text) continue;
+    const clean = String(m.text).replace(/\s+/g, ' ').trim();
+    if (clean.length < 3 || /^liked a message$/i.test(clean)) continue;
+    const side = youName ? (m.sender === youName ? 'b' : 'a') : (previews.length % 2 === 0 ? 'a' : 'b');
+    previews.push({
+      sender: m.sender || 'Speaker',
+      time: m.time || '',
+      text: clean.length > 74 ? `${clean.slice(0, 71)}…` : clean,
+      side,
+    });
+    if (previews.length >= 14) break;
+  }
+  const fallback = [
+    { sender: 'Afterglow', time: '00:01', text: 'Scanning timestamps and message order…', side: 'a' },
+    { sender: 'You', time: '00:02', text: 'Mapping silences, replies, and who starts', side: 'b' },
+    { sender: 'Afterglow', time: '00:03', text: 'Checking late-night shifts and bursts', side: 'a' },
+    { sender: 'You', time: '00:04', text: 'Catching inside words and rituals…', side: 'b' },
+    { sender: 'Afterglow', time: '00:05', text: 'Everything stays right on this device.', side: 'a' },
+    { sender: 'You', time: '00:06', text: 'Building your deep story report…', side: 'b' },
+  ];
+  const base = previews.length >= 4 ? previews : fallback;
+  return [...base, ...base];
+}
+
+function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid', msgs = [], pct = null, compact = false, footLeft = 'On-device only', footRight = 'Local browser worker', showStages = false, showCancel = false }) {
+  const loopRows = buildLensPreviewRows(msgs);
+  const feedHtml = loopRows.map((row) => `
+    <div class="ag-lbub ag-lside-${row.side}">
+      <span class="ag-lwho">${esc(row.sender)}</span>
+      <span class="ag-ltxt">${esc(row.text)}</span>
+      ${row.time ? `<span class="ag-ltime">${esc(row.time)}</span>` : ''}
+    </div>
+  `).join('');
+  const pctStyle = Number.isFinite(pct) && pct > 0 ? `width:${Math.min(100, Math.max(6, Math.round(pct)))}%;animation:none;` : '';
+  return `
+    <section class="ag-lens-card${compact ? ' is-compact' : ''}" role="status" aria-live="polite">
+      <div class="ed-scan-head">
+        <span class="ag-lens-head-badge" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
+          </svg>
+        </span>
+        <div style="min-width:0;flex:1">
+          <div class="ed-scan-title">${titleHtml}</div>
+          <div class="ed-scan-sub">${esc(sub)}</div>
+        </div>
+        ${badgeText ? `<span class="ed-signal-pill ed-sig-${badgeTone}"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(badgeText)}</span>` : ''}
+        ${showCancel ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:6px 13px;font-size:12px">Cancel</button>` : ''}
+      </div>
+      <div class="ag-lens-viewport" aria-hidden="true">
+        <div class="ag-lens-feed ag-lens-feed-base">${feedHtml}</div>
+        <div class="ag-lens-lit-clip">
+          <div class="ag-lens-feed ag-lens-feed-lit">${feedHtml}</div>
+        </div>
+        <div class="ag-lens-beam">
+          <span class="ag-lens-aura"></span>
+          <span class="ag-lens-line"></span>
+          <span class="ag-lens-rider">
+            <span class="ag-rider-logo">
+              <svg viewBox="0 0 32 32" fill="none">
+                <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+                <circle cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
+              </svg>
+            </span>
+            <span class="ag-rider-glass">
+              <svg viewBox="0 0 44 44" fill="none">
+                <circle cx="23" cy="18" r="10.5" fill="rgba(255,255,255,0.68)" stroke="currentColor" stroke-width="3.2"/>
+                <circle cx="23" cy="18" r="7" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.4"/>
+                <path d="M15.2 25.8L7.5 33.5" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/>
+                <path d="M15.2 25.8L7.5 33.5" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round"/>
+              </svg>
+            </span>
+            <span class="ag-rider-pop" aria-hidden="true">✨</span>
+          </span>
+        </div>
+      </div>
+      <div class="ed-scan-progress"><i class="ed-scan-bar" ${pctStyle ? `style="${pctStyle}"` : ''}></i></div>
+      ${showStages ? `
+        <ol class="ed-scan-stages" aria-label="Analysis stages">
+          <li class="ed-stg ed-stg-1"><span class="ed-stg-dot" aria-hidden="true"></span><span>Indexing messages &amp; timelines</span></li>
+          <li class="ed-stg ed-stg-2"><span class="ed-stg-dot" aria-hidden="true"></span><span>Mapping silences, replies &amp; starters</span></li>
+          <li class="ed-stg ed-stg-3"><span class="ed-stg-dot" aria-hidden="true"></span><span>Catching rituals, shifts &amp; patterns</span></li>
+          <li class="ed-stg ed-stg-4"><span class="ed-stg-dot" aria-hidden="true"></span><span>Composing your deep report</span></li>
+        </ol>
+      ` : ''}
+      <div class="ed-scan-foot">
+        <span>${esc(footLeft)}</span>
+        <span>${esc(footRight)}</span>
+      </div>
+    </section>
+  `;
+}
+
   // Parsing spinner / Participant picker
   if (state.parsed && !state.skeleton) {
     if (state.parsingBusy) {
       const msgs = state.parsed.messages || [];
-      const previews = [];
-      for (const m of msgs) {
-        if (m.isMediaOnly || !m.text) continue;
-        const clean = String(m.text).replace(/\s+/g, ' ').trim();
-        if (clean.length < 4) continue;
-        previews.push({
-          sender: m.sender || 'Speaker',
-          text: clean.length > 76 ? `${clean.slice(0, 73)}…` : clean,
-          side: previews.length % 2 === 0 ? 'a' : 'b',
-        });
-        if (previews.length >= 12) break;
-      }
-      const loopRows = previews.length
-        ? [...previews, ...previews]
-        : [
-            { sender: 'System', text: 'Checking dates and message order…', side: 'a' },
-            { sender: 'System', text: 'Counting streaks, reply rhythms, and peak hours…', side: 'b' },
-            { sender: 'System', text: 'Finding your longest messages and opening lines…', side: 'a' },
-            { sender: 'System', text: 'Everything stays on this device — zero uploads.', side: 'b' },
-          ];
       const msgTotal = msgs.length;
       const daySetSize = new Set(msgs.map((m) => m.date).filter(Boolean)).size;
       const sigTone = msgTotal >= 800 && daySetSize >= 14 ? 'high' : msgTotal >= 120 && daySetSize >= 4 ? 'mid' : 'low';
       const sigText = sigTone === 'high' ? 'Excellent signal' : sigTone === 'mid' ? 'Strong signal' : 'Light sample';
-      appEl.innerHTML = `
-        <section class="ed-scan-card" role="status" aria-live="polite">
-          <div class="ed-scan-head">
-            <span class="ed-scan-orb" aria-hidden="true"><span></span></span>
-            <div>
-              <div class="ed-scan-title">Afterglow is reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages</div>
-              <div class="ed-scan-sub">Processed locally in your browser. Nothing leaves this device.</div>
-            </div>
-            <span class="ed-signal-pill ed-sig-${sigTone}"><span class="ed-sig-dot" aria-hidden="true"></span>${sigText}</span>
-          </div>
-          <div class="ed-scan-viewport" aria-hidden="true">
-            <div class="ed-scan-marquee">
-              ${loopRows.map((row) => `
-                <div class="ed-scan-bubble ed-side-${row.side}">
-                  <span class="ed-scan-who">${esc(row.sender)}</span>
-                  <span class="ed-scan-txt">${esc(row.text)}</span>
-                </div>
-              `).join('')}
-            </div>
-            <div class="ed-scan-line"></div>
-          </div>
-          <div class="ed-scan-progress"><i class="ed-scan-bar"></i></div>
-          <ol class="ed-scan-stages" aria-label="Analysis stages">
-            <li class="ed-stg ed-stg-1"><span class="ed-stg-dot" aria-hidden="true"></span><span>Indexing messages &amp; timelines</span></li>
-            <li class="ed-stg ed-stg-2"><span class="ed-stg-dot" aria-hidden="true"></span><span>Mapping silences, replies &amp; starters</span></li>
-            <li class="ed-stg ed-stg-3"><span class="ed-stg-dot" aria-hidden="true"></span><span>Catching rituals, shifts &amp; patterns</span></li>
-            <li class="ed-stg ed-stg-4"><span class="ed-stg-dot" aria-hidden="true"></span><span>Composing your deep report</span></li>
-          </ol>
-          <div class="ed-scan-foot">
-            <span>On-device only</span>
-            <span>Local browser worker</span>
-          </div>
-        </section>
-      `;
+      appEl.innerHTML = renderAgLensScanner({
+        titleHtml: `Afterglow is reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages`,
+        sub: 'Processed locally in your browser. Nothing leaves this device.',
+        badgeText: sigText,
+        badgeTone: sigTone,
+        msgs,
+        showStages: true,
+      });
       return;
     }
     appEl.innerHTML = `
@@ -1796,14 +1848,30 @@ function renderAiPanel() {
   if (!state.aiBusy && !state.pendingAiAction) return '';
   const pInfo = providerInfo();
   const statusLine = state.aiStatus || 'Writing richer stories…';
+  if (state.aiBusy) {
+    const msgs = state.parsed?.messages || state.savedArchive?.messages || [];
+    const pctNum = Number(state.aiPct) || 0;
+    return `
+      <div class="ag-ai-lens-wrap">
+        ${renderAgLensScanner({
+          titleHtml: `Afterglow AI is <span class="ed-mark">reading deeper</span>`,
+          sub: statusLine,
+          msgs,
+          pct: pctNum > 0 ? pctNum : null,
+          compact: true,
+          showCancel: true,
+          footLeft: pInfo.badge || 'AI enrichment active',
+          footRight: pctNum > 0 ? `${Math.round(pctNum)}% complete` : 'Scanning exchanges…',
+        })}
+      </div>
+    `;
+  }
   return `
     <div class="ai-bar">
       <div class="row-gap" style="min-width:0">
         <span class="ai-dot" aria-hidden="true"></span>
         <span class="card-sub" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(statusLine)}</span>
       </div>
-      ${state.aiBusy ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:5px 12px;font-size:12px">Cancel</button>` : ''}
-      ${state.aiBusy ? `<div class="progress-track"><div class="progress-fill" style="width:${state.aiPct}%"></div></div>` : ''}
       ${state.pendingAiAction?.type === 'polish' ? renderConsentBanner(pInfo) : ''}
     </div>
   `;
