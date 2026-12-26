@@ -10751,6 +10751,7 @@ body.ag-tab-hidden .ag-wiz-bub {
 .br-bub.is-out,
 .ed-bubble.is-you,
 .dp-ksa-card {
+  color: var(--accent-ink, #fff);
   background-image: linear-gradient(115deg, var(--accent) 0%, var(--accent-2) 48%, var(--accent) 100%);
   background-size: 200% 100%; background-repeat: repeat-x;
   background-position: 0% 50%;
@@ -10761,6 +10762,29 @@ body.ag-tab-hidden .ag-wiz-bub {
     box-shadow 0.24s ease,
     filter 0.24s ease,
     max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* Auto-contrast ink on every theme gradient button/pill/bubble (Cozy Café gets deep espresso-black #1a0c08!) */
+.wk-open-btn,
+.ag-ai-banner-btn,
+.br-q-chip.is-active,
+.ag-wiz-you-pill:not(.is-ghost) {
+  color: var(--accent-ink, #fff);
+}
+[data-theme="cafe"] .wk-long-bubble.is-out,
+[data-theme="cafe"] .wk-bub.is-out,
+[data-theme="cafe"] .br-bub.is-out,
+[data-theme="cafe"] .ed-bubble.is-you {
+  color: #1a0c08;
+  font-weight: 500;
+}
+[data-theme="cafe"] .wk-long-bubble.is-out .wk-fade {
+  background: linear-gradient(transparent, rgba(224, 122, 95, 0.42));
+}
+[data-theme="cafe"] .wk-long-bubble.is-out p,
+[data-theme="cafe"] .wk-bub.is-out,
+[data-theme="cafe"] .br-bub.is-out,
+[data-theme="cafe"] .ed-bubble.is-you {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.16);
 }
 .wk-long-bubble.is-out:hover,
 .wk-bub.is-out:hover,
