@@ -2203,7 +2203,7 @@ function renderSetupWizard() {
             <div class="ag-wiz-name-row ${isMe ? 'is-you-row' : ''}" data-wiz-row="${esc(p.name)}" style="--oi:${i}">
               <button type="button" class="ag-wiz-coin ${av ? 'has-pfp' : ''}" data-wiz-pfp-btn="${esc(p.name)}" style="background:${color};--oi:${i}" title="Add profile picture" aria-label="Add profile picture for ${esc(val)}">
                 ${av ? `<img src="${av}" alt="" />` : `<span>${esc(initial)}</span>`}
-                <span class="ag-wiz-coin-cam" aria-hidden="true">📷</span>
+                <span class="ag-wiz-coin-cam" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg></span>
               </button>
               <input type="file" class="hidden" accept="image/*" data-wiz-pfp-input="${esc(p.name)}" />
               <div class="ag-wiz-name-field">
@@ -3207,6 +3207,34 @@ function matchesMoodFilter(d) {
 
 /* ---------- v116: Playful Helpers (Day Stamps, Canvas Poster PNG Export, Story Poster Bands) ---------- */
 const DAY_STAMP_OPTIONS = ['❤️', '😂', '☕', '🔥', '🌙', '✨'];
+const STAMP_3D_MAP = {
+  '❤️': { url: fluent3d('Red heart', 'red_heart_3d.png'), label: 'Heart' },
+  '😂': { url: fluent3d('Face with tears of joy', 'face_with_tears_of_joy_3d.png'), label: 'Funny' },
+  '☕': { url: fluent3d('Hot beverage', 'hot_beverage_3d.png'), label: 'Coffee' },
+  '🔥': { url: fluent3d('Fire', 'fire_3d.png'), label: 'Peak' },
+  '🌙': { url: fluent3d('Crescent moon', 'crescent_moon_3d.png'), label: 'Late night' },
+  '✨': { url: fluent3d('Sparkles', 'sparkles_3d.png'), label: 'Magic' },
+};
+function stamp3dHtml(em, cls = 'stamp-3d-img') {
+  const entry = STAMP_3D_MAP[em];
+  const safeEm = esc(em || '');
+  if (!entry) return `<span class="${esc(cls)}-fallback">${safeEm}</span>`;
+  return `<img class="${esc(cls)}" src="${esc(entry.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="${esc(cls)}-fallback" data-fallback-emoji="${safeEm}" />`;
+}
+const AWARD_3D_MAP = {
+  '🔥': fluent3d('Fire', 'fire_3d.png'),
+  '⚡': fluent3d('High voltage', 'high_voltage_3d.png'),
+  '📝': fluent3d('Memo', 'memo_3d.png'),
+  '🌙': fluent3d('Crescent moon', 'crescent_moon_3d.png'),
+  '🚀': fluent3d('Rocket', 'rocket_3d.png'),
+  '🏆': fluent3d('Trophy', 'trophy_3d.png'),
+};
+function award3dHtml(em) {
+  const url = AWARD_3D_MAP[em];
+  const safeEm = esc(em || '✨');
+  if (!url) return `<span class="award-emo-fallback">${safeEm}</span>`;
+  return `<img class="award-3d-img" src="${esc(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="award-emo-fallback" data-fallback-emoji="${safeEm}" />`;
+}
 function dayStampKey(s = state.skeleton) {
   return `ag_stamps_v116_${(s?.meta?.youName || 'y')}_${(s?.meta?.partnerName || 'p')}_${s?.meta?.startDate || '0'}`.slice(0, 64);
 }
@@ -4324,8 +4352,8 @@ function renderStory() {
           </div>
           <div class="award-wall">
             ${awards.map((a) => `
-              <button type="button" class="award-sticker" style="--rot:${a.rot}deg;--st-c:${a.color}" ${a.date ? `data-jump="${a.date}"` : ''}>
-                <span class="award-emo" aria-hidden="true">${a.emo}</span>
+              <button type="button" class="award-sticker" style="--st-c:${a.color}" ${a.date ? `data-jump="${a.date}"` : ''}>
+                <span class="award-emo" aria-hidden="true">${award3dHtml(a.emo)}</span>
                 <span class="award-lbl">${esc(a.title)}</span>
                 <span class="award-who">${esc(a.who)}</span>
               </button>`).join('')}
@@ -5072,14 +5100,18 @@ function renderAllDays() {
         </div>
       </div>
       <div class="stamp-tray" role="group" aria-label="Sticker stamp tray">
-        <span class="stamp-tray-lbl">Stamp days:</span>
-        ${DAY_STAMP_OPTIONS.map((em) => `<button type="button" class="stamp-pick ${activeStamp === em ? 'active' : ''}" data-pick-stamp="${em}">${em}</button>`).join('')}
-        ${activeStamp ? `<button type="button" class="stamp-pick" data-pick-stamp="">Read mode</button>` : ''}
-        ${stampCount ? `<span class="stamp-count">${stampCount} stamped</span>` : ''}
+        <div class="stamp-tray-head">
+          <span class="stamp-tray-lbl">Stamp days</span>
+          ${stampCount ? `<span class="stamp-count">${stampCount} stamped</span>` : ''}
+          ${activeStamp ? `<button type="button" class="stamp-mode-btn" data-pick-stamp="">Done</button>` : ''}
+        </div>
+        <div class="stamp-tray-scroll">
+          ${DAY_STAMP_OPTIONS.map((em) => `<button type="button" class="stamp-pick ${activeStamp === em ? 'active' : ''}" data-pick-stamp="${em}" aria-label="Stamp with ${esc(STAMP_3D_MAP[em]?.label || em)}" title="${esc(STAMP_3D_MAP[em]?.label || em)}">${stamp3dHtml(em)}</button>`).join('')}
+        </div>
       </div>
       <div class="cube-preview-bar" id="cube-preview-bar">
-        <span>Hover a square to see the vibe, score, and message count</span>
-        <span style="color:var(--accent)">${filtered.length} visible</span>
+        <span>Tap or hover a day for score &amp; vibe</span>
+        <span class="cube-preview-count">${filtered.length} days</span>
       </div>
       <div class="cube-wall">
         ${filtered.map((d) => {
@@ -5088,7 +5120,7 @@ function renderAllDays() {
           const stamped = stamps[d.date] || '';
           return `
           <button type="button" class="heat-cube${stamped ? ' has-stamp' : ''}" data-tier="${tier}" data-date-cell="${d.date}" ${activeStamp ? '' : `data-jump="${d.date}"`} data-preview="${esc(`${d.date} · ${d.score}/10 · ${d.total} msgs · ${d.tone_tag}${d.matrices ? ` · Warmth ${d.matrices.warmth}${d.matrices.balance !== null ? ` · Bal ${d.matrices.balance}` : ''}` : ''}`)}">
-            ${stamped ? `<span class="cube-stamp" aria-hidden="true">${stamped}</span>` : ''}
+            ${stamped ? `<span class="cube-stamp" aria-hidden="true">${stamp3dHtml(stamped, 'cube-stamp-img')}</span>` : ''}
             <span class="cube-top"><span class="cube-dot"></span><span class="cube-date">${d.date.slice(5)}</span></span>
             <span class="cube-score">${d.score}<small>/10</small></span>
             <span class="cube-meter"><i style="width:${pct}%"></i></span>
@@ -5106,7 +5138,7 @@ function renderAllDays() {
 
     <div class="days-grid">
       ${filtered.map((d) => `
-        <button type="button" class="mini-day" data-jump="${d.date}">
+        <button type="button" class="mini-day" data-tier="${scoreTier(d.score)}" data-jump="${d.date}">
           <div class="day-head" style="margin-bottom:0">
             <span class="mono">${d.date}</span>
             ${scoreRingHtml(d.score)}
