@@ -34,6 +34,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
+import { renderWalkthroughOverlay } from './story-walkthrough.js?v=189';
 import { buildContextModalController } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -349,6 +350,9 @@ const state = {
   mailStatus: '',
   mailStatusKind: '',
   mailUnconfigured: false,
+  walkthroughStep: 0, // 0 = hidden, 1..7 = steps, 8 = thinking/burst finale
+  walkthroughBurst: false,
+  walkthroughExpanded: {},
   timelineLimit: 25,
   monthFilter: 'all',
   modeOverride: 'auto',
@@ -1395,6 +1399,9 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     state.scanState.status = 'AI reading ready.';
     updateScanDom();
     await new Promise((r) => setTimeout(r, 220));
+    state.walkthroughStep = 1;
+    state.walkthroughBurst = false;
+    state.walkthroughExpanded = {};
   } finally {
     state.parsingBusy = false;
     state.scanState = null;
@@ -4034,6 +4041,7 @@ function renderStory() {
             ${modes.map(([id, lbl]) => `<button type="button" class="mode-pill ${activeMode === id ? 'active' : ''}" data-mode="${id}">${esc(lbl)}</button>`).join('')}
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
+            <button type="button" class="btn-ghost" id="btn-replay-walkthrough" style="padding:5px 12px;font-size:12px">▶ Story recap</button>
             ${(state.parsed?.messages?.length || state.parsed?.months?.length) && s.meta.youName !== s.meta.partnerName ? '<button type="button" class="btn-ghost" data-edit-names>Edit chat names</button>' : ''}
           </div>
         </div>
@@ -5908,6 +5916,12 @@ function bindDashboardEvents() {
     stage.addEventListener('focusin', () => { targetX = 0; targetY = 0; schedule(); });
   }
 
+  document.getElementById('btn-replay-walkthrough')?.addEventListener('click', () => {
+    state.walkthroughStep = 1;
+    state.walkthroughBurst = false;
+    state.walkthroughExpanded = {};
+    render();
+  });
   document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));
 
   // Email My Report + Colorful 6-Digit OTP + Flowing RGB Beam
@@ -6215,6 +6229,56 @@ function render() {
   else viewHtml = renderOracle();
 
   appEl.innerHTML = `<div class="view-shell" data-view="${esc(state.tab)}">${viewHtml}</div>${state.tab === 'timeline' ? renderMobileReadingProgress() : ''}`;
+
+  if (state.walkthroughStep > 0) {
+    const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
+    const edWk = state.cachedEditorial || buildEditorialChapters(rawMsgs, s.days || [], s.meta || {});
+    appEl.insertAdjacentHTML('beforeend', renderWalkthroughOverlay({
+      step: state.walkthroughStep,
+      skeleton: s,
+      editorial: edWk,
+      messages: rawMsgs,
+      expandedLong: state.walkthroughExpanded,
+      burst: state.walkthroughBurst,
+    }));
+    document.getElementById('wk-skip')?.addEventListener('click', () => { state.walkthroughStep = 0; state.walkthroughBurst = false; render(); });
+    document.getElementById('wk-prev')?.addEventListener('click', () => {
+      if (state.walkthroughStep <= 1) state.walkthroughStep = 0;
+      else state.walkthroughStep -= 1;
+      render();
+    });
+    document.getElementById('wk-next')?.addEventListener('click', () => {
+      if (state.walkthroughStep < 7) {
+        state.walkthroughStep += 1;
+        render();
+        appEl.querySelector('.wk-overlay')?.scrollTo({ top: 0 });
+      } else {
+        state.walkthroughStep = 8;
+        state.walkthroughBurst = false;
+        render();
+        setTimeout(() => {
+          if (state.walkthroughStep === 8) {
+            state.walkthroughBurst = true;
+            render();
+          }
+        }, 1600);
+      }
+    });
+    document.getElementById('wk-finish')?.addEventListener('click', () => {
+      state.walkthroughStep = 0;
+      state.walkthroughBurst = false;
+      state.tab = 'story';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    appEl.querySelectorAll('[data-wk-expand]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = btn.dataset.wkExpand;
+        state.walkthroughExpanded = { ...(state.walkthroughExpanded || {}), [idx]: !state.walkthroughExpanded?.[idx] };
+        render();
+      });
+    });
+  }
 
   if (state.tab === 'timeline') {
     buildDayLineGraph(document.getElementById('day-line-graph'), s.days);
