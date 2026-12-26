@@ -1509,8 +1509,8 @@ function renderMuseDrawer() {
 }
 
 const CHAT_TYPE_CARDS = [
-  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', img2: 'assets/chats/relationship-f2.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
-  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', img2: 'assets/chats/friend-group-f2.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
   { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
   { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
   { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
