@@ -7,7 +7,7 @@ const ipHits = new Map();
 const MAX_IP_HITS_ENTRIES = 5000;
 
 const MAX_BODY_BYTES = 64 * 1024;
-const UPSTREAM_TIMEOUT_MS = 25000;
+const UPSTREAM_TIMEOUT_MS = 45000;
 
 function securityHeaders(origin, allowed) {
   const allowList = !allowed || allowed === '*' ? null : allowed.split(',').map((s) => s.trim()).filter(Boolean);
@@ -52,15 +52,17 @@ function checkRateLimit(ip, limit) {
   return true;
 }
 
-async function callGemini(prompt, apiKey, model = 'gemini-3.5-flash-lite') {
+async function callGemini(prompt, apiKey, model = 'gemini-3.5-flash-lite', jsonMode = false) {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const generationConfig = { temperature: 0.45, maxOutputTokens: 8192 };
+  if (jsonMode) generationConfig.responseMimeType = 'application/json';
   const res = await fetch(url, {
     method: 'POST',
     signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.45, maxOutputTokens: 8192 },
+      generationConfig,
     }),
   });
   if (!res.ok) throw new Error(`Gemini ${res.status}`);
@@ -132,6 +134,7 @@ export default {
     }
 
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
+    const jsonMode = body?.jsonMode === true;
     if (!prompt || prompt.length > 32000) {
       return Response.json({ error: 'Prompt must be 1–32000 chars' }, { status: 400, headers });
     }
@@ -139,7 +142,7 @@ export default {
     // Try configured providers in priority order; keep client error generic.
     if (env.GEMINI_API_KEY) {
       try {
-        const out = await callGemini(prompt, env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite');
+        const out = await callGemini(prompt, env.GEMINI_API_KEY, env.GEMINI_MODEL || 'gemini-3.5-flash-lite', jsonMode);
         return Response.json(out, { headers });
       } catch (e) { console.warn('Provider error:', e.message); }
     }

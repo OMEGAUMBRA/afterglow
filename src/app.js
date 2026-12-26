@@ -21,13 +21,14 @@ import {
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=183';
 import {
   generateAfterglowAI,
+  generateUnifiedInsightsAI,
   inferMissingNamesWithAI,
   buildClipboardPacket,
   applyAiDayReadings,
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=184';
+} from './ai-engine.js?v=186';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -41,6 +42,7 @@ import {
   buildMirrorAiPrompt,
   generateMirrorReportAI,
   parsePastedMirrorReport,
+  verifyMirrorReportQuotes,
 } from './mirror-report.js?v=183';
 
 /* ---------- DOM Handles ---------- */
@@ -1361,69 +1363,110 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode) {
   const ac = new AbortController();
   state.mirrorAbort = ac;
   state.mirrorBusy = true;
-  state.mirrorStatus = 'Enhancing reading with AI…';
-  if (state.tab === 'story') render();
+  state.mirrorStatus = 'Reading your chat with AI…';
+  if (state.tab === 'story' || state.tab === 'timeline' || state.tab === 'verdict' || state.tab === 'quiz') render();
   try {
     let changed = false;
-    // 1) Recover placeholder names like "Instagram user" automatically via AI
-    if (isInstagramPlaceholder(state.skeleton?.meta?.partnerName) || isInstagramPlaceholder(state.skeleton?.meta?.youName)) {
-      const found = await inferMissingNamesWithAI(state.skeleton, rawMsgs, {
-        engine: eng,
-        workerUrl: state.workerUrl,
-        geminiKey: state.geminiKey,
-        signal: ac.signal,
-      }).catch(() => null);
-      if (found?.newName) {
-        const { oldName, newName, role } = found;
-        if (role === 'partner') state.skeleton.meta.partnerName = newName;
-        else state.skeleton.meta.youName = newName;
-        for (const m of rawMsgs) { if (m && m.sender === oldName) m.sender = newName; }
-        for (const d of state.skeleton.days || []) {
-          if (typeof d.digest === 'string') d.digest = d.digest.replaceAll(oldName, newName);
-          if (typeof d.reading === 'string') d.reading = d.reading.replaceAll(oldName, newName);
-          if (typeof d.you_text === 'string') d.you_text = d.you_text.replaceAll(oldName, newName);
-          if (typeof d.partner_text === 'string') d.partner_text = d.partner_text.replaceAll(oldName, newName);
-        }
-        if (Array.isArray(state.skeleton.story?.speakers)) {
-          for (const sp of state.skeleton.story.speakers) {
-            if (sp.name === oldName) sp.name = newName;
-          }
-        }
-        changed = true;
-      }
-    }
-    // 2) Run quote-verified Deep AI Mirror automatically (reads Hinglish & real context)
-    if (!state.skeleton.meta?.mirrorAiReport || state.skeleton.meta.mirrorAiReport.mode !== effectiveMode) {
-      const aiReport = await generateMirrorReportAI(
+    // Call 1: Single unified Brandon-grade pass (relationship + name recovery + Mirror + Deep Q1–Q4 + Verdict + Quiz!)
+    const hasAiExtras = Boolean(state.skeleton.meta?.aiExtras?.deep_questions?.length);
+    const hasAiMirror = Boolean(state.skeleton.meta?.mirrorAiReport?.source === 'ai');
+    if (!hasAiExtras || !hasAiMirror) {
+      const unified = await generateUnifiedInsightsAI(
         rawMsgs,
         state.skeleton.days || [],
         { ...state.skeleton.meta, mode: effectiveMode },
         {
-          voice: state.mirrorVoice || 'mirror',
-          extraContext: state.skeleton.meta.mirrorContext || '',
           engine: eng,
           workerUrl: state.workerUrl,
           geminiKey: state.geminiKey,
           signal: ac.signal,
         },
       );
-      if (state.skeleton?.meta && aiReport) {
-        state.skeleton.meta.mirrorAiReport = aiReport;
-        state.mirrorStatus = `AI Mirror ready · ${aiReport.quoteAudit?.verified || 0}/${aiReport.quoteAudit?.total || 0} quotes verified.`;
+      if (unified && state.skeleton?.meta) {
+        // Apply recovered placeholder name if AI found high/medium confidence match
+        const rec = unified.recovered_name;
+        if (rec?.newName && /^(high|medium)$/i.test(String(rec.confidence || '')) && !isInstagramPlaceholder(rec.newName)) {
+          const oldName = rec.oldName || (rec.role === 'you' ? state.skeleton.meta.youName : state.skeleton.meta.partnerName);
+          const newName = String(rec.newName).trim();
+          if (oldName && isInstagramPlaceholder(oldName) && newName.length >= 2 && newName.length <= 28) {
+            if (rec.role === 'you') state.skeleton.meta.youName = newName;
+            else state.skeleton.meta.partnerName = newName;
+            for (const m of rawMsgs) { if (m && m.sender === oldName) m.sender = newName; }
+            for (const d of state.skeleton.days || []) {
+              if (typeof d.digest === 'string') d.digest = d.digest.replaceAll(oldName, newName);
+              if (typeof d.reading === 'string') d.reading = d.reading.replaceAll(oldName, newName);
+              if (typeof d.you_text === 'string') d.you_text = d.you_text.replaceAll(oldName, newName);
+              if (typeof d.partner_text === 'string') d.partner_text = d.partner_text.replaceAll(oldName, newName);
+            }
+            if (Array.isArray(state.skeleton.story?.speakers)) {
+              for (const sp of state.skeleton.story.speakers) {
+                if (sp.name === oldName) sp.name = newName;
+              }
+            }
+          }
+        }
+        // Apply inferred real relationship type
+        const inf = unified.inferred_relationship;
+        if (inf?.type && !state.skeleton.meta.modeOverride) {
+          const okTypes = new Set(['family', 'friends', 'work', 'romantic', 'solo']);
+          if (okTypes.has(inf.type)) state.skeleton.meta.mode = inf.type;
+          state.skeleton.meta.inferredLabel = String(inf.label || '').slice(0, 48);
+        }
+        // Store quote-verified Mirror Report
+        if (unified.mirror_report) {
+          const mr = {
+            ...unified.mirror_report,
+            mode: state.skeleton.meta.mode || effectiveMode,
+            source: 'ai',
+            provider: 'Gemini',
+          };
+          state.skeleton.meta.mirrorAiReport = verifyMirrorReportQuotes(mr, rawMsgs);
+        }
+        // Store AI Deep Q1–Q4, Verdict override, and dynamic Quiz moments
+        state.skeleton.meta.aiExtras = {
+          deep_questions: Array.isArray(unified.deep_questions) ? unified.deep_questions.slice(0, 4) : [],
+          verdict_override: unified.verdict_override || null,
+          quiz_moments: Array.isArray(unified.quiz_moments) ? unified.quiz_moments.slice(0, 5) : [],
+          inferred_relationship: inf || null,
+        };
         changed = true;
+        state.cachedReportKey = '';
+        await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+        if (['story', 'verdict', 'quiz'].includes(state.tab)) render();
       }
     }
+    // Call 2 (+ Call 3 only if >12 days): Warm Offline-App-style daily stories (up to 24 days automatically)
+    const needsDailyAi = (state.skeleton.days || []).slice(0, 24).some((d) => !d.aiEnriched);
+    if (needsDailyAi && !ac.signal.aborted) {
+      state.aiBusy = true;
+      await generateAfterglowAI(state.skeleton, {
+        engine: eng,
+        workerUrl: state.workerUrl,
+        geminiKey: state.geminiKey,
+        signal: ac.signal,
+        messages: rawMsgs,
+        maxBatches: 2,
+        onCheckpoint: async (skel) => {
+          state.cachedReportKey = '';
+          await saveArchive(skel, rawMsgs, state.parsed?.mediaIndex);
+          if (state.tab === 'timeline' || state.tab === 'story') render();
+        },
+      });
+      changed = true;
+    }
     if (changed) {
+      state.mirrorStatus = 'AI reading ready';
       state.cachedReportKey = '';
       await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
     }
   } catch (err) {
-    // Graceful fallback: keep the local report intact without interrupting the user
+    // Graceful fallback: keep local report intact without breaking the UI
     state.mirrorStatus = err?.name === 'AbortError' ? 'AI pass cancelled.' : '';
   } finally {
+    state.aiBusy = false;
     state.mirrorBusy = false;
     if (state.mirrorAbort === ac) state.mirrorAbort = null;
-    if (state.tab === 'story') render();
+    if (['story', 'timeline', 'verdict', 'quiz'].includes(state.tab)) render();
   }
 }
 
@@ -3119,7 +3162,7 @@ function renderEditorialBlock(ed, s, rawCount) {
             `).join('')}
           </div>
           ${hasStart ? `
-            <div class="ed-subhead">Conversation starters <span class="ed-sub-note">(after 4h+ silence)</span></div>
+            <div class="ed-subhead">Who texts first <span class="ed-sub-note">(after a break)</span></div>
             <div class="ed-bars">
               ${ed.starters.map((st, i) => `
                 <div class="ed-bar-row">
@@ -3174,7 +3217,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           <div class="ed-chapter-head">
             <span class="ed-kicker">Chapter 03</span>
             <h2 class="ed-title">The <span class="ed-mark">longest message</span></h2>
-            <p class="card-sub">Longest text per speaker, excluding links, captions, and filler.</p>
+            <p class="card-sub">Your longest single message each.</p>
           </div>
           <div class="ed-rail ed-longest-grid">
             ${ed.longestBySpeaker.map((item) => `
@@ -3273,22 +3316,28 @@ function cvEvidenceBtn(ev, compact = false) {
 }
 
 function renderDeepReportSection(deep, s) {
-  if (!deep || (!deep.bigQuestions?.length && !deep.microPatterns?.length)) return '';
+  const aiQs = s?.meta?.aiExtras?.deep_questions;
+  const qs = Array.isArray(aiQs) && aiQs.length ? aiQs : (deep?.bigQuestions || []);
+  if (!deep && !qs.length) return '';
   const qBadges = ['pink', 'mint', 'gold', 'lavender'];
+  const relLabel = s?.meta?.inferredLabel || deep?.mode || s?.meta?.mode || 'chat';
+  const busyPill = (state.mirrorBusy || state.aiBusy)
+    ? `<span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>Reading with AI…</span>`
+    : `<span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>${aiQs?.length ? 'AI Reading' : 'Quick preview'}</span>`;
   return `
-    <div class="dp-wrap" aria-label="Deep forensic report">
+    <div class="dp-wrap" aria-label="Deep reading">
       <section class="ed-block dp-hero reveal-card">
         <div class="dp-hero-top">
-          <span class="ed-kicker">Deep Reading · ${esc(deep.mode || s.meta.mode || 'chat')}</span>
-          <span class="ed-signal-pill"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(deep.confidenceNote || 'Local forensic scan')}</span>
+          <span class="ed-kicker">Deep Reading · ${esc(relLabel)}</span>
+          ${busyPill}
         </div>
-        <h2 class="dp-headline">${esc(deep.headline)}</h2>
-        ${deep.subhead ? `<p class="dp-subhead">${esc(deep.subhead)}</p>` : ''}
+        <h2 class="dp-headline">${esc(s?.meta?.mirrorAiReport?.headline || deep?.headline || 'What stands out in this chat')}</h2>
+        ${(s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead) ? `<p class="dp-subhead">${esc(s?.meta?.mirrorAiReport?.verdict_line || deep?.subhead)}</p>` : ''}
       </section>
 
-      ${deep.bigQuestions?.length ? `
+      ${qs.length ? `
         <section class="dp-q-grid" aria-label="Four big questions">
-          ${deep.bigQuestions.map((q, i) => `
+          ${qs.map((q, i) => `
             <article class="ed-block dp-q-card reveal-card">
               <div class="dp-q-head">
                 <span class="dp-q-num dp-q-${qBadges[i % 4]}">${esc(q.num || i + 1)}</span>
@@ -3322,7 +3371,7 @@ function renderDeepReportSection(deep, s) {
       ${deep.shift?.rows?.length ? `
         <section class="ed-block reveal-card" aria-label="How the chat shifted over time">
           <div class="ed-chapter-head">
-            <span class="ed-kicker">Trajectory</span>
+            <span class="ed-kicker">Over time</span>
             <h2 class="ed-title">Early, middle, <span class="ed-mark">and now</span></h2>
             ${deep.shift.shiftSummary ? `<p class="card-sub">${esc(deep.shift.shiftSummary)}</p>` : ''}
           </div>
@@ -3449,8 +3498,8 @@ function renderMirrorReportSection(mirror, s) {
   const audit = mirror.quoteAudit || { total: 0, verified: 0, dropped: 0 };
   const isExternal = mirror.source === 'ai' || mirror.source === 'pasted';
   const badgeText = isExternal
-    ? `${audit.verified}/${audit.total || mirror.receipts?.length || 0} quotes verified${audit.dropped > 0 ? ` · ${audit.dropped} hallucination${audit.dropped === 1 ? '' : 's'} dropped` : ''}`
-    : `${audit.verified || mirror.receipts?.length || 0} verified · Offline forensic`;
+    ? 'Quotes checked against your chat'
+    : (state.mirrorBusy ? 'Reading with AI…' : 'Quick preview');
   const badgeCls = audit.dropped > 0 ? 'is-warn' : isExternal ? 'is-ai' : 'is-local';
   const savedCtx = s?.meta?.mirrorContext || '';
   const pInfo = providerInfo();
@@ -3481,7 +3530,7 @@ function renderMirrorReportSection(mirror, s) {
         <div class="mr-hero-top">
           <div class="mr-kicker-row">
             <span class="ed-kicker">The Mirror Report · ${esc(mirror.mode || s?.meta?.mode || 'chat')}</span>
-            <span class="mr-source-pill">${esc(mirror.source === 'ai' ? `AI · ${mirror.provider || 'Gemini'}` : mirror.source === 'pasted' ? 'Imported JSON' : 'Free · Instant')}</span>
+            <span class="mr-source-pill">${esc(mirror.source === 'ai' ? 'AI Reading' : mirror.source === 'pasted' ? 'Imported' : 'Preview')}</span>
           </div>
           <span class="mr-verify-badge ${badgeCls}" title="Every quoted receipt is verified verbatim against your actual chat log">
             <span class="mr-verify-dot" aria-hidden="true"></span>${esc(badgeText)}
@@ -3497,7 +3546,7 @@ function renderMirrorReportSection(mirror, s) {
               <button type="button" class="mr-voice-pill ${voice === id ? 'active' : ''}" data-mirror-voice="${id}" aria-pressed="${voice === id ? 'true' : 'false'}">${esc(lbl)}</button>
             `).join('')}
           </div>
-          <span class="mr-voice-hint">All 3 lenses free · ${esc(voiceLabels[voice][1])}</span>
+          <span class="mr-voice-hint">${esc(voiceLabels[voice][1])}</span>
         </div>
 
         ${activeNote ? `
@@ -4489,7 +4538,7 @@ function renderTimeline() {
             <div class="day-head">
               <div>
                 <div class="day-date">${esc(d.date)}</div>
-                <div class="day-tone">${esc(d.scenes?.[0]?.title || d.tone_tag)}</div>
+                <div class="day-tone">${esc(d.aiEnriched ? d.tone_tag : (d.scenes?.[0]?.title || d.tone_tag))}</div>
               </div>
               <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span></div>
             </div>
@@ -4501,7 +4550,7 @@ function renderTimeline() {
               <p class="reading-p">${renderNarrativeWithQuotes(d.reading, d.date, d.contexts)}</p>
               <div class="ctx-drawer hidden" id="qctx-${d.date}"></div>
             `}
-            <details class="day-data"><summary>Day details &amp; statistics</summary>
+            <details class="day-data"><summary>Day breakdown</summary>
             <p class="card-sub">${d.total} messages · peak ${esc(d.rhythm.peak_hour)}${d.unAnalyzedMediaCount ? ` · ${d.unAnalyzedMediaCount} media items not read as text` : ''}</p>
             ${d.matrices ? `
               <div class="matrix-strip" aria-label="Day matrices">
@@ -4515,7 +4564,7 @@ function renderTimeline() {
             ` : ''}
             </details>
             ${d.moments.length ? `
-              <details class="day-data"><summary>Original key moments</summary>
+              <details class="day-data"><summary>Key messages</summary>
               <div class="moments-list">
                 ${d.moments.map((m, idx) => `
                   <div>
@@ -4629,7 +4678,7 @@ function renderAllDays() {
 /* ---------- VIEW 4: WHAT ARE WE? (Consensual Theatrical Verdict Stage) ---------- */
 function renderVerdict() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
-  const v = s.verdict || {
+  const baseV = s.verdict || {
     id: 'divorced-dads',
     title: 'Everyday Duo',
     themeId: state.baseTheme,
@@ -4637,8 +4686,15 @@ function renderVerdict() {
     tagline: 'Consistent check-ins across the archive.',
     traits: [],
     evidence: [],
-    caveat: 'Playful reading based on your chat stats.',
+    caveat: 'Playful reading based on your chat.',
   };
+  const vo = s.meta?.aiExtras?.verdict_override;
+  const v = vo?.title ? {
+    ...baseV,
+    title: vo.title,
+    tagline: vo.tagline || baseV.tagline,
+    traits: Array.isArray(vo.traits) && vo.traits.length ? vo.traits : baseV.traits,
+  } : baseV;
 
   const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
   const catLabel = categoryLabels[v.category] || 'Chat Match';
@@ -4742,7 +4798,19 @@ function renderVerdict() {
 function renderQuiz() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
-  const quiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
+  const baseQuiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
+  const aiQms = (s.meta?.aiExtras?.quiz_moments || [])
+    .filter((qm) => qm && qm.prompt && Array.isArray(qm.options) && qm.options.length >= 2)
+    .map((qm, i) => ({
+      id: `ai-q-${i}`,
+      prompt: String(qm.prompt),
+      options: qm.options.map(String),
+      answer: typeof qm.answer === 'number' ? String(qm.options[qm.answer] ?? qm.options[0]) : String(qm.answer || qm.options[0]),
+      fact: String(qm.fact || ''),
+    }));
+  const quiz = aiQms.length
+    ? { ...baseQuiz, questions: [...aiQms, ...baseQuiz.questions].slice(0, 10) }
+    : baseQuiz;
   const answeredCount = quiz.questions.filter((q) => state.quizAnswers[q.id]).length;
   const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
   const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
