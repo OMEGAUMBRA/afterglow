@@ -1207,7 +1207,11 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     'STYLE & QUALITY RULES (QUALITY OVER QUANTITY):',
     '- Write like a sharp, observant friend who read EVERY message and is giving you the real truth in simple words — NOT a chatbot, NOT a therapist, NOT a professor.',
     '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
-    '- DEEP, SPECIFIC, ZERO FILLER: Take as much space as the real chat deserves — do NOT rush or shrink the report into a short summary. Catch real patterns: silence gaps, sudden shifts, who checks in first, missing/blocked replies, handles/accounts moved to, named side people, running jokes, and Hinglish slang.',
+    '- DEEP, SPECIFIC, ZERO FILLER: Take as much space as the real chat deserves — do NOT rush or shrink the report into a short summary. Catch the things most people miss when reading their own texts:',
+    '  * CAUSE & EFFECT ("this led to this"): Connect early jokes, promises, excuses, small fights, or habits directly to what happened weeks or months later — show the reader what they didn\'t notice at the time.',
+    '  * DEAD ENDS ("what didn\'t lead anywhere"): Point out promises that quietly faded, plans that stayed just talk, questions left unanswered, or problems brushed aside only to come back bigger.',
+    '  * INVISIBLE CLUES: Reply delays, sudden topic switches, long silence gaps, who always texts first after silence, missing/blocked replies, handles/other apps moved to, repeating lines, named side people, and Hinglish double-meanings.',
+    '- Catchy, honest, straight to the point — every single claim backed by real moments, dates, or word-for-word bubbles.',
     '- Put **bold** ONLY on the 1 real takeaway line per paragraph — never spam bold everywhere. Use `backticks` only for handles, usernames, or exact slang words.',
     '- Put short exact `bubbles` stacks right after the line that sets them up (1–4 real lines — just like proof screenshots).',
     '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO "Here is an analysis of...".',
@@ -1249,7 +1253,16 @@ export async function generateEditorialReportAI(
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  const targetChapters = pool.length >= 250 ? '5' : pool.length >= 60 ? '4' : '2 to 3';
+  // Scale chapter count naturally with real chat size so big chats never get squeezed or cut off
+  const targetChapters = pool.length >= 5000
+    ? '7 to 9'
+    : pool.length >= 1000
+      ? '6 to 7'
+      : pool.length >= 250
+        ? '5 to 6'
+        : pool.length >= 60
+          ? '4'
+          : '2 to 3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1315,7 +1328,7 @@ export async function generateEditorialReportAI(
         beats: Array.isArray(ch?.beats) ? ch.beats.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 6) : [],
       }))
       .filter((ch) => ch.title)
-      .slice(0, 6);
+      .slice(0, 10);
 
     if (!outline.length) {
       throw new Error('The AI returned an empty chapter plan. Please try again.');
@@ -1343,40 +1356,50 @@ export async function generateEditorialReportAI(
   const pendingIndices = outline
     .map((bp, i) => ({ bp, i }))
     .filter(({ bp }) => !doneTitles.has(bp.title));
-  const priorSummaries = report.chapters.map((c, idx) => `Ch ${idx + 1} "${c.title}": ${c.summary || c.thesis || 'covered'}`);
+  const byIdx = new Map(report.chapters.map((ch) => [outline.findIndex((bp) => bp.title === ch.title), ch]));
   let failedChapterError = null;
+  const WAVE_SIZE = 2;
 
-  if (pendingIndices.length) {
+  // Stream chapters in 2-wide parallel waves so Chapter 1 pops onto the page right away while later chapters load
+  for (let w = 0; w < pendingIndices.length; w += WAVE_SIZE) {
+    if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
+    const wave = pendingIndices.slice(w, w + WAVE_SIZE);
+    const waveNums = wave.map(({ i }) => i + 1).join(' & ');
+    const pctBase = 20 + Math.round((byIdx.size / Math.max(1, outline.length)) * 75);
+    const livePrior = outline
+      .map((bp, j) => (byIdx.has(j) ? `Ch ${j + 1} "${bp.title}": ${byIdx.get(j).summary || bp.thesis}` : ''))
+      .filter(Boolean);
+    onProgress?.(`Writing Chapter${wave.length > 1 ? 's' : ''} ${waveNums} of ${outline.length}…`, pctBase, report);
+
     const otherChaptersList = outline
       .map((c, j) => `  ${j + 1}. "${c.title}" — ${c.thesis}`)
       .join('\n');
-    const names = pendingIndices.map(({ i }) => i + 1).join(', ');
-    onProgress?.(`Writing ${pendingIndices.length === 1 ? `Chapter ${names}` : `Chapters ${names} in parallel`}…`, 32, report);
 
-    const results = await Promise.allSettled(pendingIndices.map(async ({ bp, i }, slot) => {
+    const results = await Promise.allSettled(wave.map(async ({ bp, i }, slot) => {
       if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
-      if (slot > 0) await abortableDelay(slot * 140, signal);
+      if (slot > 0) await abortableDelay(slot * 160, signal);
       const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 27000 });
       const chapterPrompt = [
-        `You are writing CHAPTER ${i + 1} of ${outline.length} in the book "${report.title}" (${report.tagline}).`,
+        `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,
         '',
         dossierHeader,
         '',
-        `FULL BOOK MAP (stay strictly in YOUR lane — do NOT steal or summarize other chapters!):`,
+        `FULL REPORT MAP (stay strictly in YOUR lane — do NOT steal or summarize other chapters!):`,
         otherChaptersList,
-        priorSummaries.length ? `\nALREADY COVERED IN PREVIOUS CHAPTERS (do NOT repeat these hooks or re-introduce the cast):\n${priorSummaries.join('\n')}` : '',
+        livePrior.length ? `\nALREADY WRITTEN IN EARLIER CHAPTERS (connect back if relevant — do NOT repeat hooks or re-introduce the same cast):\n${livePrior.join('\n')}` : '',
         '',
         `YOUR CHAPTER ASSIGNMENT:`,
         `- Title: ${bp.emoji} ${bp.title}`,
-        `- Single thesis: ${bp.thesis}`,
-        bp.beats.length ? `- Narrative beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
+        `- Core arc: ${bp.thesis}`,
+        bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
-        'FULL DEPTH, NO SHORT SUMMARY (SIMPLE, EVERYDAY ENGLISH):',
-        `- Do NOT cap yourself short or summarize! Take all the space the real moments deserve — write ${pool.length >= 120 ? '5 to 8' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **650 to 1,200 words** when the chat has rich material, and stay honest with zero fluff on tiny chats).`,
-        '- Stay on each real moment long enough to tell what actually happened, connect patterns across different dates (silence, shift in effort, joke vs. real feeling, handles/side people), and land one strong punchline.',
-        '- Weave **2 to 4 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the sentence that sets them up.',
-        '- End on one clear line that sticks with the reader (never "In conclusion").',
+        'FULL DEPTH, CATCHY HINDSIGHT & SIMPLE ENGLISH:',
+        `- Do NOT cap yourself short or summarize! Write ${pool.length >= 120 ? '5 to 8' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **650 to 1,200 words** when the chat has real material, and zero fluff on tiny chats).`,
+        '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
+        '- Catch the tiny facts most people miss: reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
+        '- Weave **2 to 4 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the line that sets them up.',
+        '- End on one sharp line that sticks with the reader (never "In conclusion").',
         '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
         '',
         'Return ONLY valid JSON matching this exact schema:',
@@ -1409,10 +1432,11 @@ export async function generateEditorialReportAI(
       };
     }));
 
-    const byIdx = new Map(report.chapters.map((ch) => [outline.findIndex((bp) => bp.title === ch.title), ch]));
+    let waveAdded = 0;
     for (const r of results) {
       if (r.status === 'fulfilled' && r.value?.chapterObj) {
         byIdx.set(r.value.index, r.value.chapterObj);
+        waveAdded++;
       } else if (r.status === 'rejected') {
         if (r.reason?.name === 'AbortError') throw r.reason;
         failedChapterError = r.reason;
@@ -1421,7 +1445,20 @@ export async function generateEditorialReportAI(
     report.chapters = outline
       .map((_, i) => byIdx.get(i))
       .filter(Boolean);
-    if (report.chapters.length) await onCheckpoint?.(report);
+    report.wordCount = countProseWords(report.intro_blocks) + report.chapters.reduce((s, c) => s + (c.wordCount || countProseWords(c.blocks)), 0);
+    if (waveAdded) {
+      await onCheckpoint?.(report);
+      onProgress?.(
+        report.chapters.length < outline.length
+          ? `Loaded ${report.chapters.length} of ${outline.length} chapters — writing the rest…`
+          : 'Your full report is ready',
+        20 + Math.round((report.chapters.length / Math.max(1, outline.length)) * 78),
+        report,
+      );
+    }
+    if (w + WAVE_SIZE < pendingIndices.length && !signal?.aborted) {
+      await abortableDelay(220, signal);
+    }
   }
 
   report.incomplete = report.chapters.length < outline.length;

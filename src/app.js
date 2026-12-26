@@ -29,7 +29,7 @@ import {
   extractJson,
   describeProvider,
   validateWorkerUrl,
-} from './ai-engine.js?v=204';
+} from './ai-engine.js?v=206';
 import { askOracle } from './oracle.js?v=183';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
@@ -5404,7 +5404,12 @@ function renderEditorialReportTab() {
         ${renderEditorialBlocks(rep.intro_blocks)}
       </section>
 
-      ${rep.chapters.map((ch, idx) => `
+      ${(rep.outline?.length ? rep.outline : rep.chapters).map((item, idx) => {
+        const ch = rep.outline?.length
+          ? rep.chapters.find((c) => c.title === item.title)
+          : item;
+        if (ch) {
+          return `
         <section class="br-chapter reveal-card">
           <div class="br-chapter-head">
             <div class="br-chapter-badge" aria-hidden="true">${esc(ch.emoji || '✨')}</div>
@@ -5415,8 +5420,19 @@ function renderEditorialReportTab() {
           <div class="br-chapter-body">
             ${renderEditorialBlocks(ch.blocks)}
           </div>
-        </section>
-      `).join('')}
+        </section>`;
+        }
+        return `
+        <section class="br-chapter br-chapter-loading${busy ? ' is-writing' : ''}" aria-busy="${busy ? 'true' : 'false'}">
+          <div class="br-chapter-head">
+            <div class="br-chapter-badge" aria-hidden="true">${esc(item.emoji || '⏳')}</div>
+            <div class="br-chapter-kicker">Chapter ${idx + 1} of ${rep.outline.length}${busy ? ' · Writing…' : ' · Waiting'}</div>
+            <h2 class="br-chapter-title">${esc(item.title)}</h2>
+            <p class="br-chapter-sub">${esc(busy ? 'Connecting the real moments and quotes for this chapter…' : (item.thesis || 'Tap Finish remaining above to write this chapter.'))}</p>
+          </div>
+          ${busy ? '<div class="br-skel-lines" aria-hidden="true"><i></i><i></i><i class="short"></i></div>' : ''}
+        </section>`;
+      }).join('')}
 
       ${renderEmailReportSection(s, activeMirror, deep)}
     </article>

@@ -9945,6 +9945,35 @@ body.ag-tab-hidden .ag-wiz-bub {
   margin: 0;
   color: var(--text);
 }
+.br-chapter-loading {
+  opacity: 0.86;
+  border-style: dashed;
+}
+.br-chapter-sub {
+  margin: 10px auto 0;
+  max-width: 480px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+.br-skel-lines {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.br-skel-lines i {
+  display: block;
+  height: 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(120, 120, 140, 0.10), rgba(120, 120, 140, 0.22), rgba(120, 120, 140, 0.10));
+  background-size: 220% 100%;
+  animation: wkShimmer 1.5s linear infinite;
+}
+.br-skel-lines i.short { width: 64%; }
+@media (prefers-reduced-motion: reduce) {
+  .br-skel-lines i { animation: none; }
+}
+
 .br-ornament {
   display: flex;
   align-items: center;
