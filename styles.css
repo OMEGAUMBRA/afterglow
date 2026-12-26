@@ -6685,6 +6685,172 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   }
   .ct-float { opacity: 0; }
 }
+
+/* =========================================================================
+   v169 — Optical Precision Forensic Scanner (No clip-art magnifying glass!)
+   Live 24h waveform illumination, rotating reticle, ruler ticks, real findings
+   ========================================================================= */
+.ag-op-card {
+  max-width: 720px;
+  padding: 28px;
+}
+.ag-op-viewport {
+  --lens-h: 304px;
+  background:
+    radial-gradient(80% 70% at 50% 50%, color-mix(in srgb, var(--accent) 6%, transparent), transparent 72%),
+    var(--ed-glass-sub, var(--surface-2));
+}
+.ag-op-ruler {
+  position: absolute; top: 14px; bottom: 14px; width: 10px; z-index: 2; pointer-events: none;
+  opacity: 0.34;
+  background-image: repeating-linear-gradient(180deg, var(--muted) 0px, var(--muted) 1px, transparent 1px, transparent 14px);
+}
+.ag-op-ruler-l { left: 6px; }
+.ag-op-ruler-r { right: 6px; }
+
+/* Frosted optical scan band replacing cartoon magnifying glass */
+.ag-op-glass-band {
+  position: absolute; left: 0; right: 0; top: -30px; height: 60px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 16%, transparent) 0%,
+    rgba(255, 255, 255, 0.22) 48%,
+    color-mix(in srgb, var(--accent-2, var(--accent)) 14%, transparent) 100%
+  );
+  border-top: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-2, var(--accent)) 38%, transparent);
+  backdrop-filter: brightness(1.04) saturate(1.18);
+  -webkit-backdrop-filter: brightness(1.04) saturate(1.18);
+}
+.ag-op-laser {
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent-2, var(--accent)) 12%, #ffffff 50%, var(--accent) 88%, transparent 100%);
+  box-shadow:
+    0 0 12px 1.5px color-mix(in srgb, var(--accent) 72%, transparent),
+    0 0 28px 3px color-mix(in srgb, var(--accent-2, var(--accent)) 40%, transparent);
+}
+.ag-op-rider { gap: 0; }
+.ag-op-reticle {
+  position: absolute; width: 74px; height: 74px; border-radius: 50%;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 62%, transparent);
+  box-shadow: 0 0 20px -2px color-mix(in srgb, var(--accent) 32%, transparent);
+  animation: agReticleSpin 9s linear infinite;
+  pointer-events: none;
+}
+.ag-lens-card.is-compact .ag-op-reticle { width: 58px; height: 58px; }
+.ag-op-core {
+  position: relative; z-index: 1;
+  width: 52px; height: 52px;
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 1.5px var(--accent),
+    0 0 28px 2px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 10px 24px -8px rgba(0, 0, 0, 0.42);
+}
+@keyframes agReticleSpin {
+  to { transform: rotate(360deg); }
+}
+
+/* Live 24h waveform telemetry strip */
+.ag-op-telemetry {
+  margin-top: 14px;
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 14px; border-radius: 14px;
+  background: var(--ed-glass-sub, var(--surface-2));
+  border: 1px solid var(--ed-hairline, var(--border));
+}
+.ag-op-wave {
+  flex: 1; min-width: 0; height: 26px;
+  display: grid; grid-template-columns: repeat(24, minmax(0, 1fr));
+  align-items: end; gap: 3px;
+}
+.ag-op-hcol {
+  display: block; height: var(--hh, 24%); border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 14%, transparent);
+  transition: background 240ms ease, box-shadow 240ms ease, transform 240ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.ag-op-hcol.is-lit {
+  background: linear-gradient(180deg, var(--accent) 0%, var(--accent-2, var(--accent)) 100%);
+  box-shadow: 0 0 10px -1px color-mix(in srgb, var(--accent) 62%, transparent);
+  transform: scaleY(1.06);
+}
+.ag-op-readout {
+  display: flex; align-items: baseline; gap: 10px; flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+.ag-op-count { font-size: 12px; font-weight: 500; color: var(--muted); }
+.ag-op-pct { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--accent); min-width: 38px; text-align: right; }
+
+/* Smooth GPU progress bar */
+.ag-op-bar {
+  transform-origin: left center;
+  transition: transform 420ms cubic-bezier(.16, 1, .3, 1);
+}
+
+/* Live interactive stage checklist */
+.ag-op-stages {
+  list-style: none; margin: 14px 0 0; padding: 0;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 14px;
+}
+.ag-op-stage {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 500; color: var(--muted);
+  opacity: 0.48;
+  transition: opacity 280ms ease, color 280ms ease, transform 280ms cubic-bezier(.16, 1, .3, 1);
+}
+.ag-op-stage.is-active {
+  opacity: 1; color: var(--text); font-weight: 600;
+  transform: translate3d(2px, 0, 0);
+}
+.ag-op-stage.is-done {
+  opacity: 0.9; color: var(--text);
+}
+.ag-op-sdot {
+  width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  border: 1.5px solid var(--muted);
+  background: transparent;
+  transition: background 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
+}
+.ag-op-stage.is-active .ag-op-sdot {
+  border-color: var(--accent); background: var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.ag-op-stage.is-done .ag-op-sdot {
+  border-color: var(--green, #16a34a); background: var(--green, #16a34a);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--green, #16a34a) 55%, transparent);
+}
+
+/* Live discovery chips fading in as real findings complete */
+.ag-op-discoveries {
+  display: flex; flex-wrap: wrap; gap: 7px;
+  margin-top: 12px; min-height: 26px;
+}
+.ag-op-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--accent) 10%, var(--ed-glass-sub, var(--surface-2)));
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--ed-hairline, var(--border)));
+  color: var(--text);
+  animation: agDiscPop 0.35s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.ag-op-pdot {
+  width: 5px; height: 5px; border-radius: 50%; background: var(--accent);
+}
+@keyframes agDiscPop {
+  from { opacity: 0; transform: translate3d(0, 6px, 0) scale(0.92); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@media (max-width: 640px) {
+  .ag-op-card { padding: 18px 14px; }
+  .ag-op-stages { grid-template-columns: 1fr; }
+  .ag-op-telemetry { flex-direction: column; align-items: stretch; gap: 8px; }
+  .ag-op-readout { justify-content: space-between; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ag-op-reticle, .ag-op-pill { animation: none !important; }
+}
 [data-theme="cafe"] .chat-try-arrow:disabled {
   opacity: 0.44;
   color: var(--muted);

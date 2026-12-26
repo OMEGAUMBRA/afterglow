@@ -32,9 +32,9 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=164';
-import { buildContextModalController } from './context-viewer.js?v=164';
-import { buildDeepReport } from './deep-patterns.js?v=164';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=169';
+import { buildContextModalController } from './context-viewer.js?v=169';
+import { buildDeepReport } from './deep-patterns.js?v=169';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -339,6 +339,10 @@ const state = {
   zipThreadBusy: false,
   parsingBusy: false,
   edMessagesLoading: false,
+  scanState: null,
+  cachedReportKey: '',
+  cachedEditorial: null,
+  cachedDeepReport: null,
 };
 
 /* ---------- Utilities ---------- */
@@ -1127,16 +1131,76 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     }
   }
   const resolvedMode = modeOverride || 'auto';
+  const rawMsgs = state.parsed?.messages || [];
+  const totalCount = rawMsgs.length;
   state.modeOverride = resolvedMode;
   state.partnerFilter = 'all';
   state.timelineLimit = 25;
   state.monthFilter = 'all';
+  state.cachedReportKey = '';
+  state.cachedEditorial = null;
+  state.cachedDeepReport = null;
   state.parsingBusy = true;
+
+  // Compute lightweight 24h histogram immediately for the live scanner waveform
+  const scanHours = Array(24).fill(0);
+  for (let i = 0; i < rawMsgs.length; i++) {
+    const h = Number.isFinite(rawMsgs[i].hour) ? rawMsgs[i].hour : Number(String(rawMsgs[i].time || '0').split(':')[0]) || 0;
+    if (h >= 0 && h < 24) scanHours[h]++;
+  }
+
+  state.scanState = {
+    stage: 0,
+    pct: 12,
+    scanned: Math.round(totalCount * 0.14),
+    total: totalCount,
+    status: 'Parsing message order & participants…',
+    hours: scanHours,
+    discoveries: [],
+  };
+  const nextFrame = () => new Promise((r) => setTimeout(r, 40));
+  const waitFloor = async (since, minMs) => {
+    const rem = minMs - (performance.now() - since);
+    if (rem > 0) await new Promise((r) => setTimeout(r, rem));
+  };
+  const updateScanDom = () => {
+    const sc = state.scanState;
+    if (!sc) return;
+    const bar = appEl.querySelector('.ag-op-bar');
+    if (bar) bar.style.transform = `scaleX(${Math.max(0.06, Math.min(1, sc.pct / 100))})`;
+    const numEl = appEl.querySelector('.ag-op-count');
+    if (numEl) numEl.textContent = `${sc.scanned.toLocaleString()} / ${sc.total.toLocaleString()}`;
+    const pctEl = appEl.querySelector('.ag-op-pct');
+    if (pctEl) pctEl.textContent = `${Math.round(sc.pct)}%`;
+    const subEl = appEl.querySelector('.ed-scan-sub');
+    if (subEl) subEl.textContent = sc.status;
+    const litCols = Math.round((sc.pct / 100) * 24);
+    appEl.querySelectorAll('.ag-op-hcol').forEach((el, idx) => el.classList.toggle('is-lit', idx < litCols));
+    appEl.querySelectorAll('.ag-op-stage').forEach((el, idx) => {
+      el.classList.toggle('is-done', idx < sc.stage);
+      el.classList.toggle('is-active', idx === sc.stage);
+    });
+    const feed = appEl.querySelector('.ag-op-discoveries');
+    if (feed && sc.discoveries.length > feed.children.length) {
+      for (let i = feed.children.length; i < sc.discoveries.length; i++) {
+        const pill = document.createElement('span');
+        pill.className = 'ag-op-pill';
+        const dot = document.createElement('span');
+        dot.className = 'ag-op-pdot';
+        dot.setAttribute('aria-hidden', 'true');
+        pill.appendChild(dot);
+        pill.appendChild(document.createTextNode(sc.discoveries[i]));
+        feed.appendChild(pill);
+      }
+    }
+  };
+
   const startedAt = performance.now();
   render();
   try {
+    // Stage 1: Core timeline & daily scoring inside Web Worker
     state.skeleton = await runWorkerBuild({
-      messages: state.parsed.messages,
+      messages: rawMsgs,
       youName,
       partnerName,
       modeOverride: resolvedMode,
@@ -1147,12 +1211,55 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
       state.skeleton.meta.reportFocus = focus;
       state.skeleton.meta.reportLang = lang;
     }
+    const dayCount = state.skeleton?.meta?.dayCount || state.skeleton?.days?.length || 0;
+    state.scanState.stage = 1;
+    state.scanState.pct = 38;
+    state.scanState.scanned = Math.round(totalCount * 0.42);
+    state.scanState.status = 'Mapping silences, reply speeds & starters…';
+    state.scanState.discoveries.push(`${totalCount.toLocaleString()} msgs · ${dayCount} active days`);
+    updateScanDom();
+    await waitFloor(startedAt, 950);
+    await nextFrame();
+
+    // Stage 2: Pre-compute editorial chapters (real share, starters, streaks, late-night %, words)
+    const ed = buildEditorialChapters(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {});
+    state.cachedEditorial = ed;
+    const peakLabel = `${String(ed.peakHour || 0).padStart(2, '0')}:00`;
+    state.scanState.stage = 2;
+    state.scanState.pct = 68;
+    state.scanState.scanned = Math.round(totalCount * 0.74);
+    state.scanState.status = 'Scanning rituals, shifts & subtle patterns…';
+    state.scanState.discoveries.push(`Peak ${peakLabel} · ${ed.after10Pct}% late-night`);
+    if (ed.longestSilenceDays >= 2) state.scanState.discoveries.push(`Longest gap: ${ed.longestSilenceDays}d quiet`);
+    updateScanDom();
+    await waitFloor(startedAt, 1900);
+    await nextFrame();
+
+    // Stage 3: Pre-compute deep forensic report (4 Big Questions, shift, micro-patterns, rituals, comeback, Keep/Stop/Ask)
+    const effectiveMode = resolvedMode !== 'auto' ? resolvedMode : (state.skeleton.meta?.modeOverride || state.skeleton.meta?.mode);
+    const deep = rawMsgs.length ? buildDeepReport(rawMsgs, state.skeleton.days || [], { ...state.skeleton.meta, mode: effectiveMode }) : null;
+    state.cachedDeepReport = deep;
+    state.cachedReportKey = `${state.skeleton.meta?.startDate}|${state.skeleton.meta?.endDate}|${totalCount}|${effectiveMode}|${youName}|${partnerName}`;
+    state.scanState.stage = 3;
+    state.scanState.pct = 90;
+    state.scanState.scanned = totalCount;
+    state.scanState.status = 'Finalizing chapters & saving locally…';
+    if (deep?.microPatterns?.length) state.scanState.discoveries.push(`${deep.microPatterns.length} deep patterns found`);
+    if (deep?.rituals?.length) state.scanState.discoveries.push(`${deep.rituals.length} daily rituals mapped`);
+    updateScanDom();
+
     state.oracleLog = [];
-    if (persist) await saveArchive(state.skeleton, state.parsed.messages, state.parsed.mediaIndex);
-    const elapsed = performance.now() - startedAt;
-    if (elapsed < 2600) await new Promise((r) => setTimeout(r, 2600 - elapsed));
+    if (persist) await saveArchive(state.skeleton, rawMsgs, state.parsed.mediaIndex);
+    await waitFloor(startedAt, 3150);
+
+    state.scanState.stage = 4;
+    state.scanState.pct = 100;
+    state.scanState.status = 'Report ready.';
+    updateScanDom();
+    await new Promise((r) => setTimeout(r, 260));
   } finally {
     state.parsingBusy = false;
+    state.scanState = null;
     render();
   }
 }
@@ -1905,7 +2012,7 @@ function buildLensPreviewRows(msgs = []) {
   return [...base, ...base];
 }
 
-function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid', msgs = [], pct = null, compact = false, footLeft = 'On-device only', footRight = 'Local browser worker', showStages = false, showCancel = false }) {
+function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid', msgs = [], pct = null, compact = false, footLeft = 'On-device only', footRight = 'Local browser worker', showStages = false, showCancel = false, scanState = null }) {
   const loopRows = buildLensPreviewRows(msgs);
   const feedHtml = loopRows.map((row) => `
     <div class="ag-lbub ag-lside-${row.side}">
@@ -1914,9 +2021,19 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       ${row.time ? `<span class="ag-ltime">${esc(row.time)}</span>` : ''}
     </div>
   `).join('');
-  const pctStyle = Number.isFinite(pct) && pct > 0 ? `width:${Math.min(100, Math.max(6, Math.round(pct)))}%;animation:none;` : '';
+  const livePct = scanState ? scanState.pct : (Number.isFinite(pct) && pct > 0 ? pct : 0);
+  const barStyle = livePct > 0 ? `transform:scaleX(${Math.max(0.06, Math.min(1, livePct / 100))});` : '';
+  const hours = scanState?.hours || null;
+  const maxHr = hours ? Math.max(1, ...hours) : 1;
+  const litCols = hours ? Math.round((livePct / 100) * 24) : 0;
+  const stages = [
+    'Index timeline & speakers',
+    'Map silences, replies & streaks',
+    'Detect rituals, shifts & patterns',
+    'Assemble deep story report',
+  ];
   return `
-    <section class="ag-lens-card${compact ? ' is-compact' : ''}" role="status" aria-live="polite">
+    <section class="ag-lens-card ag-op-card${compact ? ' is-compact' : ''}" role="status" aria-live="polite">
       <div class="ed-scan-head">
         <span class="ag-lens-head-badge" aria-hidden="true">
           <svg viewBox="0 0 32 32" fill="none">
@@ -1931,42 +2048,55 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         ${badgeText ? `<span class="ed-signal-pill ed-sig-${badgeTone}"><span class="ed-sig-dot" aria-hidden="true"></span>${esc(badgeText)}</span>` : ''}
         ${showCancel ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:6px 13px;font-size:12px">Cancel</button>` : ''}
       </div>
-      <div class="ag-lens-viewport" aria-hidden="true">
+
+      <div class="ag-lens-viewport ag-op-viewport" aria-hidden="true">
+        <div class="ag-op-ruler ag-op-ruler-l"></div>
+        <div class="ag-op-ruler ag-op-ruler-r"></div>
         <div class="ag-lens-feed ag-lens-feed-base">${feedHtml}</div>
         <div class="ag-lens-lit-clip">
           <div class="ag-lens-feed ag-lens-feed-lit">${feedHtml}</div>
         </div>
-        <div class="ag-lens-beam">
-          <span class="ag-lens-aura"></span>
-          <span class="ag-lens-line"></span>
-          <span class="ag-lens-rider">
-            <span class="ag-rider-logo">
+        <div class="ag-lens-beam ag-op-beam">
+          <span class="ag-op-glass-band"></span>
+          <span class="ag-lens-line ag-op-laser"></span>
+          <span class="ag-lens-rider ag-op-rider">
+            <span class="ag-op-reticle"></span>
+            <span class="ag-rider-logo ag-op-core">
               <svg viewBox="0 0 32 32" fill="none">
                 <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
                 <circle cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
               </svg>
             </span>
-            <span class="ag-rider-glass">
-              <svg viewBox="0 0 44 44" fill="none">
-                <circle cx="23" cy="18" r="10.5" fill="rgba(255,255,255,0.68)" stroke="currentColor" stroke-width="3.2"/>
-                <circle cx="23" cy="18" r="7" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="1.4"/>
-                <path d="M15.2 25.8L7.5 33.5" stroke="currentColor" stroke-width="5.2" stroke-linecap="round"/>
-                <path d="M15.2 25.8L7.5 33.5" stroke="var(--accent)" stroke-width="2.8" stroke-linecap="round"/>
-              </svg>
-            </span>
-            <span class="ag-rider-pop" aria-hidden="true">✨</span>
           </span>
         </div>
       </div>
-      <div class="ed-scan-progress"><i class="ed-scan-bar" ${pctStyle ? `style="${pctStyle}"` : ''}></i></div>
-      ${showStages ? `
-        <ol class="ed-scan-stages" aria-label="Analysis stages">
-          <li class="ed-stg ed-stg-1"><span class="ed-stg-dot" aria-hidden="true"></span><span>Indexing messages &amp; timelines</span></li>
-          <li class="ed-stg ed-stg-2"><span class="ed-stg-dot" aria-hidden="true"></span><span>Mapping silences, replies &amp; starters</span></li>
-          <li class="ed-stg ed-stg-3"><span class="ed-stg-dot" aria-hidden="true"></span><span>Catching rituals, shifts &amp; patterns</span></li>
-          <li class="ed-stg ed-stg-4"><span class="ed-stg-dot" aria-hidden="true"></span><span>Composing your deep report</span></li>
-        </ol>
+
+      ${hours ? `
+        <div class="ag-op-telemetry">
+          <div class="ag-op-wave" aria-hidden="true">
+            ${hours.map((cnt, h) => `<i class="ag-op-hcol${h < litCols ? ' is-lit' : ''}" style="--hh:${cnt ? Math.max(18, Math.round((cnt / maxHr) * 100)) : 12}%"></i>`).join('')}
+          </div>
+          <div class="ag-op-readout">
+            <span class="ag-op-count">${(scanState.scanned || 0).toLocaleString()} / ${(scanState.total || 0).toLocaleString()}</span>
+            <strong class="ag-op-pct">${Math.round(livePct)}%</strong>
+          </div>
+        </div>
       ` : ''}
+
+      <div class="ed-scan-progress"><i class="ed-scan-bar ag-op-bar" style="${barStyle}${scanState ? 'animation:none;' : ''}"></i></div>
+
+      ${showStages ? `
+        <ol class="ag-op-stages" aria-label="Analysis stages">
+          ${stages.map((lbl, idx) => {
+            const stg = scanState?.stage ?? 0;
+            return `<li class="ag-op-stage${idx < stg ? ' is-done' : ''}${idx === stg ? ' is-active' : ''}"><span class="ag-op-sdot" aria-hidden="true"></span><span>${lbl}</span></li>`;
+          }).join('')}
+        </ol>
+        <div class="ag-op-discoveries" aria-live="polite">
+          ${(scanState?.discoveries || []).map((d) => `<span class="ag-op-pill"><span class="ag-op-pdot" aria-hidden="true"></span>${esc(d)}</span>`).join('')}
+        </div>
+      ` : ''}
+
       <div class="ed-scan-foot">
         <span>${esc(footLeft)}</span>
         <span>${esc(footRight)}</span>
@@ -1984,12 +2114,13 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       const sigTone = msgTotal >= 800 && daySetSize >= 14 ? 'high' : msgTotal >= 120 && daySetSize >= 4 ? 'mid' : 'low';
       const sigText = sigTone === 'high' ? 'Excellent signal' : sigTone === 'mid' ? 'Strong signal' : 'Light sample';
       appEl.innerHTML = renderAgLensScanner({
-        titleHtml: `Afterglow is reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages`,
-        sub: 'Processed locally in your browser. Nothing leaves this device.',
+        titleHtml: `Analyzing <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages`,
+        sub: state.scanState?.status || 'Processed locally in your browser. Nothing leaves this device.',
         badgeText: sigText,
         badgeTone: sigTone,
         msgs,
         showStages: true,
+        scanState: state.scanState,
       });
       return;
     }
@@ -3055,8 +3186,22 @@ function renderStory() {
     });
   }
   const s = hydrateArchive(state.skeleton, rawMsgs);
-  const ed = buildEditorialChapters(rawMsgs, s.days, s.meta);
-  const deep = rawMsgs.length ? buildDeepReport(rawMsgs, s.days, { ...s.meta, mode: state.modeOverride !== 'auto' ? state.modeOverride : (s.meta.modeOverride || s.meta.mode) }) : null;
+  const effectiveMode = state.modeOverride !== 'auto' ? state.modeOverride : (s.meta.modeOverride || s.meta.mode);
+  const reportKey = `${s.meta.startDate}|${s.meta.endDate}|${rawMsgs.length}|${effectiveMode}|${s.meta.youName}|${s.meta.partnerName}`;
+  let ed;
+  let deep;
+  if (state.cachedReportKey === reportKey && state.cachedEditorial && (state.cachedDeepReport || !rawMsgs.length)) {
+    ed = state.cachedEditorial;
+    deep = state.cachedDeepReport;
+  } else {
+    ed = buildEditorialChapters(rawMsgs, s.days, s.meta);
+    deep = rawMsgs.length ? buildDeepReport(rawMsgs, s.days, { ...s.meta, mode: effectiveMode }) : null;
+    if (rawMsgs.length) {
+      state.cachedReportKey = reportKey;
+      state.cachedEditorial = ed;
+      state.cachedDeepReport = deep;
+    }
+  }
   const recoveredName = state.parsed?.messages?.find(m => m.nameRecoveryReason && m.originalSender);
   const maxHour = Math.max(1, ...s.story.hourly.map((x) => x.total));
   const st = s.psychStats || {};
