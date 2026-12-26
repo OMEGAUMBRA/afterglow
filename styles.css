@@ -10996,3 +10996,281 @@ body.ag-tab-hidden .ag-wiz-bub {
     transform: none;
   }
 }
+
+/* =========================================================================
+   v214 — Micro-UI Life Pass: Seamless Glassy Progress Bars, Live Dots,
+          Step Pills, Ornaments & Tactile Chrome Controls
+   ========================================================================= */
+@keyframes agMicroSheen {
+  0% { transform: translateX(-120%); }
+  60%, 100% { transform: translateX(140%); }
+}
+@keyframes agDotBreathe {
+  0%, 100% { transform: scale(1); opacity: 0.9; }
+  50% { transform: scale(1.22); opacity: 1; }
+}
+
+/* 1. All progress tracks get a thin glassy rim + subtle inner depth */
+.ag-wiz-prog,
+.wk-prog-track,
+.br-progress-bar,
+.roulette-bar,
+.progress-track,
+.quiz-progress-track,
+.ag-wiz-sp-track,
+.wk-start-track {
+  padding: 1.5px;
+  height: auto;
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.14),
+    0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+[data-theme="cafe"] :is(.ag-wiz-prog, .wk-prog-track, .br-progress-bar, .roulette-bar, .progress-track, .quiz-progress-track, .ag-wiz-sp-track, .wk-start-track) {
+  background: rgba(255, 245, 232, 0.06);
+  border-color: rgba(15, 10, 8, 0.62);
+  box-shadow:
+    inset 0 1px 2px rgba(0, 0, 0, 0.42),
+    0 0 0 1px rgba(242, 204, 143, 0.16);
+}
+.ag-wiz-prog > i,
+.wk-prog-track > i,
+.br-progress-bar > i,
+.roulette-fill,
+.progress-fill,
+.quiz-progress-fill {
+  height: 7px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background-image: linear-gradient(90deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent) 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 14px -2px color-mix(in srgb, var(--accent) 55%, transparent);
+  animation: agBorderFlowX 5.4s linear infinite;
+}
+.wk-prog-track > i,
+.br-progress-bar > i { height: 5.5px; }
+.ag-wiz-prog > i::after,
+.wk-prog-track > i::after,
+.br-progress-bar > i::after,
+.roulette-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.38) 50%, transparent 100%);
+  transform: translateX(-120%);
+  animation: agMicroSheen 4.8s ease-in-out infinite;
+  pointer-events: none;
+}
+.ag-wiz-sp-track > i { height: 7px; }
+.wk-start-track > .wk-start-fill { height: 13px; }
+.wk-start-fill {
+  background-image: linear-gradient(90deg, var(--you) 0%, var(--partner) 50%, var(--you) 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 12px -2px color-mix(in srgb, var(--you) 42%, transparent);
+  animation: wkBarSlideX 0.72s cubic-bezier(0.22, 1, 0.36, 1) 240ms backwards, agBorderFlowX 5.6s linear infinite;
+}
+
+/* 2. Frosted top-bar controls & step pills (Wizard & Walkthrough) */
+.ag-wiz-step-lbl,
+.wk-step-lbl {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 0.2s ease, color 0.2s ease;
+}
+.ag-wiz-back,
+.wk-back-btn {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), var(--shadow-sm);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.ag-wiz-back:hover,
+.wk-back-btn:hover {
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 0 14px -3px color-mix(in srgb, var(--accent) 48%, transparent);
+}
+.ag-wiz-skip,
+.wk-skip-top,
+.wk-skip-link {
+  border-radius: 999px;
+  padding: 5px 11px;
+  transition: opacity 0.18s ease, color 0.18s ease, background 0.18s ease, transform 0.14s ease;
+}
+.ag-wiz-skip:hover,
+.wk-skip-top:hover,
+.wk-skip-link:hover {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  transform: translateY(-0.5px);
+}
+
+/* 3. Calendar cube meters get live glossy gradient + soft glow */
+.cube-meter i {
+  background-image: linear-gradient(90deg, var(--cube-c) 0%, color-mix(in srgb, var(--cube-c) 65%, #ffffff) 50%, var(--cube-c) 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  box-shadow: 0 0 8px color-mix(in srgb, var(--cube-c) 46%, transparent);
+  animation: agBorderFlowX 6s linear infinite;
+}
+
+/* 4. Live dots, badges & status indicators across every tab */
+.ai-dot,
+.mr-verify-dot,
+.ag-op-pdot,
+.ag-op-sdot.is-active,
+.hour-col.is-peak::before,
+.mini-splash .stk-dot {
+  animation: agDotBreathe 2.6s ease-in-out infinite;
+  box-shadow: 0 0 8px color-mix(in srgb, currentColor 60%, transparent);
+}
+.ai-dot { box-shadow: 0 0 10px color-mix(in srgb, var(--green) 72%, transparent); }
+.ag-op-pdot { box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 68%, transparent); }
+.hour-col.is-peak::before { box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 72%, transparent); }
+.wk-dot.is-you { box-shadow: 0 0 9px color-mix(in srgb, var(--you) 68%, transparent); }
+.wk-dot.is-them { box-shadow: 0 0 9px color-mix(in srgb, var(--partner) 68%, transparent); }
+.wk-od { box-shadow: 0 0 10px currentColor; }
+.wk-od-1 { color: rgba(255, 93, 177, 0.72); }
+.wk-od-2 { color: rgba(255, 212, 59, 0.72); }
+.wk-od-3 { color: rgba(92, 224, 168, 0.72); }
+.wk-od-4 { color: rgba(96, 165, 250, 0.72); }
+
+/* 5. Chapter ornament, Report avatar, Deep-Q numbers & step counters */
+.br-ornament span {
+  height: 1.5px;
+  width: 44px;
+  background-image: linear-gradient(90deg, transparent, var(--accent), var(--accent-2), transparent);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  animation: agBorderFlowX 5.8s linear infinite;
+}
+.br-ornament i {
+  color: var(--accent);
+  animation: agDotBreathe 3.2s ease-in-out infinite;
+}
+.br-avatar {
+  background-image: linear-gradient(125deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent) 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 6px 18px -4px color-mix(in srgb, var(--accent) 52%, transparent);
+  animation: agBorderFlowX 6s linear infinite;
+}
+.dp-q-num,
+.how-step-num {
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease;
+}
+.dp-q-card:hover .dp-q-num,
+.how-card:hover .how-step-num {
+  transform: scale(1.1) rotate(-4deg);
+}
+.how-step-num {
+  background-image: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 6px 16px -4px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+.mr-check {
+  background: linear-gradient(135deg, #10b981, #14b8a6);
+  color: #fff;
+  box-shadow: 0 0 10px -2px rgba(16, 185, 129, 0.58);
+}
+
+/* 6. Smooth transitions on controls that previously snapped */
+.dock-select,
+.local-reading-chevron,
+.ctx-close,
+.cv-close-btn,
+.mr-context-toggle,
+.mail-link-btn,
+.br-regen-btn,
+.ag-ai-banner-x,
+.tl-dot {
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease, box-shadow 0.18s ease;
+}
+.ag-ai-banner-x:hover,
+.cv-close-btn:hover,
+.ctx-close:hover {
+  transform: scale(1.06);
+}
+
+/* 7. Native <progress> in Timeline reading bar gets crisp theme pill styling */
+.local-reading-panel progress,
+.mobile-reading-progress progress {
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+.local-reading-panel progress::-webkit-progress-bar,
+.mobile-reading-progress progress::-webkit-progress-bar {
+  background: transparent;
+  border-radius: 999px;
+}
+.local-reading-panel progress::-webkit-progress-value,
+.mobile-reading-progress progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  border-radius: 999px;
+}
+
+/* 8. Scene item vertical accent becomes live */
+.scene-item {
+  position: relative;
+  border-left: 0;
+  padding-left: 14px;
+}
+.scene-item::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 3px;
+  border-radius: 999px;
+  background-image: linear-gradient(180deg, var(--accent) 0%, var(--accent-2) 50%, var(--accent) 100%);
+  background-size: 100% 200%;
+  background-repeat: repeat-y;
+  animation: agBorderFlowY 4.8s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ag-wiz-prog > i,
+  .ag-wiz-prog > i::after,
+  .wk-prog-track > i,
+  .wk-prog-track > i::after,
+  .br-progress-bar > i,
+  .br-progress-bar > i::after,
+  .roulette-fill,
+  .roulette-fill::after,
+  .progress-fill,
+  .quiz-progress-fill,
+  .wk-start-fill,
+  .cube-meter i,
+  .ai-dot,
+  .mr-verify-dot,
+  .ag-op-pdot,
+  .ag-op-sdot.is-active,
+  .hour-col.is-peak::before,
+  .mini-splash .stk-dot,
+  .br-ornament span,
+  .br-ornament i,
+  .br-avatar,
+  .scene-item::before {
+    animation: none !important;
+  }
+}
