@@ -1,5 +1,5 @@
-import { getLocalModelCapabilities } from './local-model.js?v=140';
-import { runLocalReadings } from './local-reading-runner.js?v=183';
+import { getLocalModelCapabilities } from './local-model.js?v=141';
+import { runLocalReadings } from './local-reading-runner.js?v=184';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=183';
 import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=183';
 import { buildDailySceneReading } from './reader.js?v=183';
@@ -31,13 +31,14 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=222';
-import { askOracle } from './oracle.js?v=183';
+} from './ai-engine.js?v=223';
+import { askOracle } from './oracle.js?v=184';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=235';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=241';
+import { initDragonFlight } from './dragon-flight.js?v=241';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -47,7 +48,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=183';
+} from './mirror-report.js?v=184';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -68,18 +69,6 @@ const tpBaseGrid = document.getElementById('tp-base-grid');
 const tpVerdictGrid = document.getElementById('tp-verdict-grid');
 const currentThemeDot = document.getElementById('current-theme-dot');
 const currentThemeName = document.getElementById('current-theme-name');
-
-const museFab = document.getElementById('muse-fab');
-const museDrawer = document.getElementById('muse-drawer');
-const btnMuseClose = document.getElementById('btn-muse-close');
-const btnMuseExpand = document.getElementById('btn-muse-expand');
-const musePrivacyBadge = document.getElementById('muse-privacy-badge');
-const musePersonaBar = document.getElementById('muse-persona-bar');
-const museChips = document.getElementById('muse-chips');
-const museLogEl = document.getElementById('muse-log');
-const museConsentEl = document.getElementById('muse-consent');
-const museForm = document.getElementById('muse-form');
-const museInput = document.getElementById('muse-input');
 
 const ambientStickersEl = document.getElementById('ambient-stickers');
 const lightbox = document.getElementById('lightbox');
@@ -1958,7 +1947,7 @@ function filterVerifiedDeepItems(deep, rawMsgs) {
 
 async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress = null) {
   if (!state.skeleton || !rawMsgs?.length) return { ok: true };
-  if (state.engine === 'local' || (!state.workerUrl && !state.geminiKey)) return { ok: false, error: 'Deep reading is paused in Settings.' };
+  if (state.engine === 'local' || (!state.workerUrl && !state.geminiKey)) return { ok: false, error: 'Deep reading is turned off in Settings.' };
   const eng = state.engine || 'auto';
   const ac = new AbortController();
   state.mirrorAbort = ac;
@@ -2049,7 +2038,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
             unspoken: unspokenText,
             mode: state.skeleton.meta.mode || effectiveMode,
             source: 'ai',
-            provider: 'Gemini',
+            provider: 'Afterglow',
           };
           state.skeleton.meta.mirrorAiReport = verifyMirrorReportQuotes(mr, rawMsgs);
         }
@@ -2150,7 +2139,7 @@ function renderConsentBanner(pInfo, prefix = '') {
     ? `Compact digests for ${state.skeleton?.days?.length || 0} day(s) (counts, top phrases, short excerpts)`
     : `Your question + up to 5 day summaries + up to 8 matching excerpts`;
   return `
-    <div class="consent-banner" role="region" aria-label="External AI data confirmation">
+    <div class="consent-banner" role="region" aria-label="External reading confirmation">
       <div>
         <div class="card-title" style="font-size:14px">Send excerpts to ${esc(pInfo.providerName)}?</div>
         <div class="card-sub" style="margin-top:4px;font-size:12.5px"><strong>Destination:</strong> ${esc(pInfo.destination)}<br/><strong>What leaves device:</strong> ${esc(scopeText)}</div>
@@ -2255,55 +2244,7 @@ function bindConsentButtons(container, prefix, onPolishConfirm) {
 }
 
 /* ---------- Floating Instagram-Muse Quick-Ask Drawer ---------- */
-function renderMuseDrawer() {
-  // Muse removed for now
-  if (museFab) museFab.classList.add('hidden');
-  if (museDrawer) museDrawer.classList.add('hidden');
-  return;
-
-  const pInfo = providerInfo();
-  if (musePrivacyBadge) musePrivacyBadge.textContent = pInfo.badge;
-  musePersonaBar?.querySelectorAll('[data-muse-persona]').forEach((b) => {
-    b.classList.toggle('active', b.dataset.musePersona === state.oraclePersona);
-  });
-
-  const quickPrompts = [
-    'What was our busiest day?',
-    'Give us a reflection prompt',
-    'How did our vibe shift?',
-  ];
-  if (museChips) {
-    museChips.innerHTML = quickPrompts.map((q) => `<button type="button" class="muse-chip" data-muse-ask="${esc(q)}">${esc(q)}</button>`).join('');
-    museChips.querySelectorAll('[data-muse-ask]').forEach((b) => {
-      b.onclick = () => submitOracle(b.dataset.museAsk);
-    });
-  }
-
-  if (museLogEl) {
-    if (!state.oracleLog.length) {
-      museLogEl.innerHTML = `<div class="oracle-empty" style="font-size:12.5px">Ask about any day, top emoji, or switch to <strong>Reflection Coach</strong> — answers pop up right here.</div>`;
-    } else {
-      museLogEl.innerHTML = state.oracleLog.map((m) => `
-        <div class="${m.role === 'user' ? 'msg-user' : 'msg-bot'}">${m.role === 'user' ? esc(m.text) : formatOracleText(m.text)}</div>
-      `).join('') + (state.oracleBusy ? typingBubbleHtml('Thinking') : '');
-      museLogEl.scrollTop = museLogEl.scrollHeight;
-      museLogEl.querySelectorAll('[data-jump]').forEach((btn) => {
-        btn.onclick = () => {
-          state.museOpen = false;
-          renderMuseDrawer();
-          jumpToDate(btn.dataset.jump);
-        };
-      });
-    }
-  }
-
-  if (museConsentEl) {
-    const showConsent = state.pendingAiAction?.type === 'oracle';
-    museConsentEl.classList.toggle('hidden', !showConsent);
-    museConsentEl.innerHTML = showConsent ? renderConsentBanner(pInfo, 'muse-') : '';
-    if (showConsent) bindConsentButtons(museConsentEl, 'muse-');
-  }
-}
+function renderMuseDrawer() {}
 
 const CHAT_TYPE_CARDS = [
   { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', video: 'assets/chats/relationship.mp4?v=183', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
@@ -3067,7 +3008,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     if (state.scanError && !state.parsingBusy) {
       appEl.innerHTML = `
         <section class="ed-block" style="max-width:600px;margin:64px auto;text-align:center;padding:36px 28px">
-          <div class="ed-kicker">Reading Paused</div>
+          <div class="ed-kicker">Temporarily Unavailable</div>
           <h2 class="dp-headline" style="margin:10px 0 12px">Could not finish the reading</h2>
           <p class="card-sub" style="margin:0 auto 22px;max-width:460px">${esc(state.scanError.message || 'The service is busy or temporarily unreachable.')}</p>
           <div class="row-gap" style="justify-content:center;flex-wrap:wrap">
@@ -5068,7 +5009,7 @@ function renderSynthesizedReading(day) {
       <span>${esc(e.sender)} · ${esc(e.time)}</span><q>${hl(e.text)}</q></button>` : '';
   }).join('')}</div>`;
   return `<section class="scene-reading" aria-label="Personal conversation reading">
-    <div class="scene-heading"><span class="scene-kicker">Personal reading</span><span class="scene-hint">${r.source === 'illustrative' ? 'Hand-written fictional example' : r.source === 'local-rules' ? 'Source-linked reading' : 'Model-assisted · written on this device'}</span></div>
+    <div class="scene-heading"><span class="scene-kicker">Personal reading</span><span class="scene-hint">${r.source === 'illustrative' ? 'Hand-written fictional example' : r.source === 'local-rules' ? 'Source-linked reading' : 'Written on this device'}</span></div>
     ${r.source === 'local-model'
       ? `<div class="grounded-passages">${(r.takeaways || []).slice(0, 3).map(t => `
           <p>${hl(t.text)}</p>${refs(t.evidenceIds, 2)}`).join('')}</div>`
@@ -5098,7 +5039,7 @@ async function startLocalReading(selection) {
   state.localReadingAbort = controller;
   state.localReadingBusy = true;
   state.localReadingProgress = 0;
-  state.localReadingStatus = 'Preparing the on-device model…';
+  state.localReadingStatus = 'Preparing your reader…';
   state.localReadingDate = null;
   render();
   let accepted = 0, skipped = 0, outcome = '';
@@ -5114,7 +5055,7 @@ async function startLocalReading(selection) {
         state.localReadingDate = p.date || null;
         state.localReadingProgress = p.progress || 0;
         state.localReadingStatus = p.phase === 'reading'
-          ? `Writing ${p.date} · ${p.index + 1} of ${p.total}` : p.text || 'Preparing model…';
+          ? `Writing ${p.date} · ${p.index + 1} of ${p.total}` : p.text || 'Preparing reader…';
         const label = document.getElementById('local-reading-status');
         const bar = document.getElementById('local-reading-progress');
         if (label) label.textContent = state.localReadingStatus;
@@ -5131,11 +5072,11 @@ async function startLocalReading(selection) {
       }
     });
     skipped = result.skipped;
-    outcome = `Saved ${accepted} personal reading${accepted === 1 ? '' : 's'}.${result.fallback ? ` ${result.fallback} used source-linked wording because the model draft could not be verified.` : ''}${skipped ? ` ${skipped} could not be verified and kept their existing reading.` : ''}`;
+    outcome = `Saved ${accepted} personal reading${accepted === 1 ? '' : 's'}.${result.fallback ? ` ${result.fallback} used source-linked wording because the draft could not be verified.` : ''}${skipped ? ` ${skipped} could not be verified and kept their existing reading.` : ''}`;
   } catch (error) {
     outcome = controller.signal.aborted || error?.name === 'AbortError'
       ? `Stopped. ${accepted} reading(s) completed.`
-      : `Local generation failed. ${accepted} reading(s) completed. ${error?.message || 'Please try another available model.'}`;
+      : `Could not finish reading. ${accepted} reading(s) completed. ${error?.message || 'Please try again.'}`;
   } finally {
     if (state.skeleton === target) {
       if (accepted) {
@@ -6197,7 +6138,6 @@ function bindDashboardEvents() {
   };
 
   appEl.querySelector('[data-mobile-surprise]')?.addEventListener('click', () => triggerSurpriseDay());
-  appEl.querySelectorAll('[data-mobile-ask-muse]').forEach(btn => btn.addEventListener('click', () => museFab?.click()));
   document.getElementById('ripcord-btn')?.addEventListener('click', () => triggerSurpriseDay());
   document.getElementById('btn-surprise-again')?.addEventListener('click', () => triggerSurpriseDay());
   document.getElementById('btn-surprise-close')?.addEventListener('click', () => { state.surprisePick = null; render(); });
@@ -6441,7 +6381,7 @@ function bindDashboardEvents() {
     if (state.skeleton?.meta) state.skeleton.meta.mirrorContext = val;
     state.cachedReportKey = '';
     state.cachedMirrorReport = null;
-    state.mirrorStatus = val ? 'Off-chat context saved — offline Mirror refreshed.' : 'Context cleared.';
+    state.mirrorStatus = val ? 'Off-chat context saved — Mirror Report refreshed.' : 'Context cleared.';
     render();
     try { await saveArchive(state.skeleton, state.parsed?.messages || [], state.parsed?.mediaIndex); } catch {}
     showToast(val ? 'Off-chat context saved.' : 'Context cleared.');
@@ -6669,7 +6609,7 @@ function bindDashboardEvents() {
           await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
         }
       }).catch((e) => {
-        console.warn('Live verdict AI fallback:', e?.message || e);
+        console.warn('Live verdict fallback:', e?.message || e);
       }).finally(() => {
         clearTimeout(timeoutId);
         aiDone = true;
@@ -6901,7 +6841,7 @@ function bindDashboardEvents() {
       if (!res.ok) throw new Error(data.error || 'Could not send verification code.');
       if (data.mode === 'unconfigured') {
         state.mailUnconfigured = true;
-        state.mailStatus = 'Email delivery needs a free RESEND_API_KEY in your Cloudflare Worker before real inbox codes can go out.';
+        state.mailStatus = 'Email delivery is not enabled yet.';
         state.mailStatusKind = '';
       } else {
         state.mailChallenge = data.challenge || '';
@@ -6928,7 +6868,7 @@ function bindDashboardEvents() {
     }
     if (state.mailUnconfigured && !state.mailChallenge) {
       state.mailStep = 'sent';
-      state.mailStatus = 'Preview complete! Add RESEND_API_KEY in Cloudflare Worker to send real inbox emails.';
+      state.mailStatus = 'Preview complete — email delivery is not enabled yet.';
       state.mailStatusKind = 'ok';
       render();
       return;
@@ -7456,36 +7396,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// Muse Floating Bubble Wiring
-museFab?.addEventListener('click', () => {
-  state.museOpen = !state.museOpen;
-  renderMuseDrawer();
-  if (state.museOpen) setTimeout(() => museInput?.focus(), 120);
-});
-btnMuseClose?.addEventListener('click', () => {
-  state.museOpen = false;
-  renderMuseDrawer();
-});
-btnMuseExpand?.addEventListener('click', () => {
-  state.museOpen = false;
-  state.tab = 'oracle';
-  render();
-  window.scrollTo({ top: 0 });
-});
-musePersonaBar?.querySelectorAll('[data-muse-persona]').forEach((btn) => {
-  btn.onclick = () => {
-    state.oraclePersona = btn.dataset.musePersona;
-    renderMuseDrawer();
-  };
-});
-museForm?.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const q = museInput?.value.trim();
-  if (!q) return;
-  museInput.value = '';
-  submitOracle(q);
-});
-
 // Save HTML & New chat (protected by 750ms Hold-to-Confirm micro-interaction)
 btnExport?.addEventListener('click', () => state.skeleton && exportPortableHtml(state.skeleton));
 async function performNewChatReset() {
@@ -7650,6 +7560,7 @@ dockNav?.addEventListener('click', () => requestAnimationFrame(() => microUi.syn
 setTheme(state.theme);
 render();
 syncMicro();
+initDragonFlight();
 loadArchive().then((saved) => {
   if (saved?.skeleton?.days?.length && !state.skeleton) {
     state.savedArchive = saved;

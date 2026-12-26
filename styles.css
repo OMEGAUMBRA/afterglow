@@ -9676,42 +9676,49 @@ body.ag-tab-hidden .ag-wiz-bub {
     0 20px 44px -18px rgba(0, 0, 0, 0.46);
 }
 
+/* Exact 11.48.42 PM.mov Calendar Card proportions (~71% viewport, chunky ~25px rounded squares, row-by-row light-up) */
+.wk-body:has(.wk-heat-card) {
+  max-width: 1060px;
+}
 .wk-heat-card {
   background: var(--wk-heat-bg);
   color: var(--wk-heat-ink);
   border-radius: 26px;
-  padding: 22px;
+  padding: 34px 34px 30px;
   border: 1px solid var(--wk-heat-bd);
   box-shadow: var(--shadow-md);
 }
 .wk-heat-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
   gap: 12px;
   flex-wrap: wrap;
-  margin-bottom: 14px;
-  font-size: 14px;
+  margin-bottom: 22px;
+  font-size: 16px;
 }
 .wk-heat-title {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
 }
 .wk-heat-title span {
+  font-size: 19px;
   font-weight: 700;
+  letter-spacing: -0.015em;
   color: var(--wk-heat-title);
 }
 .wk-heat-title strong {
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--wk-heat-muted);
 }
 .wk-heat-preview {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-  padding: 5px 11px;
+  padding: 6px 13px;
   border-radius: 999px;
   background: var(--surface-2);
   border: 1px solid var(--wk-heat-bd);
@@ -9723,37 +9730,66 @@ body.ag-tab-hidden .ag-wiz-bub {
   border-color: var(--border-strong);
   color: var(--wk-heat-ink);
 }
-.wk-heat-grid { display: flex; flex-direction: column; gap: 5px; }
-.wk-heat-row { display: flex; align-items: center; gap: 8px; }
-.wk-heat-m { width: 12px; font-size: 10.5px; color: var(--wk-heat-muted); font-weight: 700; text-align: center; }
-.wk-heat-cells { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 3px; flex: 1; }
+.wk-heat-grid { display: flex; flex-direction: column; gap: 5.5px; }
+.wk-heat-row { display: flex; align-items: center; gap: 14px; }
+.wk-heat-m { width: 16px; font-size: 14px; color: var(--wk-heat-muted); font-weight: 700; text-align: center; flex-shrink: 0; }
+.wk-heat-cells { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); gap: 5.5px; flex: 1; }
+/* Base cube sits immediately visible at 1:1 size (empty dark square) — zero scale pop! */
 .wk-cell {
   position: relative;
   display: block;
   aspect-ratio: 1;
-  border-radius: 3.5px;
+  border-radius: 16%;
   background: var(--wk-heat-empty);
-  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.18s ease;
-  animation: wkCellWave 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards;
-  will-change: transform, opacity;
+  overflow: hidden;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+  animation: none;
 }
-.wk-cell.is-pad { background: transparent; animation: none; pointer-events: none; }
+.wk-cell.is-pad { background: transparent; pointer-events: none; }
 .wk-cell:not(.is-pad) { cursor: pointer; }
-.wk-cell:not(.is-pad):hover { transform: scale(1.32); z-index: 2; filter: brightness(1.12); }
-.wk-cell.lvl-1, .wk-leg-sw.lvl-1 { background: var(--wk-l1); }
-.wk-cell.lvl-2, .wk-leg-sw.lvl-2 { background: var(--wk-l2); }
-.wk-cell.lvl-3, .wk-leg-sw.lvl-3 { background: var(--wk-l3); }
-.wk-cell.lvl-4, .wk-leg-sw.lvl-4 {
+.wk-cell:not(.is-pad):hover { transform: scale(1.24); z-index: 2; filter: brightness(1.12); overflow: visible; }
+/* Exact video light-up overlay: fades smoothly from empty -> lit color over 780ms ease-out, then stays 100% static */
+.wk-cell.lvl-1, .wk-cell.lvl-2, .wk-cell.lvl-3, .wk-cell.lvl-4, .wk-cell.lvl-5 {
+  background: var(--wk-heat-empty);
+  overflow: visible;
+}
+.wk-cell.lvl-1::after,
+.wk-cell.lvl-2::after,
+.wk-cell.lvl-3::after,
+.wk-cell.lvl-4::after,
+.wk-cell.lvl-5::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  animation: wkCellLightUp 780ms ease-out var(--d, 0ms) forwards;
+  pointer-events: none;
+}
+@keyframes wkCellLightUp {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.wk-cell.lvl-1::after, .wk-leg-sw.lvl-1 { background: var(--wk-l1); }
+.wk-cell.lvl-2::after, .wk-leg-sw.lvl-2 { background: var(--wk-l2); }
+.wk-cell.lvl-3::after, .wk-leg-sw.lvl-3 { background: var(--wk-l3); }
+.wk-cell.lvl-4::after, .wk-leg-sw.lvl-4 {
   background: var(--wk-l4);
-  box-shadow: 0 0 8px var(--wk-l4-glow);
+  box-shadow: 0 0 10px var(--wk-l4-glow);
 }
-.wk-cell.lvl-5, .wk-leg-sw.lvl-5 {
+.wk-cell.lvl-5::after, .wk-leg-sw.lvl-5 {
   background: var(--wk-l5);
-  box-shadow: 0 0 9px var(--wk-l5-glow);
+  box-shadow: 0 0 12px var(--wk-l5-glow);
 }
-.wk-cell.lvl-5 {
-  /* Static soft glow only — no infinite pulsing or live color cycling */
-  animation: wkCellWave 0.56s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms) backwards;
+@media (max-width: 720px) {
+  .wk-heat-card { padding: 18px 14px 16px; border-radius: 20px; }
+  .wk-heat-grid { gap: 3px; }
+  .wk-heat-cells { gap: 2.5px; }
+  .wk-heat-row { gap: 7px; }
+  .wk-heat-m { width: 11px; font-size: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-cell::after { animation: none !important; opacity: 1 !important; }
 }
 .wk-heat-legend {
   display: flex;
@@ -13736,6 +13772,51 @@ body.ag-tab-hidden .br-chapter-sticker {
 body.ag-tab-hidden .fp-stk { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) {
   .fp-stk { animation: none !important; }
+}
+
+/* v239 — Cinematic Flying Dragon (60/120 FPS pure GPU + soft ember canvas) */
+.ag-dragon-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 45;
+  overflow: hidden;
+  contain: strict;
+}
+.ag-dragon-embers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.ag-dragon-actor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 260px;
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, opacity;
+  transform-origin: center center;
+  backface-visibility: hidden;
+}
+.ag-dragon-actor img {
+  width: 100%;
+  height: auto;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 18px 28px rgba(0, 0, 0, 0.34));
+}
+[data-theme="anime"] .ag-dragon-actor img {
+  filter: drop-shadow(0 14px 24px rgba(130, 32, 86, 0.24));
+}
+[data-theme="bubblegum"] .ag-dragon-actor img {
+  filter: drop-shadow(0 16px 24px rgba(60, 20, 48, 0.24));
+}
+body.ag-tab-hidden .ag-dragon-layer { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ag-dragon-layer { display: none !important; }
 }
 
 /* Pause living sticker loops when tab is hidden or reduced motion is requested */

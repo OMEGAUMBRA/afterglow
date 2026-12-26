@@ -112,9 +112,19 @@ function buildHeatmapGrid(days) {
   };
 
   const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  // Start row-by-row wave from the first active month so reveal begins immediately (matches 11.48.42 PM recording)
+  let firstActiveMonth = 0;
+  for (let mi = 0; mi < 12; mi++) {
+    const prefix = `${year}-${String(mi + 1).padStart(2, '0')}-`;
+    if ([...byDate.entries()].some(([k, v]) => k.startsWith(prefix) && v.count > 0)) {
+      firstActiveMonth = mi;
+      break;
+    }
+  }
   const rows = months.map((letter, mi) => {
     const mm = String(mi + 1).padStart(2, '0');
     const daysInMonth = new Date(Date.UTC(Number(year), mi + 1, 0)).getUTCDate();
+    const rowRel = Math.max(0, mi - firstActiveMonth);
     const cells = [];
     for (let day = 1; day <= 31; day++) {
       if (day > daysInMonth) {
@@ -124,10 +134,10 @@ function buildHeatmapGrid(days) {
       const key = `${year}-${mm}-${String(day).padStart(2, '0')}`;
       const info = byDate.get(key) || { count: 0, score: null };
       const lvl = levelFor(info.count, info.score);
-      // Silky left-to-right column sweep across months (matches reference recording entrance)
-      const delay = mi * 22 + (day - 1) * 14;
-      const sd = 0;
-      cells.push({ lvl, date: key, count: info.count, score: info.score, delay, sd });
+      // Exact video choreography: 550ms/row + 16ms/col + deterministic 3-beat shimmer (±135ms)
+      const shimmer = ((mi * 7 + day) % 3) * 135;
+      const delay = rowRel * 550 + (day - 1) * 16 + shimmer;
+      cells.push({ lvl, date: key, count: info.count, score: info.score, delay, sd: 0 });
     }
     return { letter, cells };
   });
