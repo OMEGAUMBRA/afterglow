@@ -9534,9 +9534,9 @@ body.ag-tab-hidden .ag-wiz-bub {
   --wk-l2: #f9a8d4;
   --wk-l3: #f472b6;
   --wk-l4: #ec4899;
-  --wk-l5: linear-gradient(135deg, #ec4899 0%, #ff7849 100%);
+  --wk-l5: #c91868;
   --wk-l4-glow: rgba(236, 72, 153, 0.30);
-  --wk-l5-glow: rgba(255, 120, 73, 0.42);
+  --wk-l5-glow: rgba(201, 24, 104, 0.46);
   --wk-card-ink: var(--text);
   --wk-p1: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 240, 247, 0.88) 100%);
   --wk-p2: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 247, 255, 0.90) 100%);
@@ -9556,9 +9556,9 @@ body.ag-tab-hidden .ag-wiz-bub {
   --wk-l2: #fbcfe8;
   --wk-l3: #f472b6;
   --wk-l4: #db2777;
-  --wk-l5: linear-gradient(135deg, #db2777 0%, #60a5fa 100%);
-  --wk-l4-glow: rgba(219, 39, 119, 0.28);
-  --wk-l5-glow: rgba(96, 165, 250, 0.42);
+  --wk-l5: #a8155a;
+  --wk-l4-glow: rgba(219, 39, 119, 0.30);
+  --wk-l5-glow: rgba(168, 21, 90, 0.46);
   --wk-p1: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, rgba(252, 231, 243, 0.65) 100%);
   --wk-p2: linear-gradient(145deg, rgba(255, 255, 255, 0.95) 0%, rgba(219, 234, 254, 0.58) 100%);
   --wk-p3: linear-gradient(145deg, rgba(255, 245, 250, 0.96) 0%, rgba(252, 231, 243, 0.72) 100%);
@@ -9580,9 +9580,9 @@ body.ag-tab-hidden .ag-wiz-bub {
   --wk-l2: #8c5a65;
   --wk-l3: #c97b84;
   --wk-l4: #f0a96b;
-  --wk-l5: linear-gradient(135deg, #f0a96b 0%, #f6d9a8 100%);
+  --wk-l5: #f6d9a8;
   --wk-l4-glow: rgba(240, 169, 107, 0.34);
-  --wk-l5-glow: rgba(246, 217, 168, 0.42);
+  --wk-l5-glow: rgba(246, 217, 168, 0.48);
   --wk-card-ink: #f7f1ea;
   --wk-p1: linear-gradient(145deg, rgba(255, 242, 228, 0.09) 0%, rgba(36, 33, 44, 0.58) 100%);
   --wk-p2: linear-gradient(145deg, rgba(240, 169, 107, 0.12) 0%, rgba(34, 31, 42, 0.60) 100%);
