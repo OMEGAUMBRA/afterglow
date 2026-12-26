@@ -32,7 +32,7 @@ import { askOracle } from './oracle.js?v=140';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=119';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
-import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=159';
+import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=160';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -2144,12 +2144,12 @@ function renderEditorialBlock(ed, s, rawCount) {
             <p class="card-sub">Message share and who starts conversations after 4+ hours quiet.</p>
           </div>
           <div class="ed-voice-stack" role="img" aria-label="Share of voice bar">
-            ${ed.speakers.map((sp) => `<span style="width:${Math.max(2, sp.pct)}%;background:${sp.color}" title="${esc(sp.name)}: ${sp.pct}%"></span>`).join('')}
+            ${ed.speakers.map((sp, i) => `<span style="width:${Math.max(2, sp.pct)}%;--bar-c:${sp.color};--bi:${i}" title="${esc(sp.name)}: ${sp.pct}%"></span>`).join('')}
           </div>
           <div class="ed-legend-grid">
             ${ed.speakers.map((sp) => `
               <div class="ed-legend-pill">
-                <span class="ed-swatch" style="background:${sp.color}"></span>
+                <span class="ed-swatch" style="--sw-c:${sp.color};background:${sp.color}"></span>
                 <span class="ed-leg-name">${esc(sp.name)}</span>
                 <strong class="ed-leg-val">${sp.pct}%</strong>
                 <span class="ed-leg-sub">${sp.count.toLocaleString()}</span>
@@ -2159,10 +2159,10 @@ function renderEditorialBlock(ed, s, rawCount) {
           ${hasStart ? `
             <div class="ed-subhead">Conversation starters <span class="ed-sub-note">(after 4h+ silence)</span></div>
             <div class="ed-bars">
-              ${ed.starters.map((st) => `
+              ${ed.starters.map((st, i) => `
                 <div class="ed-bar-row">
                   <span class="ed-bar-lbl">${esc(st.name)}</span>
-                  <span class="ed-bar-track">${st.pct > 0 ? `<i style="width:${st.pct}%;background:${st.color}"></i>` : ''}</span>
+                  <span class="ed-bar-track">${st.pct > 0 ? `<i style="width:${st.pct}%;--bar-c:${st.color};--bi:${i}"></i>` : ''}</span>
                   <strong class="ed-bar-val">${st.pct}%</strong>
                 </div>
               `).join('')}
@@ -2180,19 +2180,19 @@ function renderEditorialBlock(ed, s, rawCount) {
         <div class="ed-rhythm-pills">
           ${ed.medianReplies.map((r) => `
             <div class="ed-stat-chip">
-              <span class="ed-swatch" style="background:${r.color}"></span>
+              <span class="ed-swatch" style="--sw-c:${r.color};background:${r.color}"></span>
               <span class="ed-chip-lbl">${esc(r.name)} median reply</span>
               <strong>${esc(r.label)}</strong>
             </div>
           `).join('')}
           <div class="ed-stat-chip ed-chip-night">
-            <span class="ed-swatch" style="background:var(--accent-2)" aria-hidden="true"></span>
+            <span class="ed-swatch" style="--sw-c:var(--accent-2);background:var(--accent-2)" aria-hidden="true"></span>
             <span class="ed-chip-lbl">After 10pm</span>
             <strong>${ed.after10Pct}%</strong>
           </div>
           ${ed.recordDay ? `
             <button type="button" class="ed-stat-chip ed-chip-btn" data-jump="${esc(ed.recordDay.date)}">
-              <span class="ed-swatch" style="background:var(--accent)" aria-hidden="true"></span>
+              <span class="ed-swatch" style="--sw-c:var(--accent);background:var(--accent)" aria-hidden="true"></span>
               <span class="ed-chip-lbl">Record day (${esc(ed.recordDay.date)})</span>
               <strong>${ed.recordDay.total.toLocaleString()} msgs ↗</strong>
             </button>
@@ -2202,7 +2202,7 @@ function renderEditorialBlock(ed, s, rawCount) {
           ${ed.hourly.map((cnt, h) => {
             const pct = cnt ? Math.max(8, Math.round((cnt / maxHr) * 100)) : 4;
             const isPeak = h === ed.peakHour && cnt > 0;
-            return `<div class="ed-h-col${isPeak ? ' is-peak' : ''}" title="${String(h).padStart(2, '0')}:00 — ${cnt.toLocaleString()} msgs"><i style="height:${pct}%"></i><span>${h % 6 === 0 ? h : ''}</span></div>`;
+            return `<div class="ed-h-col${isPeak ? ' is-peak' : ''}" style="--bi:${h}" title="${String(h).padStart(2, '0')}:00 — ${cnt.toLocaleString()} msgs"><i style="height:${pct}%"></i><span>${h % 6 === 0 ? h : ''}</span></div>`;
           }).join('')}
         </div>
       </section>
@@ -4170,8 +4170,38 @@ function render() {
   } else if (state.tab === 'story') {
     animateStatCounters(appEl);
   }
+  observeGlowReveals(appEl);
   renderMuseDrawer();
   bindDashboardEvents();
+}
+
+let glowObserver = null;
+function observeGlowReveals(root) {
+  if (glowObserver) { glowObserver.disconnect(); glowObserver = null; }
+  const targets = [...root.querySelectorAll('.ed-block, .reveal-card, .story-magazine, .story-split, .wrapped-poster, .quiz-card')];
+  if (!targets.length) return;
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || typeof IntersectionObserver !== 'function') {
+    targets.forEach((el) => el.classList.add('is-revealed'));
+    return;
+  }
+  const vh = window.innerHeight || 900;
+  glowObserver = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-revealed');
+        glowObserver?.unobserve(entry.target);
+      }
+    }
+  }, { threshold: 0.06, rootMargin: '0px 0px -24px 0px' });
+  for (const el of targets) {
+    const rect = el.getBoundingClientRect();
+    if (rect.top < vh * 1.02 && rect.bottom > 0) {
+      requestAnimationFrame(() => el.classList.add('is-revealed'));
+    } else {
+      glowObserver.observe(el);
+    }
+  }
 }
 
 /* Names can be corrected after import. Rebuild all readings with the same names. */

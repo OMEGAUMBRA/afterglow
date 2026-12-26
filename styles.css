@@ -3736,7 +3736,7 @@ button.stat-card:focus-visible,
     from { opacity: 0; transform: translateY(22px) scale(0.985); }
     to   { opacity: 1; transform: translateY(0) scale(1); }
   }
-  .reveal-card {
+  .reveal-card:not(.ed-block) {
     animation: agScrollReveal linear both;
     animation-timeline: view();
     animation-range: entry 0% cover 26%;
@@ -5320,4 +5320,410 @@ html[data-theme="cafe"] {
     animation: none !important;
   }
   .ed-scan-bar { transform: scaleX(0.8); }
+}
+
+/* =========================================================================
+   v160 — Luminous Glossy Glow Bars + WBT-Grade Living Animations Everywhere
+   ========================================================================= */
+
+/* Luminous dots & swatches matching speaker bars */
+.ed-swatch {
+  box-shadow: 0 0 8px color-mix(in srgb, var(--sw-c, var(--accent)) 62%, transparent);
+}
+.ed-sig-dot {
+  animation: agDotPulse 2.4s ease-in-out infinite;
+}
+@keyframes agDotPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50%      { transform: scale(1.16); opacity: 0.82; }
+}
+
+/* Shared GPU sheen sweep across lit bars */
+@keyframes agBarSheen {
+  0%   { transform: translate3d(-120%, 0, 0) skewX(-18deg); }
+  55%, 100% { transform: translate3d(240%, 0, 0) skewX(-18deg); }
+}
+@keyframes agBarGrowX {
+  0%   { transform: scaleX(0.02); opacity: 0.45; }
+  100% { transform: scaleX(1); opacity: 1; }
+}
+@keyframes agBarGrowY {
+  0%   { transform: scaleY(0.08); opacity: 0.45; }
+  100% { transform: scaleY(1); opacity: 1; }
+}
+@keyframes agInkHop {
+  0%   { transform: translate3d(0, 0, 0) scale(1); }
+  38%  { transform: translate3d(0, -3px, 0) scale(1.03); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes agCardReveal {
+  0%   { opacity: 0.01; transform: translate3d(0, 14px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Scroll-triggered entrance (safe: immediately visible on reduced-motion) */
+.ed-block:not(.is-revealed),
+.ed-block .ed-bar-track > i,
+.ed-block .ed-voice-stack > span,
+.ed-block .ed-h-col > i {
+  will-change: transform, opacity;
+}
+.ed-block.is-revealed {
+  animation: agCardReveal 0.55s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+/* Chapter 01 — Luminous glowing stacked voice bar (overflow visible so glow blooms!) */
+.ed-voice-stack {
+  height: 14px;
+  gap: 5px;
+  padding: 2px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--text) 5%, var(--ed-glass-sub));
+  border: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.ed-voice-stack > span {
+  --bar-c: var(--accent);
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  transform-origin: left center;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bar-c) 76%, #ffffff 24%) 0%,
+    var(--bar-c) 56%,
+    color-mix(in srgb, var(--bar-c) 88%, #000000 12%) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 0 14px -1px color-mix(in srgb, var(--bar-c) 62%, transparent),
+    0 3px 10px -2px color-mix(in srgb, var(--bar-c) 44%, transparent);
+  transition: filter 200ms ease, transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.ed-voice-stack > span::before {
+  content: '';
+  position: absolute; left: 6px; right: 6px; top: 1.5px; height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.45);
+  pointer-events: none;
+}
+.ed-voice-stack > span::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+  animation: agBarSheen 3.6s cubic-bezier(.4, 0, .2, 1) infinite;
+  animation-delay: calc(var(--bi, 0) * 0.45s);
+  pointer-events: none;
+}
+.ed-voice-stack > span:hover {
+  filter: brightness(1.08);
+  transform: scaleY(1.22);
+}
+.ed-block.is-revealed .ed-voice-stack > span {
+  animation: agBarGrowX 0.85s cubic-bezier(.16, 1, .3, 1) both;
+  animation-delay: calc(var(--bi, 0) * 90ms);
+}
+
+/* Chapter 01 — Luminous glowing starter bars */
+.ed-bar-track {
+  height: 10px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.05);
+}
+.ed-bar-track > i {
+  --bar-c: var(--accent);
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  transform-origin: left center;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--bar-c) 76%, #ffffff 24%) 0%,
+    var(--bar-c) 58%,
+    color-mix(in srgb, var(--bar-c) 88%, #000000 12%) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.50),
+    0 0 15px -1px color-mix(in srgb, var(--bar-c) 60%, transparent),
+    0 2px 9px -2px color-mix(in srgb, var(--bar-c) 42%, transparent);
+  transition: filter 200ms ease, transform 220ms cubic-bezier(.34, 1.56, .64, 1);
+}
+.ed-bar-track > i::before {
+  content: '';
+  position: absolute; left: 5px; right: 5px; top: 1.5px; height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+}
+.ed-bar-track > i::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 32%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.46), transparent);
+  animation: agBarSheen 4s cubic-bezier(.4, 0, .2, 1) infinite;
+  animation-delay: calc(var(--bi, 0) * 0.55s + 0.3s);
+  pointer-events: none;
+}
+.ed-bar-row:hover .ed-bar-track > i {
+  filter: brightness(1.08);
+  transform: scaleY(1.24);
+}
+.ed-block.is-revealed .ed-bar-track > i {
+  animation: agBarGrowX 0.9s cubic-bezier(.16, 1, .3, 1) both;
+  animation-delay: calc(var(--bi, 0) * 110ms + 120ms);
+}
+
+/* Chapter 02 — Luminous 24h vertical glow bars with wave stagger */
+.ed-h-col > i {
+  position: relative;
+  overflow: hidden;
+  transform-origin: bottom center;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent-2) 82%, #ffffff 18%) 0%,
+    color-mix(in srgb, var(--accent-2) 62%, transparent) 68%,
+    color-mix(in srgb, var(--accent-2) 32%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 0 10px -2px color-mix(in srgb, var(--accent-2) 45%, transparent);
+  transition: transform 220ms cubic-bezier(.34, 1.56, .64, 1), filter 180ms ease;
+}
+.ed-h-col.is-peak > i {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 80%, #ffffff 20%) 0%,
+    var(--accent) 55%,
+    color-mix(in srgb, var(--accent) 60%, transparent) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.52),
+    0 0 18px 0 color-mix(in srgb, var(--accent) 62%, transparent),
+    0 4px 14px -2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.ed-h-col:hover > i {
+  opacity: 1;
+  filter: brightness(1.1);
+  transform: scaleY(1.08);
+}
+.ed-block.is-revealed .ed-h-col > i {
+  animation: agBarGrowY 0.65s cubic-bezier(.16, 1, .3, 1) both;
+  animation-delay: calc(var(--bi, 0) * 18ms);
+}
+
+/* Global luminous glow on ALL existing Afterglow bars everywhere */
+.era-meter {
+  height: 9px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.era-meter i {
+  position: relative;
+  overflow: hidden;
+  transform-origin: left center;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 14px -2px color-mix(in srgb, var(--accent) 52%, transparent),
+    0 0 10px -2px color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.era-meter i::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 34%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.42), transparent);
+  animation: agBarSheen 4.4s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+.reveal-card.is-revealed .era-meter i {
+  animation: agBarGrowX 0.85s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.phrase-bar {
+  height: 9px;
+  overflow: visible;
+  gap: 3px;
+  padding: 1px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.phrase-bar .split-you,
+.phrase-bar .split-partner,
+.split-you,
+.split-partner {
+  position: relative;
+  border-radius: 999px;
+  overflow: hidden;
+  transform-origin: left center;
+}
+.split-you {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--you) 76%, #fff 24%) 0%, var(--you) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 12px -2px color-mix(in srgb, var(--you) 58%, transparent);
+}
+.split-partner {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--partner) 76%, #fff 24%) 0%, var(--partner) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 12px -2px color-mix(in srgb, var(--partner) 58%, transparent);
+}
+.story-split.is-revealed .split-you,
+.story-split.is-revealed .split-partner {
+  animation: agBarGrowX 0.8s cubic-bezier(.16, 1, .3, 1) both;
+}
+
+.bar-you {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--you) 78%, #fff 22%) 0%, var(--you) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 8px -2px color-mix(in srgb, var(--you) 44%, transparent);
+}
+.bar-partner {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--partner) 78%, #fff 22%) 0%, var(--partner) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 0 8px -2px color-mix(in srgb, var(--partner) 44%, transparent);
+}
+.hour-col.is-peak .bar-you,
+.hour-col.is-peak .bar-partner {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 14px color-mix(in srgb, var(--accent) 52%, transparent);
+}
+.hour-col:hover .bar-you,
+.hour-col:hover .bar-partner {
+  filter: brightness(1.12);
+}
+
+.progress-track,
+.quiz-progress-track {
+  height: 10px;
+  overflow: visible;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.progress-fill,
+.quiz-progress-fill {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    0 0 16px -1px color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 12px -2px color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.progress-fill::before,
+.quiz-progress-fill::before {
+  content: '';
+  position: absolute; left: 6px; right: 6px; top: 1.5px; height: 2px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.46);
+  pointer-events: none;
+}
+.progress-fill::after,
+.quiz-progress-fill::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 32%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.48), transparent);
+  animation: agBarSheen 3.2s cubic-bezier(.4, 0, .2, 1) infinite;
+  pointer-events: none;
+}
+
+/* Scanner volumetric beam & luminous progress bar */
+.ed-scan-line {
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--accent) 85%, #fff 15%) 50%, transparent 100%);
+  box-shadow:
+    0 0 16px 2px color-mix(in srgb, var(--accent) 62%, transparent),
+    0 0 36px 4px color-mix(in srgb, var(--accent-2) 28%, transparent);
+}
+.ed-scan-line::after {
+  content: '';
+  position: absolute; left: 0; right: 0; top: 0; height: 52px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 100%);
+  pointer-events: none;
+}
+.ed-scan-progress {
+  height: 8px;
+  overflow: visible;
+}
+.ed-scan-bar {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(90deg, var(--accent-2), var(--accent));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    0 0 18px 0 color-mix(in srgb, var(--accent) 55%, transparent),
+    0 0 12px -1px color-mix(in srgb, var(--accent-2) 45%, transparent);
+}
+.ed-scan-bar::after {
+  content: '';
+  position: absolute; top: 0; bottom: 0; left: 0; width: 32%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: agBarSheen 1.6s ease-in-out infinite;
+}
+
+/* Active navigation & mode pills — soft luminous glow + springy press */
+.dock-tab.active,
+.m-tab.active,
+.mode-pill.active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 16px -3px color-mix(in srgb, var(--accent) 56%, transparent);
+}
+.ed-chip-btn,
+.ed-word-pill,
+.ed-odo-card,
+.mode-pill {
+  transition: transform 220ms cubic-bezier(.34, 1.56, .64, 1), border-color 180ms ease, box-shadow 220ms ease, background 180ms ease;
+}
+.ed-chip-btn:active,
+.mode-pill:active {
+  transform: translate3d(0, 1px, 0) scale(0.98);
+  transition-duration: 60ms;
+}
+.ed-odo-card:hover {
+  box-shadow:
+    var(--ed-shadow),
+    var(--ed-spec),
+    0 0 24px -10px color-mix(in srgb, var(--odo-tint, var(--accent)) 45%, transparent);
+}
+
+/* Dark Café theme — slightly stronger halo so glow reads warm & cinematic */
+html[data-theme="cafe"] .ed-voice-stack > span,
+html[data-theme="cafe"] .ed-bar-track > i {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 0 18px 0 color-mix(in srgb, var(--bar-c) 68%, transparent),
+    0 3px 12px -2px color-mix(in srgb, var(--bar-c) 52%, transparent);
+}
+html[data-theme="cafe"] .ed-voice-stack > span::before,
+html[data-theme="cafe"] .ed-bar-track > i::before {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Desktop gliding tab pill glow parity with mobile active pill */
+.mi-tab-glide {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.36),
+    0 4px 16px -3px color-mix(in srgb, var(--accent) 56%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-sig-dot,
+  .ed-voice-stack > span,
+  .ed-voice-stack > span::after,
+  .ed-bar-track > i,
+  .ed-bar-track > i::after,
+  .ed-h-col > i,
+  .era-meter i,
+  .era-meter i::after,
+  .split-you,
+  .split-partner,
+  .progress-fill::after,
+  .quiz-progress-fill::after,
+  .ed-scan-bar::after,
+  .ed-block.is-revealed {
+    animation: none !important;
+  }
 }
