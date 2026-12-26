@@ -2046,16 +2046,16 @@ function renderSetupWizard() {
         </div>
         <div class="ag-wiz-confetti" aria-hidden="true">${confettiHtml}</div>
       </div>
-      <h2 class="ag-wiz-title" style="margin-top:22px">Who does the talking?</h2>
-      <p class="ag-wiz-sub">Tap your name so we label your side of the story.</p>
+      <h2 class="ag-wiz-title" style="margin-top:22px">This is me — which one is you?</h2>
+      <p class="ag-wiz-sub">Tap your name so we write the story from your side.</p>
       <div class="ag-wiz-speakers">
         ${topParts.map((p, i) => {
           const share = Math.round(((p.count || 0) / totalTop) * 100);
           const color = SETUP_COIN_COLORS[i % SETUP_COIN_COLORS.length];
-          const isYou = wiz.youOrig === p.name;
+          const isYou = wiz.youConfirmed && wiz.youOrig === p.name;
           const display = wiz.nameEdits[p.name] || p.name;
           return `
-            <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" style="--sp-i:${i};--oi:${i}">
+            <button type="button" class="ag-wiz-speaker ${isYou ? 'is-you' : ''}" data-wiz-you="${esc(p.name)}" aria-pressed="${isYou ? 'true' : 'false'}" style="--sp-i:${i};--oi:${i}">
               <div class="ag-wiz-sp-top">
                 <span class="ag-wiz-sp-name">
                   ${(() => {
@@ -2065,7 +2065,7 @@ function renderSetupWizard() {
                       : `<span class="ag-wiz-sp-dot" style="background:${color}" aria-hidden="true"></span>`;
                   })()}
                   <strong>${esc(display)}</strong>
-                  ${isYou ? '<span class="ag-wiz-you-pill">You ✓</span>' : ''}
+                  <span class="ag-wiz-you-pill${isYou ? '' : ' is-ghost'}">${isYou ? 'This is me ✓' : 'This is me'}</span>
                 </span>
                 <span class="ag-wiz-sp-meta">${(p.count || 0).toLocaleString()} msgs · ${share}%</span>
               </div>
@@ -2075,13 +2075,13 @@ function renderSetupWizard() {
         }).join('')}
       </div>
       <div class="ag-wiz-actions">
-        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next">Continue →</button>
+        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next" ${topParts.length && !wiz.youConfirmed ? 'disabled' : ''}>Continue →</button>
       </div>
     `;
   } else if (step === 3) {
     bodyHtml = `
       <h2 class="ag-wiz-title">Clean up the names</h2>
-      <p class="ag-wiz-sub">Rename anyone, add a photo, and pick <strong>which person is you</strong> — the whole report is written from your point of view.</p>
+      <p class="ag-wiz-sub">Rename anyone or add a photo before we build your story.</p>
       <div class="ag-wiz-names">
         ${topParts.map((p, i) => {
           const val = wiz.nameEdits[p.name] ?? p.name;
@@ -2099,9 +2099,6 @@ function renderSetupWizard() {
               <div class="ag-wiz-name-field">
                 <div class="ag-wiz-name-head">
                   <span class="ag-wiz-name-orig">${isMe ? 'You · ' : ''}Exported as “${esc(p.name)}”</span>
-                  <button type="button" class="ag-wiz-me-btn ${isMe ? 'is-me' : ''}" data-wiz-role="${esc(p.name)}" aria-pressed="${isMe ? 'true' : 'false'}">
-                    ${isMe ? '✓ This is me' : 'This is me'}
-                  </button>
                 </div>
                 <input type="text" class="ag-wiz-input" maxlength="48" data-wiz-orig="${esc(p.name)}" value="${esc(val)}" placeholder="Display name" aria-label="Display name for ${esc(p.name)}" />
               </div>
@@ -2109,13 +2106,8 @@ function renderSetupWizard() {
           `;
         }).join('')}
       </div>
-      <p class="ag-wiz-role-hint ${wiz.youConfirmed ? 'is-ok' : ''}" id="ag-wiz-role-hint" role="status">
-        ${wiz.youConfirmed
-          ? `Report will be written directly to <strong>${esc(wiz.nameEdits[wiz.youOrig] || wiz.youOrig)}</strong>.`
-          : 'Tap <strong>This is me</strong> on your name so we know who is reading this chat.'}
-      </p>
       <div class="ag-wiz-actions">
-        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next" ${wiz.youConfirmed ? '' : 'disabled'}>Looks good →</button>
+        <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-next">Looks good →</button>
       </div>
     `;
   } else {
@@ -2236,6 +2228,7 @@ function renderSetupWizard() {
         appEl.querySelectorAll('[data-wiz-you]').forEach((el) => {
           const isYou = el.dataset.wizYou === wiz.youOrig;
           el.classList.toggle('is-you', isYou);
+          el.setAttribute('aria-pressed', isYou ? 'true' : 'false');
           const existing = el.querySelector('.ag-wiz-you-pill');
           if (isYou && !existing) {
             el.querySelector('.ag-wiz-sp-name')?.insertAdjacentHTML('beforeend', '<span class="ag-wiz-you-pill">You ✓</span>');
@@ -2243,9 +2236,12 @@ function renderSetupWizard() {
             existing.remove();
           }
         });
+        const nextBtn = document.getElementById('ag-wiz-next');
+        if (nextBtn) nextBtn.disabled = false;
       });
     });
     document.getElementById('ag-wiz-next')?.addEventListener('click', () => {
+      if (topParts.length && !wiz.youConfirmed) return;
       wiz.dir = 1;
       wiz.step = 3;
       render();
@@ -2278,36 +2274,6 @@ function renderSetupWizard() {
         }
       });
     });
-    const syncRoleHint = () => {
-      const hint = document.getElementById('ag-wiz-role-hint');
-      const nextBtn = document.getElementById('ag-wiz-next');
-      if (nextBtn) nextBtn.disabled = !wiz.youConfirmed;
-      if (hint) {
-        hint.classList.toggle('is-ok', Boolean(wiz.youConfirmed));
-        hint.innerHTML = wiz.youConfirmed
-          ? `Report will be written directly to <strong>${esc(wiz.nameEdits[wiz.youOrig] || wiz.youOrig)}</strong>.`
-          : 'Tap <strong>This is me</strong> on your name so we know who is reading this chat.';
-      }
-    };
-    appEl.querySelectorAll('[data-wiz-role]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        wiz.youOrig = btn.dataset.wizRole;
-        wiz.youConfirmed = true;
-        appEl.querySelectorAll('[data-wiz-row]').forEach((row) => {
-          const isMe = row.dataset.wizRow === wiz.youOrig;
-          row.classList.toggle('is-you-row', isMe);
-          const origLbl = row.querySelector('.ag-wiz-name-orig');
-          if (origLbl) origLbl.textContent = `${isMe ? 'You · ' : ''}Exported as “${row.dataset.wizRow}”`;
-          const rBtn = row.querySelector('[data-wiz-role]');
-          if (rBtn) {
-            rBtn.classList.toggle('is-me', isMe);
-            rBtn.setAttribute('aria-pressed', isMe ? 'true' : 'false');
-            rBtn.textContent = isMe ? '✓ This is me' : 'This is me';
-          }
-        });
-        syncRoleHint();
-      });
-    });
     appEl.querySelectorAll('.ag-wiz-input').forEach((inp) => {
       inp.addEventListener('input', () => {
         const orig = inp.dataset.wizOrig;
@@ -2323,11 +2289,9 @@ function renderSetupWizard() {
             wrap?.classList.add('is-pop');
           }
         }
-        if (wiz.youConfirmed && orig === wiz.youOrig) syncRoleHint();
       });
     });
     document.getElementById('ag-wiz-next')?.addEventListener('click', () => {
-      if (!wiz.youConfirmed) { syncRoleHint(); return; }
       wiz.dir = 1;
       wiz.step = 3 + 1;
       render();

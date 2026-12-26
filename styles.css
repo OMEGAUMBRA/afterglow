@@ -9757,6 +9757,13 @@ body.ag-tab-hidden .ag-wiz-bub {
   .wk-continue-btn { transition: none; }
 }
 
+.ag-wiz-you-pill.is-ghost {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+
 /* ---------- Non-blocking AI Fail-Safe Resume Banner ---------- */
 .ag-ai-banner {
   max-width: 960px;
