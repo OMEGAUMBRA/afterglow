@@ -10590,6 +10590,83 @@ body.ag-tab-hidden .ag-wiz-bub {
   }
 }
 
+/* =========================================================================
+   v210 — Slow Living Drift + Fast Side-to-Side Color Flip on Hover
+   ========================================================================= */
+@keyframes agBubbleDrift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 52% 50%; }
+}
+.wk-long-bubble.is-out,
+.wk-bub.is-out,
+.br-bub.is-out,
+.ed-bubble.is-you,
+.dp-ksa-card {
+  background-image: linear-gradient(115deg, var(--accent) 0%, var(--accent-2) 48%, var(--accent) 100%);
+  background-size: 260% 100%;
+  background-position: 0% 50%;
+  animation: agBubbleDrift 10s ease-in-out infinite;
+  transition:
+    background-position 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.24s ease,
+    filter 0.24s ease,
+    max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wk-long-bubble.is-out:hover,
+.wk-bub.is-out:hover,
+.br-bub.is-out:hover,
+.ed-bubble.is-you:hover,
+.dp-ksa-card:hover {
+  animation: none;
+  background-position: 100% 50%;
+  filter: saturate(1.12) brightness(1.04);
+  box-shadow: 0 12px 28px -6px color-mix(in srgb, var(--accent-2) 48%, transparent);
+}
+.wk-bub.is-out:hover,
+.br-bub.is-out:hover,
+.ed-bubble.is-you:hover {
+  transform: translateY(-1.5px);
+}
+.wk-long-bubble.is-in,
+.wk-bub.is-in,
+.br-bub.is-in,
+.ed-bubble.is-them {
+  background-size: 260% 100%;
+  background-position: 0% 50%;
+  transition:
+    background-position 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.wk-long-bubble.is-in:hover,
+.wk-bub.is-in:hover,
+.br-bub.is-in:hover,
+.ed-bubble.is-them:hover {
+  background-image: linear-gradient(
+    115deg,
+    color-mix(in srgb, var(--accent) 13%, var(--surface-solid)) 0%,
+    color-mix(in srgb, var(--accent-2) 15%, var(--surface-solid)) 50%,
+    color-mix(in srgb, var(--accent) 13%, var(--surface-solid)) 100%
+  );
+  background-position: 100% 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-long-bubble.is-out,
+  .wk-bub.is-out,
+  .br-bub.is-out,
+  .ed-bubble.is-you,
+  .dp-ksa-card,
+  .wk-long-bubble.is-in,
+  .wk-bub.is-in,
+  .br-bub.is-in,
+  .ed-bubble.is-them {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* =====================================================================
    CALENDAR APPLE-GRADE FROSTED GLASS (Anime Sakura & Bubblegum themes)
    One real backdrop-filter platter; nested glass cubes use pure alpha +
