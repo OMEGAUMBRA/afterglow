@@ -1,6 +1,6 @@
 # Privacy, Security & Compliance Notes
 
-Afterglow processes exported WhatsApp, Instagram, Telegram, and Snapchat chats **privately inside your browser by default** — with zero accounts, zero analytics, zero payments, and zero uploads unless you explicitly opt into an external AI provider.
+Afterglow parses and stores exported WhatsApp, Instagram, Telegram, and Snapchat chats **inside your browser** (IndexedDB) — with zero accounts, zero analytics, zero payments, and no Afterglow database. By default, **selected chat excerpts/summaries** are sent through Afterglow's encrypted Cloudflare Worker proxy to Google Gemini to generate higher-quality readings (and you can switch to **Local-only** mode anytime under **AI & privacy**).
 
 > Informational summary, not legal advice.
 
@@ -9,10 +9,10 @@ Afterglow processes exported WhatsApp, Instagram, Telegram, and Snapchat chats *
 - Optional on-device AI modes (Chrome built-in Gemini Nano / WebLLM in a Web Worker) keep chat text on your device.
 - No server-side user database exists on GitHub Pages.
 
-## 2. Optional External AI & API Keys
-- External providers (Gemini API, custom Cloudflare Worker, or Puter AI) are **off by default** and send only selected summaries/excerpts when you explicitly trigger them.
-- **No hardcoded secrets:** Zero API keys or database secrets live in frontend code. Any optional Gemini key stays in memory only unless you explicitly tick *"Keep this key saved on this device"* (unchecked by default).
-- If you deploy `worker/worker.js` yourself, store provider keys strictly in Cloudflare Worker secrets (`npx wrangler secret put ...`) and restrict `ALLOWED_ORIGINS`.
+## 2. AI Processing & API Keys
+- **Default AI routing (`auto`):** After parsing locally, Afterglow automatically sends **selected excerpts/summaries** (never your full raw export) over HTTPS to `afterglow-ai-worker.afterglow-web.workers.dev` (Cloudflare Worker, `Cache-Control: no-store`, CORS locked to `https://omegaumbra.github.io`), which forwards the prompt to **Google Gemini (`gemini-3.5-flash-lite`)** to recover placeholder names (like `Instagram user`) and generate the quote-verified Deep AI Mirror. Note that Google's free-tier Gemini API terms may allow Google to use prompts to improve its models.
+- **Switching to 100% offline:** Open **AI & privacy** and select **Local** to keep every request strictly on your device with zero external network calls (or use on-device Chrome AI / WebLLM where available).
+- **No hardcoded secrets:** Zero API keys or database secrets live in frontend code. The Worker stores provider keys strictly as encrypted Cloudflare Worker secrets (`npx wrangler secret put ...`). Any optional personal Gemini key stays in memory only unless you explicitly tick *"Keep this key saved on this device"* (unchecked by default).
 
 ## 3. Security Hygiene & Incident Response (DPDP §8(5)–(6))
 - **Upload validation:** `.zip` files are checked for PK magic bytes, binary files renamed to `.txt`/`.json`/`.html` are rejected, and uploads are capped at 120 MB.
