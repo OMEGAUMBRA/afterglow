@@ -6903,8 +6903,212 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   .ag-op-telemetry { flex-direction: column; align-items: stretch; gap: 8px; }
   .ag-op-readout { justify-content: space-between; }
 }
+/* =========================================================================
+   v173 — Pixel-Locked 120fps Dual-Transform Scanner + Living Afterglow Orb
+   Zero clip-path tearing, zero moving backdrop-filter, exact grid centering
+   ========================================================================= */
+.ag-op-viewport {
+  --lens-h: 300px;
+  --lens-band: 62px;
+  --lens-pad: 16px;
+  --lens-travel: 206px;
+  height: var(--lens-h);
+}
+.ag-lens-card.is-compact .ag-op-viewport {
+  --lens-h: 196px;
+  --lens-band: 52px;
+  --lens-pad: 12px;
+  --lens-travel: 120px;
+}
+.ag-lens-feed {
+  animation: agLensFeedScroll 12s linear infinite;
+}
+.ag-lens-lit-clip {
+  position: absolute;
+  left: 0; right: 0;
+  top: var(--lens-pad);
+  bottom: auto;
+  height: var(--lens-band);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+  animation: agOpMoveY 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  will-change: transform;
+}
+.ag-op-lit-counter {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(-1 * var(--lens-pad));
+  height: var(--lens-h);
+  animation: agOpCounterY 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  will-change: transform;
+}
+.ag-op-beam {
+  position: absolute;
+  left: 0; right: 0;
+  top: calc(var(--lens-pad) + var(--lens-band) / 2);
+  height: 0;
+  z-index: 4;
+  animation: agOpMoveY 3.2s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate;
+  will-change: transform;
+}
+@keyframes agOpMoveY {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, var(--lens-travel), 0); }
+}
+@keyframes agOpCounterY {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, calc(-1 * var(--lens-travel)), 0); }
+}
+
+/* Remove moving backdrop-filter so compositor stays locked at 60/120fps */
+.ag-op-glass-band {
+  top: calc(-1 * var(--lens-band) / 2);
+  height: var(--lens-band);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 14%, transparent) 0%,
+    rgba(255, 255, 255, 0.24) 48%,
+    color-mix(in srgb, var(--accent-2, var(--accent)) 13%, transparent) 100%
+  );
+  border-top: 1px solid color-mix(in srgb, var(--accent) 44%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-2, var(--accent)) 40%, transparent);
+}
+.ag-op-laser {
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--accent-2, var(--accent)) 14%, rgba(255, 255, 255, 0.96) 50%, var(--accent) 86%, transparent 100%);
+  box-shadow:
+    0 0 12px 1px color-mix(in srgb, var(--accent) 68%, transparent),
+    0 0 24px 2px color-mix(in srgb, var(--accent-2, var(--accent)) 36%, transparent);
+}
+
+/* Dead-center concentric Grid stack (impossible to misplace!) */
+.ag-op-rider {
+  position: absolute;
+  left: 50%; top: 0;
+  width: 92px; height: 92px;
+  display: grid;
+  place-items: center;
+  transform: translate3d(-50%, -50%, 0);
+}
+.ag-lens-card.is-compact .ag-op-rider { width: 76px; height: 76px; }
+.ag-op-rider > * { grid-area: 1 / 1; }
+
+.ag-orb-ripple {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  border: 1.5px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  animation: agOrbRipple 2.4s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+.ag-orb-ripple-2 {
+  border-color: color-mix(in srgb, var(--accent-2, var(--accent)) 55%, transparent);
+  animation-delay: 1.2s;
+}
+@keyframes agOrbRipple {
+  0%   { opacity: 0.56; transform: scale(0.92); }
+  100% { opacity: 0;    transform: scale(1.75); }
+}
+
+.ag-orb-arcs {
+  width: 88px; height: 88px;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 32%, transparent));
+}
+.ag-lens-card.is-compact .ag-orb-arcs { width: 72px; height: 72px; }
+.ag-arc-outer {
+  transform-box: view-box;
+  transform-origin: 44px 44px;
+  animation: agArcCW 6.4s linear infinite;
+}
+.ag-arc-inner {
+  transform-box: view-box;
+  transform-origin: 44px 44px;
+  animation: agArcCCW 4.6s linear infinite;
+}
+@keyframes agArcCW  { to { transform: rotate(360deg); } }
+@keyframes agArcCCW { to { transform: rotate(-360deg); } }
+
+/* Obsidian-glass jewel core with slow rotating sheen + live ECG trace */
+.ag-op-core {
+  position: relative;
+  overflow: hidden;
+  width: 54px; height: 54px;
+  border-radius: 50%;
+  display: grid; place-items: center;
+  background: radial-gradient(120% 120% at 32% 24%, #2d213d 0%, #15101c 62%, #0c0810 100%);
+  border: 2.5px solid #ffffff;
+  box-shadow:
+    0 0 0 1.5px color-mix(in srgb, var(--accent) 75%, transparent),
+    0 0 22px 2px color-mix(in srgb, var(--accent) 46%, transparent),
+    0 10px 24px -8px rgba(0, 0, 0, 0.45);
+  animation: agCoreBreathe 2.4s ease-in-out infinite;
+}
+.ag-lens-card.is-compact .ag-op-core { width: 44px; height: 44px; }
+@keyframes agCoreBreathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.045); }
+}
+
+.ag-core-sheen {
+  position: absolute; inset: -30%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, rgba(255, 255, 255, 0.16) 45deg, transparent 96deg, color-mix(in srgb, var(--accent) 22%, transparent) 210deg, transparent 270deg);
+  animation: agArcCW 5.2s linear infinite;
+  pointer-events: none;
+}
+.ag-op-core svg {
+  position: relative; z-index: 1;
+  width: 30px; height: 30px;
+}
+.ag-lens-card.is-compact .ag-op-core svg { width: 24px; height: 24px; }
+.ag-ecg-base { opacity: 0.36; }
+.ag-ecg-live {
+  stroke-dasharray: 22 46;
+  stroke-dashoffset: 68;
+  filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.72));
+  animation: agEcgFlow 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.ag-ecg-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: agEcgDot 1.6s ease-in-out infinite;
+}
+@keyframes agEcgFlow {
+  0%   { stroke-dashoffset: 68; }
+  100% { stroke-dashoffset: 0; }
+}
+@keyframes agEcgDot {
+  0%, 40%, 100% { opacity: 0.45; transform: scale(0.8); }
+  55%           { opacity: 1;    transform: scale(1.3); }
+}
+
+@media (max-width: 640px) {
+  .ag-op-viewport {
+    --lens-h: 256px;
+    --lens-band: 56px;
+    --lens-pad: 14px;
+    --lens-travel: 172px;
+  }
+  .ag-op-rider { width: 82px; height: 82px; }
+  .ag-orb-arcs { width: 78px; height: 78px; }
+  .ag-op-core  { width: 48px; height: 48px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .ag-op-reticle, .ag-op-pill { animation: none !important; }
+  .ag-op-reticle, .ag-op-pill,
+  .ag-lens-lit-clip, .ag-op-lit-counter, .ag-op-beam,
+  .ag-orb-ripple, .ag-arc-outer, .ag-arc-inner,
+  .ag-op-core, .ag-core-sheen, .ag-ecg-live, .ag-ecg-dot {
+    animation: none !important;
+  }
+  .ag-lens-lit-clip { transform: translate3d(0, 103px, 0); }
+  .ag-op-lit-counter { transform: translate3d(0, -103px, 0); }
+  .ag-op-beam { transform: translate3d(0, 103px, 0); }
+  .ag-ecg-live { stroke-dashoffset: 0; stroke-dasharray: none; }
 }
 [data-theme="cafe"] .chat-try-arrow:disabled {
   opacity: 0.44;

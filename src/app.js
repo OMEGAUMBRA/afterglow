@@ -2160,17 +2160,26 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         <div class="ag-op-ruler ag-op-ruler-r"></div>
         <div class="ag-lens-feed ag-lens-feed-base">${feedHtml}</div>
         <div class="ag-lens-lit-clip">
-          <div class="ag-lens-feed ag-lens-feed-lit">${feedHtml}</div>
+          <div class="ag-op-lit-counter">
+            <div class="ag-lens-feed ag-lens-feed-lit">${feedHtml}</div>
+          </div>
         </div>
         <div class="ag-lens-beam ag-op-beam">
           <span class="ag-op-glass-band"></span>
           <span class="ag-lens-line ag-op-laser"></span>
           <span class="ag-lens-rider ag-op-rider">
-            <span class="ag-op-reticle"></span>
+            <span class="ag-orb-ripple"></span>
+            <span class="ag-orb-ripple ag-orb-ripple-2"></span>
+            <svg class="ag-orb-arcs" viewBox="0 0 88 88" fill="none">
+              <circle class="ag-arc-outer" cx="44" cy="44" r="39" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-dasharray="68 54 32 91" />
+              <circle class="ag-arc-inner" cx="44" cy="44" r="32" stroke="var(--accent-2, var(--accent))" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="46 56 26 73" />
+            </svg>
             <span class="ag-rider-logo ag-op-core">
+              <span class="ag-core-sheen"></span>
               <svg viewBox="0 0 32 32" fill="none">
-                <path class="pulse-path" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
-                <circle cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
+                <path class="ag-ecg-base" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" />
+                <path class="ag-ecg-live" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                <circle class="ag-ecg-dot" cx="18.4" cy="8.8" r="2.4" fill="#FFFFFF" />
               </svg>
             </span>
           </span>
