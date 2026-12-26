@@ -9449,15 +9449,42 @@ body.ag-tab-hidden .ag-wiz-bub {
 .wk-avatar-ring {
   position: relative;
   z-index: 2;
-  width: 96px;
-  height: 96px;
+  width: 100px;
+  height: 100px;
   border-radius: 999px;
-  border: 4px solid #fff;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: 2.5px solid rgba(255, 255, 255, 0.92);
+  background:
+    radial-gradient(120% 90% at 30% 18%, rgba(255, 255, 255, 0.22), transparent 52%),
+    radial-gradient(100% 100% at 50% 50%, #1c1328 0%, #0d0914 100%);
   color: #fff;
   display: grid;
   place-items: center;
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.2);
+  box-shadow:
+    inset 0 2px 6px rgba(255, 255, 255, 0.22),
+    0 18px 42px rgba(20, 10, 32, 0.34),
+    0 0 36px rgba(255, 107, 157, 0.26);
+}
+.wk-avatar-arc {
+  position: absolute;
+  inset: -8px;
+  border-radius: 999px;
+  border: 1.5px solid transparent;
+  border-top-color: rgba(255, 107, 157, 0.85);
+  border-right-color: rgba(96, 165, 250, 0.65);
+  animation: wkSpinOrbit 3.4s linear infinite reverse;
+}
+.wk-logo-svg {
+  filter: drop-shadow(0 0 8px rgba(255, 107, 157, 0.55));
+}
+.wk-logo-pulse {
+  stroke-dasharray: 120;
+  stroke-dashoffset: 0;
+  animation: wkPulseDraw 2.1s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+.wk-logo-dot {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wkDotBeat 2.1s ease-in-out infinite;
 }
 .wk-thought-trail { position: absolute; top: 4px; right: 4px; z-index: 3; }
 .wk-tr-dot { position: absolute; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); }
@@ -9493,8 +9520,9 @@ body.ag-tab-hidden .ag-wiz-bub {
 .wk-cf-pill { width: 14px; height: 6px; border-radius: 999px; }
 .wk-cf-diamond { transform: rotate(45deg); border-radius: 2px; }
 .wk-think-title {
+  display: inline-block;
   margin: 0;
-  font-size: clamp(22px, 4vw, 30px);
+  font-size: clamp(24px, 4.2vw, 32px);
   font-weight: 800;
   letter-spacing: -0.025em;
   background: linear-gradient(90deg, var(--text) 0%, var(--accent) 50%, var(--text) 100%);
@@ -9502,28 +9530,72 @@ body.ag-tab-hidden .ag-wiz-bub {
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
+  -webkit-text-fill-color: transparent;
   animation: wkShimmer 1.8s linear infinite;
 }
 .wk-think-title.is-ready {
-  background: linear-gradient(90deg, #ff5db1, #f59e0b, #10b981, #3b82f6, #8b5cf6);
-  background-size: 100% 100%;
-  filter: drop-shadow(0 6px 20px rgba(255, 93, 177, 0.25));
-  animation: wkPopIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1);
+  background: linear-gradient(90deg, #ff5db1, #f59e0b, #10b981, #3b82f6, #8b5cf6, #ff5db1);
+  background-size: 260% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 6px 18px rgba(255, 93, 177, 0.28));
+  animation: wkPopIn 0.42s cubic-bezier(0.34, 1.56, 0.64, 1), agRgbFlow 3.2s linear infinite;
 }
 .wk-think-bar {
+  position: relative;
   width: 100%;
   height: 8px;
   border-radius: 999px;
   background: rgba(120, 120, 140, 0.16);
-  overflow: hidden;
+  overflow: visible;
+  isolation: isolate;
+}
+.wk-think-bar::before {
+  content: "";
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  top: 50%;
+  height: 18px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ff5db1, #ffd23f, #4be0a2, #5ca8ff, #a78bfa, #ff5db1);
+  background-size: 260% 100%;
+  filter: blur(14px);
+  opacity: 0.72;
+  z-index: -1;
+  animation: agRgbFlow 2.6s linear infinite;
 }
 .wk-think-bar i {
+  position: relative;
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #ff5db1, #ffd23f, #4be0a2, #5ca8ff, #a78bfa);
-  box-shadow: 0 0 14px rgba(167, 139, 250, 0.65);
+  background: linear-gradient(90deg, #ff5db1, #ffd23f, #4be0a2, #5ca8ff, #a78bfa, #ff5db1);
+  background-size: 260% 100%;
+  box-shadow: 0 0 18px rgba(167, 139, 250, 0.65), 0 0 8px rgba(255, 93, 177, 0.45);
+  overflow: hidden;
   transition: width 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: agRgbFlow 2.6s linear infinite;
+}
+.wk-think-bar i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent);
+  transform: translateX(-100%);
+  animation: wkBarSheen 1.6s ease-in-out infinite;
+}
+@keyframes wkPulseDraw {
+  0% { stroke-dashoffset: 120; opacity: 0.65; }
+  45%, 65% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: -120; opacity: 0.65; }
+}
+@keyframes wkDotBeat {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1.3); }
 }
 .wk-think-actions {
   min-height: 50px;
@@ -9589,9 +9661,15 @@ body.ag-tab-hidden .ag-wiz-bub {
   .wk-continue-btn::after,
   .wk-orbit,
   .wk-aura,
+  .wk-avatar-arc,
+  .wk-logo-pulse,
+  .wk-logo-dot,
   .wk-thought-card,
   .wk-thought-card.is-pop,
   .wk-think-title,
+  .wk-think-bar::before,
+  .wk-think-bar i,
+  .wk-think-bar i::after,
   .wk-open-btn,
   .wk-cf { animation: none; }
   .wk-donut-seg,

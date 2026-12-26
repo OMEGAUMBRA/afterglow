@@ -171,8 +171,18 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
               <i class="wk-od wk-od-4"></i>
             </span>
             <div class="wk-avatar-ring" aria-hidden="true">
-              <svg width="46" height="46" viewBox="0 0 64 64" fill="none">
-                <path d="M8 34h12l6-16 8 30 7-22 5 8h10" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+              <span class="wk-avatar-arc" aria-hidden="true"></span>
+              <svg class="wk-logo-svg" width="54" height="54" viewBox="0 0 64 64" fill="none">
+                <defs>
+                  <linearGradient id="wkLogoGrad" x1="6" y1="32" x2="58" y2="32" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#ff6b9d"/>
+                    <stop offset="50%" stop-color="#ffd166"/>
+                    <stop offset="100%" stop-color="#60a5fa"/>
+                  </linearGradient>
+                </defs>
+                <path class="wk-logo-ghost" d="M8 34h12l6-16 8 30 7-22 5 8h10" stroke="url(#wkLogoGrad)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" opacity="0.48"/>
+                <path class="wk-logo-pulse" d="M8 34h12l6-16 8 30 7-22 5 8h10" stroke="url(#wkLogoGrad)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <circle class="wk-logo-dot" cx="34" cy="48" r="2.6" fill="#fff"/>
               </svg>
             </div>
             <div class="wk-thought-trail" aria-hidden="true">
