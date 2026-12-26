@@ -1509,17 +1509,17 @@ function renderMuseDrawer() {
 }
 
 const CHAT_TYPE_CARDS = [
-  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
-  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
-  { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
-  { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
-  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
-  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', bg: '#8fa284', fx: ['🏡', '💛', '✨'], alt: 'Family gathered around a dinner table laughing at a phone' },
-  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', bg: '#f6bfa0', fx: ['✨', '💓', '🌸'], alt: 'Two people at separate café tables blushing over their phones' },
-  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', bg: '#2f3f58', fx: ['❓', '💬', '✨'], alt: 'Two people in separate beds under a giant question mark texting' },
-  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', bg: '#95dfad', fx: ['✨', '🤣', '🎉'], alt: 'Two best friends in pajamas laughing hard under fairy lights' },
-  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', bg: '#6f91a6', fx: ['✈️', '🌙', '💫'], alt: 'Day and night split bedrooms connected by a paper airplane' },
-  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', bg: '#bcc6c9', fx: ['💬', '📌', '⚡'], alt: 'Three coworkers peeking anxiously at a phone across desks' },
+  { id: 'relationship', emoji: '❤️‍🔥', label: 'Your relationship', img: 'assets/chats/relationship.webp', video: 'assets/chats/relationship.mp4', bg: '#b87d84', fx: ['❤️', '✨', '💕'], alt: 'Couple propped up in bed reacting playfully to a text message' },
+  { id: 'friend-group', emoji: '🍻', label: 'The friend group', img: 'assets/chats/friend-group.webp', video: 'assets/chats/friend-group.mp4', bg: '#d8a944', fx: ['😂', '✨', '🍕'], alt: 'Friends laughing together on a sofa with pizza and a phone' },
+  { id: 'mum', emoji: '☕', label: 'You & Mum', img: 'assets/chats/mum.webp', video: 'assets/chats/mum.mp4', bg: '#e5b39d', fx: ['☕', '🤍', '✨'], alt: 'Mother holding tea laughing with her son over a funny text on the sofa' },
+  { id: 'sibling', emoji: '🛋️', label: 'Your sibling', img: 'assets/chats/sibling.webp', video: 'assets/chats/sibling.mp4', bg: '#b7c0e6', fx: ['⚡', '😂', '✨'], alt: 'Brother and sister laughing playfully on a sofa with snacks and a throw pillow' },
+  { id: 'ex', emoji: '🥀', label: 'Your ex', img: 'assets/chats/ex.webp', video: 'assets/chats/ex.mp4', bg: '#7c8d93', fx: ['🥀', '💭', '🌙'], alt: 'Split memory of a happy couple and someone alone scrolling at night' },
+  { id: 'family-group', emoji: '🏡', label: 'The family group', img: 'assets/chats/family-group.webp', video: 'assets/chats/family-group.mp4', bg: '#8fa284', fx: ['🏡', '💛', '✨'], alt: 'Family gathered around a dinner table laughing at a phone' },
+  { id: 'crush', emoji: '👀', label: 'Your crush', img: 'assets/chats/crush.webp', video: 'assets/chats/crush.mp4', bg: '#f6bfa0', fx: ['✨', '💓', '🌸'], alt: 'Two people at separate café tables blushing over their phones' },
+  { id: 'situationship', emoji: '🫠', label: 'The situationship', img: 'assets/chats/situationship.webp', video: 'assets/chats/situationship.mp4', bg: '#2f3f58', fx: ['❓', '💬', '✨'], alt: 'Two people in separate beds under a giant question mark texting' },
+  { id: 'best-friend', emoji: '👯', label: 'Your best friend', img: 'assets/chats/best-friend.webp', video: 'assets/chats/best-friend.mp4', bg: '#95dfad', fx: ['✨', '🤣', '🎉'], alt: 'Two best friends in pajamas laughing hard under fairy lights' },
+  { id: 'long-distance', emoji: '✈️', label: 'Long-distance', img: 'assets/chats/long-distance.webp', video: 'assets/chats/long-distance.mp4', bg: '#6f91a6', fx: ['✈️', '🌙', '💫'], alt: 'Day and night split bedrooms connected by a paper airplane' },
+  { id: 'work-chat', emoji: '💼', label: 'The work chat', img: 'assets/chats/work-chat.webp', video: 'assets/chats/work-chat.mp4', bg: '#bcc6c9', fx: ['💬', '📌', '⚡'], alt: 'Three coworkers peeking anxiously at a phone across desks' },
 ];
 
 function renderChatTryCarousel() {
