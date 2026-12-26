@@ -1,6 +1,7 @@
 // 7-Step Interactive Story Walkthrough + Thinking -> Ready Burst Finale
 // Mirrors the exact flow, pacing, and motion choreography from Yash's reference video,
-// adapted cleanly to Afterglow's themes (Bubblegum, Anime/Sakura, Cafe).
+// with a multi-color warm heatmap spectrum, live interactive hover preview, count-ups,
+// staggered card/bubble/bar entrances, and smooth Thinking -> Ready confetti burst.
 
 const WALK_STOP = new Set((
   'the and for you that with this have from not but are was were your they their them what when where which who whom how why can could would should will may might just really like good great best better bad got get going been being also into about over after before more most some any all out off too very now then than here there its our his her she him yes yeah yea yep nah nope okay ok alright sure fine hmm haa haan hai hain tha thi hey hello hi bye goodnight morning night today tomorrow yesterday tonight much many few both each every one two three still know think feel want need make time back well come let say tell see look even way right left same other only next last first new old big small long short little end put run try ask call keep give take wait done doing did does has had never always ever already maybe actually basically honestly really pretty almost just even though because since while until during without against between through under around along across dont cant wont didnt isnt arent wasnt werent doesnt hasnt havent youre ive ill youve thats theres whats hes shes theyre gonna wanna gotta kinda bro bruh dude man guy lol lmao omg tbh ngl fr rn idk pls plz thx thanks thank sorry btw lmk brb http https www com org net io reel reels instagram youtube spotify whatsapp snapchat telegram link attachment liked message messages unsent deleted omitted media photo video audio voice sticker gif image forwarded sent kya kyu kyun nahi nhi nai ha han na thik theek acha accha achha yaar bhai bhi toh aur par lekin mein main mujhe mera meri mere tera teri tere tujhe tum tumhe hum hume uska uski usko yeh ye woh wo koi kuch sab abhi phir fir baad pehle kar kro karo karna krna karta kiya diya liya gaya gayi gaye raha rahi rahe rha rhi hoga hogi hota hua hui hun hoon hu wala wali wale bhot bahut zyada thoda bas oye abe arre are waise aise jaise sirf lag laga raho sakta chahiye padega idhar udhar yahan wahan jab tab kab agar tak saath bina kaise kahan kaun kitna matlab samajh dekh dekho suno sun bolo bol bata batao pata puch soch aaj kal parso din raat subah shaam waqt jao aao chal chalo ruk mat sahi galat bilkul pakka sach baat kaam dena dene denge deta lena lene bhej bheja bheje bhejo baje aaspas rakh rakhna aana aaya jana jaana mil mila pad reh hona acche ache'
@@ -20,6 +21,13 @@ function fmtLongDate(iso) {
   const d = new Date(`${iso}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+}
+
+function fmtShortDate(iso) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
 }
 
 function topWordsPerSpeaker(messages, youName, partnerName) {
@@ -50,10 +58,59 @@ function buildHeatmapGrid(days) {
     if (!d?.date) continue;
     const yr = d.date.slice(0, 4);
     if (yr > latestYear) latestYear = yr;
-    byDate.set(d.date, d.total || 0);
-    if ((d.total || 0) > maxTotal) maxTotal = d.total || 0;
+    const count = Number(d.total) || 0;
+    const score = (typeof d.score === 'number' && Number.isFinite(d.score)) ? d.score : null;
+    byDate.set(d.date, { count, score });
+    if (count > maxTotal) maxTotal = count;
   }
+
   const year = latestYear || String(new Date().getFullYear());
+  const activeCounts = [];
+  let activeInYear = 0;
+  for (const [key, entry] of byDate.entries()) {
+    if (!key.startsWith(`${year}-`)) continue;
+    if (entry.count > 0) {
+      activeInYear += 1;
+      activeCounts.push(entry.count);
+    }
+  }
+  activeCounts.sort((a, b) => a - b);
+  const hasSpread = activeCounts.length > 1 && activeCounts[activeCounts.length - 1] > activeCounts[0];
+  const p90 = activeCounts.length
+    ? activeCounts[Math.floor((activeCounts.length - 1) * 0.9)]
+    : maxTotal;
+
+  const rankOf = (count) => {
+    if (activeCounts.length <= 1) return 1;
+    let lo = 0;
+    let hi = activeCounts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (activeCounts[mid] < count) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo / (activeCounts.length - 1);
+  };
+
+  const levelFor = (count, score) => {
+    if (count <= 0) return 0;
+    if (score !== null && score >= 8.5) return 5;
+    if (hasSpread && activeCounts.length >= 8 && count >= p90) return 5;
+    if (hasSpread && activeCounts.length < 8 && count === maxTotal) return 5;
+    if (hasSpread && activeCounts.length >= 8) {
+      const q = rankOf(count);
+      if (q >= 0.7) return 4;
+      if (q >= 0.44) return 3;
+      if (q >= 0.2) return 2;
+      return 1;
+    }
+    const sr = Math.sqrt(count / maxTotal);
+    if (sr >= 0.78) return 4;
+    if (sr >= 0.56) return 3;
+    if (sr >= 0.34) return 2;
+    return 1;
+  };
+
   const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
   const rows = months.map((letter, mi) => {
     const mm = String(mi + 1).padStart(2, '0');
@@ -61,21 +118,36 @@ function buildHeatmapGrid(days) {
     const cells = [];
     for (let day = 1; day <= 31; day++) {
       if (day > daysInMonth) {
-        cells.push({ lvl: -1, date: '', count: 0 });
+        cells.push({ lvl: -1, date: '', count: 0, score: null, delay: 0, sd: 0 });
         continue;
       }
       const key = `${year}-${mm}-${String(day).padStart(2, '0')}`;
-      const count = byDate.get(key) || 0;
-      const ratio = count / maxTotal;
-      const lvl = count === 0 ? 0 : ratio >= 0.72 ? 4 : ratio >= 0.42 ? 3 : ratio >= 0.18 ? 2 : 1;
-      cells.push({ lvl, date: key, count });
+      const info = byDate.get(key) || { count: 0, score: null };
+      const lvl = levelFor(info.count, info.score);
+      // Smooth cascade wave across months & days (~0.85s total ripple)
+      const delay = mi * 28 + (day - 1) * 10;
+      const sd = ((mi * 7 + day * 13) % 18) * 0.12;
+      cells.push({ lvl, date: key, count: info.count, score: info.score, delay, sd });
     }
     return { letter, cells };
   });
-  return { year, rows };
+
+  return { year, activeInYear, rows };
 }
 
-export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, expandedLong, burst }) {
+function buildConfettiMarkup() {
+  const colors = ['#ff5db1', '#ffd43b', '#5ce0a8', '#60a5fa', '#a78bfa', '#fb923c'];
+  const shapes = ['circle', 'square', 'pill', 'diamond'];
+  return Array.from({ length: 18 }, (_, i) => {
+    const angle = (i / 18) * 360;
+    const dist = 88 + (i % 3) * 28;
+    const shape = shapes[i % 4];
+    const delay = (i % 5) * 0.03;
+    return `<i class="wk-cf wk-cf-${shape}" style="--ang:${angle}deg;--dist:${dist}px;--c:${colors[i % colors.length]};--delay:${delay}s"></i>`;
+  }).join('');
+}
+
+export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, expandedLong, burst, isFirstEnter = true }) {
   const s = skeleton || {};
   const ed = editorial || {};
   const meta = s.meta || {};
@@ -85,16 +157,10 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
 
   // Interstitial Thinking -> Ready Burst Finale (step === 8)
   if (step === 8) {
-    const confetti = Array.from({ length: 18 }, (_, i) => {
-      const angle = (i / 18) * 360;
-      const dist = 88 + (i % 3) * 28;
-      const shape = ['circle', 'square', 'pill', 'diamond'][i % 4];
-      const colors = ['#ff5db1', '#ffd43b', '#5ce0a8', '#60a5fa', '#a78bfa', '#fb923c'];
-      return `<i class="wk-cf wk-cf-${shape}" style="--ang:${angle}deg;--dist:${dist}px;--c:${colors[i % colors.length]};--delay:${(i % 5) * 0.03}s"></i>`;
-    }).join('');
-    const fillPct = burst ? 100 : 62;
+    const confetti = buildConfettiMarkup();
+    const fillPct = burst ? 100 : 0;
     return `
-      <div class="wk-overlay wk-thinking-screen${burst ? ' is-burst' : ''}" role="dialog" aria-modal="true" aria-label="Preparing your Afterglow report">
+      <div class="wk-overlay wk-thinking-screen${burst ? ' is-burst' : ''}${isFirstEnter ? ' is-enter' : ''}" role="dialog" aria-modal="true" aria-label="Preparing your Afterglow report" data-wk-step="8">
         <div class="wk-thinking-stage">
           <div class="wk-aura-wrap">
             <span class="wk-aura" aria-hidden="true"></span>
@@ -112,141 +178,183 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
             <div class="wk-thought-trail" aria-hidden="true">
               <i class="wk-tr-dot wk-tr-1"></i>
               <i class="wk-tr-dot wk-tr-2"></i>
-              <span class="wk-thought-card">${burst ? '🎉' : '🤔'}</span>
+              <span class="wk-thought-card" id="wk-thought-emoji">${burst ? '🎉' : '🤔'}</span>
             </div>
-            ${burst ? `<div class="wk-confetti-ring" aria-hidden="true">${confetti}</div>` : ''}
+            <div class="wk-confetti-ring" id="wk-confetti-ring" aria-hidden="true">${burst ? confetti : ''}</div>
           </div>
-          <h2 class="wk-think-title${burst ? ' is-ready' : ''}">${burst ? 'Your report is ready!' : 'Afterglow is thinking...'}</h2>
-          <div class="wk-think-bar"><i style="width:${fillPct}%"></i></div>
-          ${burst ? `<button type="button" class="wk-open-btn" id="wk-finish">Open full report →</button>` : `<button type="button" class="wk-skip-link" id="wk-skip">Skip</button>`}
+          <h2 class="wk-think-title${burst ? ' is-ready' : ''}" id="wk-think-title">${burst ? 'Your report is ready!' : 'Afterglow is thinking...'}</h2>
+          <div class="wk-think-bar"><i id="wk-think-fill" style="width:${fillPct}%"></i></div>
+          <div class="wk-think-actions" id="wk-think-actions">
+            ${burst
+              ? `<button type="button" class="wk-open-btn" id="wk-finish">Open full report →</button>`
+              : `<button type="button" class="wk-skip-link" id="wk-skip">Skip</button>`}
+          </div>
         </div>
       </div>`;
   }
 
   const pct = Math.max(14, Math.min(100, Math.round((step / 7) * 100)));
   let body = '';
+  let btnDelay = 290;
 
   if (step === 1) {
     const grid = buildHeatmapGrid(days);
+    const defaultPreview = grid.activeInYear
+      ? `Hover a day · ${grid.activeInYear.toLocaleString()} active days`
+      : `Hover a day · ${grid.year}`;
+    btnDelay = 290;
     body = `
-      <h1 class="wk-h1">Your years, day by day.</h1>
-      <p class="wk-sub">One square per day. The brighter, the more you talked.</p>
-      <div class="wk-heat-card" aria-label="Activity calendar ${esc(grid.year)}">
-        <div class="wk-heat-head"><span>Calendar</span><strong>${esc(grid.year)}</strong></div>
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">Your years, day by day.</h1>
+      <p class="wk-sub wk-rise" style="--ri:90ms">One square per day. Warmth builds the more you talked.</p>
+      <div class="wk-heat-card wk-rise" style="--ri:170ms" aria-label="Activity calendar ${esc(grid.year)}">
+        <div class="wk-heat-head">
+          <div class="wk-heat-title">
+            <span>Calendar</span>
+            <strong>${esc(grid.year)}</strong>
+          </div>
+          <div class="wk-heat-preview" id="wk-heat-preview" data-default="${esc(defaultPreview)}" aria-live="polite">${esc(defaultPreview)}</div>
+        </div>
         <div class="wk-heat-grid">
           ${grid.rows.map((row) => `
             <div class="wk-heat-row">
               <span class="wk-heat-m">${row.letter}</span>
               <div class="wk-heat-cells">
-                ${row.cells.map((c) => c.lvl < 0
-                  ? '<i class="wk-cell is-pad"></i>'
-                  : `<i class="wk-cell lvl-${c.lvl}" title="${esc(c.date ? `${c.date}: ${c.count} msgs` : '')}"></i>`).join('')}
+                ${row.cells.map((c) => {
+                  if (c.lvl < 0) return '<i class="wk-cell is-pad"></i>';
+                  const shortDate = c.date ? fmtShortDate(c.date) : '';
+                  const scoreStr = c.score !== null ? c.score.toFixed(1) : '';
+                  const tip = c.date
+                    ? `${shortDate} · ${c.count.toLocaleString()} ${c.count === 1 ? 'msg' : 'msgs'}${scoreStr ? ` · ${scoreStr}/10` : ''}`
+                    : '';
+                  return `<i class="wk-cell lvl-${c.lvl}" style="--d:${c.delay}ms;--sd:${c.sd.toFixed(2)}s" data-wk-cell="1" data-tip="${esc(tip)}" title="${esc(tip)}"></i>`;
+                }).join('')}
               </div>
             </div>
           `).join('')}
         </div>
+        <div class="wk-heat-legend" aria-hidden="true">
+          <span>Quiet</span>
+          <i class="wk-leg-sw lvl-0"></i>
+          <i class="wk-leg-sw lvl-1"></i>
+          <i class="wk-leg-sw lvl-2"></i>
+          <i class="wk-leg-sw lvl-3"></i>
+          <i class="wk-leg-sw lvl-4"></i>
+          <i class="wk-leg-sw lvl-5"></i>
+          <span>Peak</span>
+        </div>
       </div>`;
   } else if (step === 2) {
-    const youTotal = s.story?.you_total || 0;
-    const partnerTotal = s.story?.partner_total || 0;
+    const youTotal = Number(s.story?.you_total) || 0;
+    const partnerTotal = Number(s.story?.partner_total) || 0;
     const tot = (youTotal + partnerTotal) || 1;
     const youPct = Math.round((youTotal / tot) * 100);
     const partnerPct = 100 - youPct;
     const r = 52;
     const circ = 2 * Math.PI * r;
     const youLen = (youPct / 100) * circ;
+    const youOffset = circ - youLen;
     const stYou = ed.starters?.find((x) => x.name === youName) || ed.starters?.[0] || { name: youName, pct: 50 };
+    const stPct = Math.max(0, Math.min(100, Number(stYou.pct) || 0));
+    btnDelay = 310;
     body = `
-      <h1 class="wk-h1">Who talks, who starts.</h1>
-      <div class="wk-pastel wk-p-mint">
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">Who talks, who starts.</h1>
+      <div class="wk-pastel wk-p-mint wk-rise" style="--ri:0ms">
         <div class="wk-kicker">Messages</div>
         <div class="wk-msg-split">
-          <div><span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span><div class="wk-big-num">${youTotal.toLocaleString()}</div></div>
-          <div><span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span><div class="wk-big-num">${partnerTotal.toLocaleString()}</div></div>
+          <div><span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span><div class="wk-big-num" data-wk-count="${youTotal}">0</div></div>
+          <div><span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span><div class="wk-big-num" data-wk-count="${partnerTotal}">0</div></div>
         </div>
       </div>
-      <div class="wk-pastel wk-p-lav">
+      <div class="wk-pastel wk-p-lav wk-rise" style="--ri:110ms">
         <div class="wk-kicker">Share of voice</div>
         <div class="wk-donut-row">
           <svg width="136" height="136" viewBox="0 0 136 136" class="wk-donut" aria-hidden="true">
             <circle cx="68" cy="68" r="${r}" fill="none" stroke="var(--partner)" stroke-width="20"/>
-            <circle cx="68" cy="68" r="${r}" fill="none" stroke="var(--you)" stroke-width="20" stroke-dasharray="${youLen.toFixed(1)} ${circ.toFixed(1)}" stroke-linecap="butt" transform="rotate(-90 68 68)"/>
+            <circle class="wk-donut-seg" cx="68" cy="68" r="${r}" fill="none" stroke="var(--you)" stroke-width="20" stroke-dasharray="${circ.toFixed(1)} ${circ.toFixed(1)}" stroke-dashoffset="${circ.toFixed(1)}" data-target-offset="${youOffset.toFixed(1)}" stroke-linecap="butt" transform="rotate(-90 68 68)"/>
           </svg>
           <div class="wk-donut-legend">
-            <div><span class="wk-pct">${youPct}%</span><span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span></div>
-            <div><span class="wk-pct">${partnerPct}%</span><span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span></div>
+            <div><span class="wk-pct" data-wk-count="${youPct}" data-wk-suffix="%">0%</span><span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span></div>
+            <div><span class="wk-pct" data-wk-count="${partnerPct}" data-wk-suffix="%">0%</span><span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span></div>
           </div>
         </div>
       </div>
-      <div class="wk-pastel wk-p-pink">
+      <div class="wk-pastel wk-p-pink wk-rise" style="--ri:220ms">
         <div class="wk-kicker">Who starts the conversation</div>
         <div class="wk-start-row">
           <span class="wk-start-name">${esc(stYou.name)}</span>
-          <div class="wk-start-track"><i style="width:${stYou.pct}%"></i></div>
-          <strong class="wk-start-pct">${stYou.pct}%</strong>
+          <div class="wk-start-track"><i class="wk-start-fill" style="width:${stPct}%"></i></div>
+          <strong class="wk-start-pct" data-wk-count="${stPct}" data-wk-suffix="%">0%</strong>
         </div>
       </div>`;
   } else if (step === 3) {
     const rec = ed.recordDay || (days.slice().sort((a, b) => (b.total || 0) - (a.total || 0))[0] || { date: '', total: 0 });
     const hourly = ed.hourly || s.story?.hourly?.map((x) => x.total) || Array(24).fill(0);
     const maxH = Math.max(1, ...hourly);
+    const recTotal = Number(rec.total) || 0;
+    const streakDays = Number(ed.streakDays) || 0;
+    const silenceDays = Number(ed.longestSilenceDays) || 0;
+    btnDelay = 320;
     body = `
-      <h1 class="wk-h1">Your rhythm.</h1>
-      <div class="wk-pastel wk-p-peach">
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">Your rhythm.</h1>
+      <div class="wk-pastel wk-p-peach wk-rise" style="--ri:0ms">
         <div class="wk-kicker">Record day</div>
-        <div class="wk-rec-line"><span class="wk-big-num">${(rec.total || 0).toLocaleString()}</span> <span class="wk-unit">messages on ${esc(fmtLongDate(rec.date))}</span></div>
+        <div class="wk-rec-line"><span class="wk-big-num" data-wk-count="${recTotal}">0</span> <span class="wk-unit">messages on ${esc(fmtLongDate(rec.date))}</span></div>
       </div>
       <div class="wk-bento-2">
-        <div class="wk-pastel wk-p-mint">
+        <div class="wk-pastel wk-p-mint wk-rise" style="--ri:90ms">
           <div class="wk-kicker">Streak</div>
-          <div class="wk-big-num">${ed.streakDays || 0} <span class="wk-unit">days</span></div>
+          <div class="wk-big-num"><span data-wk-count="${streakDays}">0</span> <span class="wk-unit">days</span></div>
         </div>
-        <div class="wk-pastel wk-p-pink">
+        <div class="wk-pastel wk-p-pink wk-rise" style="--ri:160ms">
           <div class="wk-kicker">Longest silence</div>
-          <div class="wk-big-num">${ed.longestSilenceDays || 0} <span class="wk-unit">days</span></div>
+          <div class="wk-big-num"><span data-wk-count="${silenceDays}">0</span> <span class="wk-unit">days</span></div>
         </div>
       </div>
-      <div class="wk-pastel wk-p-yellow">
+      <div class="wk-pastel wk-p-yellow wk-rise" style="--ri:240ms">
         <div class="wk-kicker">By hour</div>
         <div class="wk-hour-bars" role="img" aria-label="24-hour message distribution">
           ${hourly.map((cnt, h) => {
-            const ht = cnt ? Math.max(6, Math.round((cnt / maxH) * 100)) : 4;
+            const c = Number(cnt) || 0;
+            const ht = c ? Math.max(6, Math.round((c / maxH) * 100)) : 4;
             const isNight = h < 5 || h >= 22;
-            return `<div class="wk-h-col${isNight ? ' is-night' : ''}" title="${String(h).padStart(2, '0')}:00 · ${cnt} msgs"><i style="height:${ht}%"></i><span>${h % 6 === 0 ? String(h).padStart(2, '0') : ''}</span></div>`;
+            return `<div class="wk-h-col${isNight ? ' is-night' : ''}" style="--hi:${h}" title="${esc(`${String(h).padStart(2, '0')}:00 · ${c.toLocaleString()} msgs`)}"><i style="height:${ht}%"></i><span>${h % 6 === 0 ? String(h).padStart(2, '0') : ''}</span></div>`;
           }).join('')}
         </div>
       </div>`;
   } else if (step === 4) {
     const items = (ed.longestBySpeaker || []).slice(0, 2);
+    btnDelay = 280;
     body = `
-      <h1 class="wk-h1">The longest message.</h1>
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">The longest message.</h1>
       <div class="wk-long-stack">
         ${items.length ? items.map((it, idx) => {
           const isYou = it.sender === youName;
           const isExp = Boolean(expandedLong?.[idx]);
           return `
-            <article class="wk-card">
-              <div class="wk-card-meta"><strong>${esc(it.sender)}</strong><span>${it.wordCount} words · ${esc(fmtLongDate(it.date))}</span></div>
-              <div class="wk-long-bubble ${isYou ? 'is-out' : 'is-in'}${isExp ? ' is-expanded' : ''}">
+            <article class="wk-card wk-rise" style="--ri:${90 + idx * 120}ms">
+              <div class="wk-card-meta"><strong>${esc(it.sender)}</strong><span>${Number(it.wordCount) || 0} words · ${esc(fmtLongDate(it.date))}</span></div>
+              <div class="wk-long-bubble ${isYou ? 'is-out' : 'is-in'}${isExp ? ' is-expanded' : ''}" data-wk-long-body="${idx}">
                 ${!isYou ? `<div class="wk-bub-sender">${esc(it.sender)}</div>` : ''}
                 <p>${esc(it.text)}</p>
-                ${!isExp ? '<span class="wk-fade" aria-hidden="true"></span>' : ''}
+                <span class="wk-fade" aria-hidden="true"></span>
               </div>
-              <button type="button" class="wk-see-more" data-wk-expand="${idx}">${isExp ? 'Show less' : 'See more'}</button>
+              <button type="button" class="wk-see-more" data-wk-expand="${idx}" aria-expanded="${isExp ? 'true' : 'false'}">${isExp ? 'Show less' : 'See more'}</button>
             </article>`;
-        }).join('') : `<div class="wk-card"><p class="wk-sub" style="margin:0">No long text messages found in this chat.</p></div>`}
+        }).join('') : `<div class="wk-card wk-rise" style="--ri:90ms"><p class="wk-sub" style="margin:0">No long text messages found in this chat.</p></div>`}
       </div>`;
   } else if (step === 5 || step === 6) {
     const list = step === 5 ? (ed.firstExchange || []) : (ed.lastExchange || []);
     const dt = list[0]?.date || (step === 5 ? meta.startDate : meta.endDate);
+    btnDelay = Math.min(480, 180 + Math.min(list.length, 6) * 110);
     body = `
-      <h1 class="wk-h1">${step === 5 ? 'It all started here.' : 'And for now, it ends here.'}</h1>
-      <article class="wk-card wk-chat-card">
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">${step === 5 ? 'It all started here.' : 'And for now, it ends here.'}</h1>
+      <article class="wk-card wk-chat-card wk-rise" style="--ri:90ms">
         <div class="wk-card-date">${esc(fmtLongDate(dt))}</div>
         <div class="wk-bubbles">
-          ${list.length ? list.map((m) => {
+          ${list.length ? list.map((m, i) => {
             const isOut = m.sender === youName;
-            return `<div class="wk-bub-row ${isOut ? 'is-out' : 'is-in'}">
+            const bi = Math.min(i, 12);
+            return `<div class="wk-bub-row ${isOut ? 'is-out' : 'is-in'}" style="--bi:${bi}">
               <div class="wk-bub ${isOut ? 'is-out' : 'is-in'}">
                 ${!isOut ? `<span class="wk-bub-sender">${esc(m.sender)}</span>` : ''}
                 <span>${esc(m.text)}</span>
@@ -259,38 +367,39 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
     const words = topWordsPerSpeaker(messages, youName, partnerName);
     const emoYou = (s.story?.top_emojis_you || []).slice(0, 3);
     const emoPartner = (s.story?.top_emojis_partner || []).slice(0, 3);
+    btnDelay = 340;
     body = `
-      <h1 class="wk-h1">Your words.</h1>
-      <div class="wk-pastel wk-p-mint">
+      <h1 class="wk-h1 wk-rise" style="--ri:0ms">Your words.</h1>
+      <div class="wk-pastel wk-p-mint wk-rise" style="--ri:80ms">
         <div class="wk-kicker">Most used words</div>
         <div class="wk-words-grid">
           <div>
             <span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span>
-            <ul class="wk-word-list">${(words.you.length ? words.you : (ed.topWords || []).slice(0, 3)).map((w) => `<li><strong>${esc(w.word)}</strong><span>${w.count}</span></li>`).join('') || '<li>—</li>'}</ul>
+            <ul class="wk-word-list">${(words.you.length ? words.you : (ed.topWords || []).slice(0, 3)).map((w, idx) => `<li class="wk-pop-item" style="--wi:${idx}"><strong>${esc(w.word)}</strong><span>${Number(w.count) || 0}</span></li>`).join('') || '<li>—</li>'}</ul>
           </div>
           <div>
             <span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
-            <ul class="wk-word-list">${(words.partner.length ? words.partner : (ed.topWords || []).slice(3, 6)).map((w) => `<li><strong>${esc(w.word)}</strong><span>${w.count}</span></li>`).join('') || '<li>—</li>'}</ul>
+            <ul class="wk-word-list">${(words.partner.length ? words.partner : (ed.topWords || []).slice(3, 6)).map((w, idx) => `<li class="wk-pop-item" style="--wi:${idx + 1}"><strong>${esc(w.word)}</strong><span>${Number(w.count) || 0}</span></li>`).join('') || '<li>—</li>'}</ul>
           </div>
         </div>
       </div>
-      <div class="wk-pastel wk-p-yellow">
+      <div class="wk-pastel wk-p-yellow wk-rise" style="--ri:190ms">
         <div class="wk-kicker">Most used emojis</div>
         <div class="wk-words-grid">
           <div>
             <span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span>
-            <div class="wk-emo-list">${emoYou.map((x) => `<span><b class="wk-emo-g">${esc(x.e)}</b><small>${x.c}</small></span>`).join('') || '<small>—</small>'}</div>
+            <div class="wk-emo-list">${emoYou.map((x, idx) => `<span class="wk-pop-item wk-emo-row" style="--wi:${idx}"><b class="wk-emo-g" style="--ei:${idx}">${esc(x.e)}</b><small>${Number(x.c) || 0}</small></span>`).join('') || '<small>—</small>'}</div>
           </div>
           <div>
             <span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
-            <div class="wk-emo-list">${emoPartner.map((x) => `<span><b class="wk-emo-g">${esc(x.e)}</b><small>${x.c}</small></span>`).join('') || '<small>—</small>'}</div>
+            <div class="wk-emo-list">${emoPartner.map((x, idx) => `<span class="wk-pop-item wk-emo-row" style="--wi:${idx + 1}"><b class="wk-emo-g" style="--ei:${idx + 1}">${esc(x.e)}</b><small>${Number(x.c) || 0}</small></span>`).join('') || '<small>—</small>'}</div>
           </div>
         </div>
       </div>`;
   }
 
   return `
-    <div class="wk-overlay" role="dialog" aria-modal="true" aria-label="Chat story recap step ${step} of 7">
+    <div class="wk-overlay${isFirstEnter ? ' is-enter' : ''}" role="dialog" aria-modal="true" aria-label="Chat story recap step ${step} of 7" data-wk-step="${step}">
       <header class="wk-topbar">
         <button type="button" class="wk-back-btn" id="wk-prev" aria-label="${step === 1 ? 'Skip recap' : 'Previous step'}">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
@@ -300,8 +409,142 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
         <button type="button" class="wk-skip-top" id="wk-skip">Skip</button>
       </header>
       <main class="wk-body">
-        <div class="wk-step-anim" key="step-${step}">${body}</div>
-        <button type="button" class="wk-continue-btn" id="wk-next">${step === 7 ? 'Reveal full report →' : 'Continue →'}</button>
+        <div class="wk-step-anim" data-step="${step}">${body}</div>
+        <button type="button" class="wk-continue-btn wk-rise" style="--ri:${btnDelay}ms" id="wk-next">${step === 7 ? 'Reveal full report →' : 'Continue →'}</button>
       </main>
     </div>`;
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' && Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+}
+
+function animateWalkthroughCounts(overlay) {
+  const nodes = overlay.querySelectorAll('[data-wk-count]');
+  if (!nodes.length) return;
+  if (prefersReducedMotion()) {
+    nodes.forEach((el) => {
+      const target = Number(el.dataset.wkCount) || 0;
+      el.textContent = `${target.toLocaleString()}${el.dataset.wkSuffix || ''}`;
+    });
+    return;
+  }
+  nodes.forEach((el, idx) => {
+    const target = Number(el.dataset.wkCount) || 0;
+    const suffix = el.dataset.wkSuffix || '';
+    const dur = 760;
+    const delay = Math.min(idx * 45, 180);
+    const start = performance.now() + delay;
+    const tick = (now) => {
+      if (!el.isConnected) return;
+      if (now < start) {
+        requestAnimationFrame(tick);
+        return;
+      }
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      el.textContent = `${Math.round(target * eased).toLocaleString()}${suffix}`;
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+export function triggerWalkthroughBurst(overlay, onFinish) {
+  if (!overlay || overlay.classList.contains('is-burst')) return;
+  overlay.classList.add('is-burst');
+  const emoji = overlay.querySelector('#wk-thought-emoji');
+  if (emoji) {
+    emoji.textContent = '🎉';
+    emoji.classList.remove('is-pop');
+    void emoji.offsetWidth;
+    emoji.classList.add('is-pop');
+  }
+  const title = overlay.querySelector('#wk-think-title');
+  if (title) {
+    title.textContent = 'Your report is ready!';
+    title.classList.add('is-ready');
+  }
+  const ring = overlay.querySelector('#wk-confetti-ring');
+  if (ring) {
+    ring.innerHTML = buildConfettiMarkup();
+  }
+  const fill = overlay.querySelector('#wk-think-fill');
+  if (fill) fill.style.width = '100%';
+  const actions = overlay.querySelector('#wk-think-actions');
+  if (actions) {
+    actions.innerHTML = `<button type="button" class="wk-open-btn" id="wk-finish">Open full report →</button>`;
+    actions.querySelector('#wk-finish')?.addEventListener('click', onFinish);
+  }
+}
+
+export function enhanceWalkthroughOverlay(overlay, { step, burst } = {}) {
+  if (!overlay || typeof window === 'undefined') return;
+  const reduced = prefersReducedMotion();
+
+  if (step === 1) {
+    const preview = overlay.querySelector('#wk-heat-preview');
+    const grid = overlay.querySelector('.wk-heat-grid');
+    if (preview && grid) {
+      const defText = preview.dataset.default || '';
+      const showCell = (cell) => {
+        const tip = cell?.dataset?.tip;
+        if (!tip) return;
+        preview.textContent = tip;
+        preview.classList.add('is-active');
+      };
+      const resetPreview = () => {
+        preview.textContent = defText;
+        preview.classList.remove('is-active');
+      };
+      grid.addEventListener('pointerover', (e) => {
+        const cell = e.target.closest?.('[data-wk-cell]');
+        if (cell) showCell(cell);
+      });
+      grid.addEventListener('click', (e) => {
+        const cell = e.target.closest?.('[data-wk-cell]');
+        if (cell) showCell(cell);
+      });
+      grid.addEventListener('pointerleave', resetPreview);
+    }
+    return;
+  }
+
+  if (step === 2 || step === 3) {
+    animateWalkthroughCounts(overlay);
+  }
+
+  if (step === 2) {
+    const seg = overlay.querySelector('.wk-donut-seg');
+    if (seg) {
+      const targetOffset = seg.dataset.targetOffset || '0';
+      if (reduced) {
+        seg.setAttribute('stroke-dashoffset', targetOffset);
+      } else {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (seg.isConnected) seg.setAttribute('stroke-dashoffset', targetOffset);
+          });
+        });
+      }
+    }
+    return;
+  }
+
+  if (step === 8 && !burst) {
+    const fill = overlay.querySelector('#wk-think-fill');
+    if (fill) {
+      if (reduced) {
+        fill.style.width = '65%';
+      } else {
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            if (fill.isConnected && !overlay.classList.contains('is-burst')) {
+              fill.style.width = '65%';
+            }
+          });
+        });
+      }
+    }
+  }
 }

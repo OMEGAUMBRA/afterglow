@@ -35,7 +35,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { renderWalkthroughOverlay } from './story-walkthrough.js?v=189';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=192';
 import { buildContextModalController } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -6341,6 +6341,8 @@ function render() {
   if (state.walkthroughStep > 0) {
     const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
     const edWk = state.cachedEditorial || buildEditorialChapters(rawMsgs, s.days || [], s.meta || {});
+    const isFirstEnter = !state._wkShown;
+    state._wkShown = true;
     appEl.insertAdjacentHTML('beforeend', renderWalkthroughOverlay({
       step: state.walkthroughStep,
       skeleton: s,
@@ -6348,44 +6350,96 @@ function render() {
       messages: rawMsgs,
       expandedLong: state.walkthroughExpanded,
       burst: state.walkthroughBurst,
+      isFirstEnter,
     }));
-    document.getElementById('wk-skip')?.addEventListener('click', () => { state.walkthroughStep = 0; state.walkthroughBurst = false; render(); });
-    document.getElementById('wk-prev')?.addEventListener('click', () => {
-      if (state.walkthroughStep <= 1) state.walkthroughStep = 0;
-      else state.walkthroughStep -= 1;
+    const wkOverlay = appEl.querySelector('.wk-overlay');
+    const clearWkTimer = () => {
+      if (state._wkTimer) {
+        clearTimeout(state._wkTimer);
+        state._wkTimer = null;
+      }
+    };
+    const closeWalkthrough = (openStory = false) => {
+      clearWkTimer();
+      state.walkthroughStep = 0;
+      state.walkthroughBurst = false;
+      state._wkShown = false;
+      state._wkAdvancing = false;
+      if (openStory) state.tab = 'story';
       render();
+      if (openStory) window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    const transitionWkStep = (nextStep) => {
+      clearWkTimer();
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const stepEl = wkOverlay?.querySelector('.wk-step-anim');
+      if (state._wkAdvancing) return;
+      if (!stepEl || reduced) {
+        state.walkthroughStep = nextStep;
+        render();
+        appEl.querySelector('.wk-overlay')?.scrollTo({ top: 0 });
+        return;
+      }
+      state._wkAdvancing = true;
+      stepEl.classList.add('is-exiting');
+      setTimeout(() => {
+        state._wkAdvancing = false;
+        if (state.walkthroughStep <= 0) return;
+        state.walkthroughStep = nextStep;
+        render();
+        appEl.querySelector('.wk-overlay')?.scrollTo({ top: 0 });
+      }, 155);
+    };
+
+    enhanceWalkthroughOverlay(wkOverlay, {
+      step: state.walkthroughStep,
+      burst: state.walkthroughBurst,
+    });
+
+    document.getElementById('wk-skip')?.addEventListener('click', () => closeWalkthrough(false));
+    document.getElementById('wk-prev')?.addEventListener('click', () => {
+      if (state.walkthroughStep <= 1) closeWalkthrough(false);
+      else transitionWkStep(state.walkthroughStep - 1);
     });
     document.getElementById('wk-next')?.addEventListener('click', () => {
       if (state.walkthroughStep < 7) {
-        state.walkthroughStep += 1;
-        render();
-        appEl.querySelector('.wk-overlay')?.scrollTo({ top: 0 });
+        transitionWkStep(state.walkthroughStep + 1);
       } else {
+        clearWkTimer();
         state.walkthroughStep = 8;
         state.walkthroughBurst = false;
         render();
-        setTimeout(() => {
-          if (state.walkthroughStep === 8) {
-            state.walkthroughBurst = true;
-            render();
-          }
-        }, 1600);
+        state._wkTimer = setTimeout(() => {
+          state._wkTimer = null;
+          if (state.walkthroughStep !== 8) return;
+          state.walkthroughBurst = true;
+          triggerWalkthroughBurst(appEl.querySelector('.wk-overlay'), () => closeWalkthrough(true));
+        }, 1650);
       }
     });
-    document.getElementById('wk-finish')?.addEventListener('click', () => {
-      state.walkthroughStep = 0;
-      state.walkthroughBurst = false;
-      state.tab = 'story';
-      render();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
+    document.getElementById('wk-finish')?.addEventListener('click', () => closeWalkthrough(true));
     appEl.querySelectorAll('[data-wk-expand]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = btn.dataset.wkExpand;
-        state.walkthroughExpanded = { ...(state.walkthroughExpanded || {}), [idx]: !state.walkthroughExpanded?.[idx] };
-        render();
+        const nextExp = !state.walkthroughExpanded?.[idx];
+        state.walkthroughExpanded = { ...(state.walkthroughExpanded || {}), [idx]: nextExp };
+        const bubble = wkOverlay?.querySelector(`[data-wk-long-body="${idx}"]`);
+        if (bubble) {
+          bubble.classList.toggle('is-expanded', nextExp);
+          btn.textContent = nextExp ? 'Show less' : 'See more';
+          btn.setAttribute('aria-expanded', nextExp ? 'true' : 'false');
+        } else {
+          render();
+        }
       });
     });
+  } else {
+    state._wkShown = false;
+    state._wkAdvancing = false;
+    if (state._wkTimer) {
+      clearTimeout(state._wkTimer);
+      state._wkTimer = null;
+    }
   }
 
   if (state.tab === 'timeline') {
