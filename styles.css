@@ -10165,3 +10165,154 @@ body.ag-tab-hidden .ag-wiz-bub {
   .view-shell[data-view="timeline"] .day-entry[data-tier]::before,
   .view-shell[data-view="timeline"] .day-entry[data-tier]::after { display: none; }
 }
+
+/* =========================================================================
+   v202 — Comprehensive Mobile Phone Hardening (Zero Text/Card Overflow)
+   ========================================================================= */
+@media (max-width: 640px) {
+  html,
+  body,
+  .shell,
+  .main,
+  .view-shell {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+
+  /* Constrain every card, grid, and section strictly inside phone width */
+  .main > *,
+  .view-shell > *,
+  .wrapped-poster,
+  .wrapped-top,
+  .wrapped-top > *,
+  .ed-chapters,
+  .ed-block,
+  .mr-section,
+  .mr-section > *,
+  .mr-block,
+  .mr-half-card,
+  .mr-turning-card,
+  .mr-flag-item,
+  .mr-receipt-card,
+  .mr-voice-card,
+  .dp-wrap,
+  .dp-hero,
+  .dp-q-card,
+  .dp-ksa-card,
+  .dp-mp-card,
+  .dp-ritual-card,
+  .dp-ev-chip,
+  .day-entry,
+  .panel,
+  .card,
+  .mail-card,
+  .br-report-page,
+  .br-hero,
+  .br-intro,
+  .br-chapter,
+  .br-gen-card,
+  .wk-stage,
+  .wk-heat-card,
+  .wk-pastel,
+  .wk-card {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  /* Never let long words, quotes, handles, or URLs push text off-screen */
+  .view-shell :is(h1, h2, h3, h4, p, li, blockquote, q, cite, label, small, span, a, strong, em),
+  .wk-overlay :is(h1, h2, h3, p, span, strong, li, blockquote) {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  /* Story hero + mode pills wrap cleanly without clipping */
+  .wrapped-top { flex-direction: column; align-items: stretch; gap: 12px; }
+  .wrapped-emoji-hero { align-self: flex-start; }
+  .wrapped-title { font-size: clamp(22px, 6.4vw, 30px); line-height: 1.15; }
+  .mode-strip {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+    gap: 6px;
+  }
+  .mode-strip > button { max-width: 100%; }
+
+  /* Mirror Report mobile stacking & padding */
+  .mr-section { padding: 18px 14px 16px; gap: 16px; border-radius: 20px; }
+  .mr-headline { font-size: clamp(20px, 5.8vw, 26px); line-height: 1.18; }
+  .mr-prose, .mr-turning-note, .mr-flag-point, .mr-mini-quote, .mr-turning-quote {
+    font-size: 14.5px;
+    line-height: 1.6;
+  }
+  .mr-halves-grid,
+  .mr-flags-grid,
+  .mr-receipts-grid,
+  .mr-moves-list,
+  .mr-setup-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .mr-ai-copy { min-width: 0; }
+  .mr-verify-badge { max-width: 100%; white-space: normal; line-height: 1.3; }
+  .mr-voice-pills { display: flex; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+
+  /* Deep Reading & Editorial Chapters mobile tightness */
+  .ed-block { padding: 18px 14px 16px; }
+  .ed-hour-strip {
+    gap: 2px;
+    padding: 10px 6px 6px;
+    height: 104px;
+  }
+  .ed-h-col > span { font-size: 8.5px; }
+  .dp-hero .ed-signal-pill { margin-bottom: 10px; }
+  .ed-signal-pill, .dp-stat-pill, .dp-mp-metric, .ed-stat-chip, .ed-legend-pill {
+    white-space: normal;
+    line-height: 1.3;
+    max-width: 100%;
+  }
+  .dp-shift-row {
+    grid-template-columns: minmax(0, 1.25fr) repeat(3, minmax(0, 0.72fr));
+    gap: 4px;
+    padding: 9px 8px;
+  }
+  .dp-serif-prose { font-size: 15px; line-height: 1.6; }
+  .dp-q-head { gap: 10px; }
+  .dp-q-title { font-size: 16.5px; }
+
+  /* Timeline & Day entries */
+  .day-entry { padding: 16px 14px; }
+  .day-header, .day-meta { flex-wrap: wrap; gap: 6px; }
+
+  /* Story Walkthrough overlay on narrow phones */
+  .wk-overlay { overflow-x: clip; }
+  .wk-stage { padding: 14px 12px 32px; }
+  .wk-heat-card { padding: 14px 10px; border-radius: 20px; }
+  .wk-heat-cells { gap: 1.5px; }
+  .wk-heat-row { gap: 4px; }
+  .wk-hour-bars { gap: 2px; height: 112px; }
+  .wk-h-col span { font-size: 8px; }
+  .wk-start-name { min-width: 0; max-width: 82px; font-size: 13px; }
+  .wk-pastel, .wk-card { padding: 16px 14px; border-radius: 20px; }
+  .wk-big-num { font-size: clamp(26px, 7.5vw, 38px); }
+  .wk-title { font-size: clamp(22px, 6.4vw, 30px); line-height: 1.16; }
+
+  /* Top dock & Email/OTP fit comfortably even at 360px */
+  .top-dock { max-width: 100%; overflow: hidden; }
+  .brand { min-width: 0; flex-shrink: 1; }
+  .brand-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mail-card { padding: 20px 14px 22px; }
+  .otp-row { gap: 5px; }
+  .otp-box { min-width: 0; width: 100%; height: 48px; font-size: 20px; }
+}
+
+@media (max-width: 400px) {
+  .main { padding-left: 8px; padding-right: 8px; }
+  .top-dock-wrap { padding-left: 6px; padding-right: 6px; }
+  .brand-name { font-size: 13px; }
+  .dock-select { max-width: 64px; }
+  .ed-odo-digits { font-size: clamp(20px, 6vw, 25px); }
+}
