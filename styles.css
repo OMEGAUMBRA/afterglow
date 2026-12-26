@@ -10667,6 +10667,81 @@ body.ag-tab-hidden .ag-wiz-bub {
   }
 }
 
+/* =========================================================================
+   v211 — "Your words." Ambient Floating Emojis & Larger Uppercase Names
+   ========================================================================= */
+.wk-speaker-name {
+  font-size: 16.5px;
+  font-weight: 800;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.wk-speaker-name .wk-dot {
+  width: 11px;
+  height: 11px;
+}
+.wk-words-card {
+  position: relative;
+  z-index: 2;
+  overflow: hidden;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.wk-words-card::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 3.5px;
+  background: linear-gradient(90deg, var(--you), var(--partner), var(--accent), var(--you));
+  background-size: 260% 100%;
+  animation: agBorderFlowX 4.5s linear infinite;
+  pointer-events: none;
+}
+.wk-words-bg {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.wk-bg-em {
+  position: absolute;
+  font-size: clamp(28px, 4.4vw, 52px);
+  opacity: 0.24;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.08));
+  animation: wkEmojiFloat 9s ease-in-out var(--ed, 0s) infinite;
+  user-select: none;
+}
+.wk-bg-em-0 { top: 12%; left: 6%; }
+.wk-bg-em-1 { top: 20%; right: 7%; font-size: clamp(32px, 5vw, 58px); opacity: 0.28; }
+.wk-bg-em-2 { top: 44%; left: 3%; }
+.wk-bg-em-3 { top: 52%; right: 4%; }
+.wk-bg-em-4 { bottom: 18%; left: 8%; font-size: clamp(30px, 4.6vw, 54px); opacity: 0.26; }
+.wk-bg-em-5 { bottom: 14%; right: 9%; }
+.wk-bg-em-6 { top: 30%; left: 14%; opacity: 0.16; font-size: clamp(22px, 3.2vw, 38px); }
+.wk-bg-em-7 { bottom: 32%; right: 15%; opacity: 0.18; font-size: clamp(24px, 3.5vw, 42px); }
+.wk-bg-em-8 { top: 72%; left: 4%; opacity: 0.17; }
+.wk-bg-em-9 { top: 15%; left: 58%; opacity: 0.14; font-size: clamp(22px, 3vw, 34px); }
+@keyframes wkEmojiFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-6deg) scale(1); }
+  50% { transform: translate3d(8px, -18px, 0) rotate(8deg) scale(1.08); }
+}
+.wk-emo-row {
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.wk-emo-row:hover { transform: translateX(4px) scale(1.04); }
+@media (max-width: 560px) {
+  .wk-speaker-name { font-size: 15px; }
+  .wk-bg-em { opacity: 0.16; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wk-bg-em, .wk-words-card::before { animation: none !important; }
+}
+
 /* =====================================================================
    CALENDAR APPLE-GRADE FROSTED GLASS (Anime Sakura & Bubblegum themes)
    One real backdrop-filter platter; nested glass cubes use pure alpha +

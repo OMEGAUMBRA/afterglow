@@ -36,7 +36,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=171';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=194';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=211';
 import { buildContextModalController } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -4953,7 +4953,7 @@ function renderAllDays() {
       <div class="row-between" style="align-items:flex-start;gap:14px">
         <div>
           <h1 class="card-title" style="font-size:26px">Every day at a glance <span class="hl-a">(${allDays.length} days)</span></h1>
-          <p class="card-sub">${activeStamp ? `Stamp mode: click any day to slap a ${activeStamp} sticker on it` : 'Each 1–10 day rating blends activity, warmth, balance, reply speed, and banter vs this chat’s own normal — green = standout, blue = steady, amber = quiet/mixed, red = brief or tense.'}</p>
+          <p class="card-sub">${activeStamp ? `Stamp mode: click any day to slap a ${activeStamp} sticker on it` : 'Each 1–10 day rating blends activity, warmth, balance, reply speed, and banter vs this chat’s own normal — green = standout, pink = steady, amber = quiet/mixed, red = brief or tense.'}</p>
         </div>
         <div class="tier-legend" role="note" aria-label="Day rating guide">
           <span class="tl-dot" style="--c:var(--tier-high)" title="8–10: Warm, active, balanced back-and-forth"><i></i>8+ Peak</span>

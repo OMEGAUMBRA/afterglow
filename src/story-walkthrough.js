@@ -36,7 +36,7 @@ function topWordsPerSpeaker(messages, youName, partnerName) {
     if (!m || m.isMediaOnly || !m.text) continue;
     const bucket = counts.get(m.sender);
     if (!bucket) continue;
-    const clean = String(m.text).replace(/https?:\/\/\S+/g, ' ').toLowerCase();
+    const clean = String(m.text).replace(/https?:\/\/\S+/g, ' ').replace(/['’]/g, '').toLowerCase();
     const tokens = clean.match(/[a-z]{3,18}/g) || [];
     for (const tok of tokens) {
       if (WALK_STOP.has(tok) || /(.)\1{3,}/.test(tok)) continue;
@@ -377,31 +377,36 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
     const words = topWordsPerSpeaker(messages, youName, partnerName);
     const emoYou = (s.story?.top_emojis_you || []).slice(0, 3);
     const emoPartner = (s.story?.top_emojis_partner || []).slice(0, 3);
+    const ambientPool = [...emoYou.map((x) => x.e), ...emoPartner.map((x) => x.e)].filter(Boolean);
+    const fallbackPool = ['💬', '✨', '😂', '😭', '🫶', '🌙', '💫', '🔥'];
+    const bgEmojis = Array.from({ length: 10 }, (_, i) => (ambientPool.length ? ambientPool[i % ambientPool.length] : fallbackPool[i % fallbackPool.length]));
+    const bgLayer = `<div class="wk-words-bg" aria-hidden="true">${bgEmojis.map((em, i) => `<span class="wk-bg-em wk-bg-em-${i}" style="--ed:${(i * -1.3).toFixed(1)}s">${esc(em)}</span>`).join('')}</div>`;
     btnDelay = 340;
     body = `
+      ${bgLayer}
       <h1 class="wk-h1 wk-rise" style="--ri:0ms">Your words.</h1>
-      <div class="wk-pastel wk-p-mint wk-rise" style="--ri:80ms">
+      <div class="wk-pastel wk-p-mint wk-words-card wk-rise" style="--ri:80ms">
         <div class="wk-kicker">Most used words</div>
         <div class="wk-words-grid">
           <div>
-            <span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span>
+            <span class="wk-dot-lbl wk-speaker-name"><i class="wk-dot is-you"></i>${esc(youName)}</span>
             <ul class="wk-word-list">${(words.you.length ? words.you : (ed.topWords || []).slice(0, 3)).map((w, idx) => `<li class="wk-pop-item" style="--wi:${idx}"><strong>${esc(w.word)}</strong><span>${Number(w.count) || 0}</span></li>`).join('') || '<li>—</li>'}</ul>
           </div>
           <div>
-            <span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
+            <span class="wk-dot-lbl wk-speaker-name"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
             <ul class="wk-word-list">${(words.partner.length ? words.partner : (ed.topWords || []).slice(3, 6)).map((w, idx) => `<li class="wk-pop-item" style="--wi:${idx + 1}"><strong>${esc(w.word)}</strong><span>${Number(w.count) || 0}</span></li>`).join('') || '<li>—</li>'}</ul>
           </div>
         </div>
       </div>
-      <div class="wk-pastel wk-p-yellow wk-rise" style="--ri:190ms">
+      <div class="wk-pastel wk-p-yellow wk-words-card wk-rise" style="--ri:190ms">
         <div class="wk-kicker">Most used emojis</div>
         <div class="wk-words-grid">
           <div>
-            <span class="wk-dot-lbl"><i class="wk-dot is-you"></i>${esc(youName)}</span>
+            <span class="wk-dot-lbl wk-speaker-name"><i class="wk-dot is-you"></i>${esc(youName)}</span>
             <div class="wk-emo-list">${emoYou.map((x, idx) => `<span class="wk-pop-item wk-emo-row" style="--wi:${idx}"><b class="wk-emo-g" style="--ei:${idx}">${esc(x.e)}</b><small>${Number(x.c) || 0}</small></span>`).join('') || '<small>—</small>'}</div>
           </div>
           <div>
-            <span class="wk-dot-lbl"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
+            <span class="wk-dot-lbl wk-speaker-name"><i class="wk-dot is-them"></i>${esc(partnerName)}</span>
             <div class="wk-emo-list">${emoPartner.map((x, idx) => `<span class="wk-pop-item wk-emo-row" style="--wi:${idx + 1}"><b class="wk-emo-g" style="--ei:${idx + 1}">${esc(x.e)}</b><small>${Number(x.c) || 0}</small></span>`).join('') || '<small>—</small>'}</div>
           </div>
         </div>
