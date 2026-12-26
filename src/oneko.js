@@ -52,6 +52,15 @@ export function initOneko() {
   let lastSpriteTs = 0;
   let enabled = localStorage.getItem('ag_neko_v80') !== 'off';
 
+  let vpW = window.innerWidth;
+  let vpH = window.innerHeight;
+  let rafId = 0;
+
+  const onResize = () => {
+    vpW = window.innerWidth;
+    vpH = window.innerHeight;
+  };
+
   const applyPos = () => {
     nekoEl.style.transform = `translate3d(${(nekoPosX - 16).toFixed(1)}px, ${(nekoPosY - 16).toFixed(1)}px, 0)`;
   };
@@ -99,8 +108,8 @@ export function initOneko() {
 
     nekoPosX -= (diffX / dist) * step;
     nekoPosY -= (diffY / dist) * step;
-    nekoPosX = Math.min(Math.max(16, nekoPosX), window.innerWidth - 16);
-    nekoPosY = Math.min(Math.max(16, nekoPosY), window.innerHeight - 16);
+    nekoPosX = Math.min(Math.max(16, nekoPosX), vpW - 16);
+    nekoPosY = Math.min(Math.max(16, nekoPosY), vpH - 16);
     applyPos();
   };
 
@@ -135,8 +144,14 @@ export function initOneko() {
     mousePosY = e.clientY;
   };
 
+  const scheduleTick = () => {
+    if (rafId || !enabled || document.hidden) return;
+    rafId = requestAnimationFrame(tick);
+  };
+
   const tick = (ts) => {
-    if (!enabled) return;
+    rafId = 0;
+    if (!enabled || document.hidden) return;
     if (!lastMoveTs) { lastMoveTs = ts; lastSpriteTs = ts; }
     const dt = Math.min(50, Math.max(0, ts - lastMoveTs));
     lastMoveTs = ts;
@@ -145,14 +160,26 @@ export function initOneko() {
       lastSpriteTs = ts;
       stepSprite();
     }
-    requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick);
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) {
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      return;
+    }
+    lastMoveTs = 0;
+    lastSpriteTs = 0;
+    scheduleTick();
   };
 
   applyPos();
   nekoEl.style.display = enabled ? 'block' : 'none';
   document.body.appendChild(nekoEl);
   document.addEventListener('mousemove', onMove, { passive: true });
-  if (enabled) requestAnimationFrame(tick);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('resize', onResize, { passive: true });
+  scheduleTick();
 
   return {
     isEnabled: () => enabled,
@@ -160,6 +187,7 @@ export function initOneko() {
     setSkin(next) {
       if (next === 'off') {
         enabled = false;
+        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
         localStorage.setItem('ag_neko_v80', 'off');
         nekoEl.style.display = 'none';
         return;
@@ -175,7 +203,7 @@ export function initOneko() {
         nekoEl.style.display = 'block';
         lastMoveTs = 0;
         lastSpriteTs = 0;
-        requestAnimationFrame(tick);
+        scheduleTick();
       }
     },
     toggle() {
@@ -185,7 +213,10 @@ export function initOneko() {
       if (enabled) {
         lastMoveTs = 0;
         lastSpriteTs = 0;
-        requestAnimationFrame(tick);
+        scheduleTick();
+      } else if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
       }
       return enabled;
     },
