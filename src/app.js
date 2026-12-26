@@ -340,6 +340,15 @@ const state = {
   showAiSettings: false,
   showClipboardModal: false,
   scanError: null,
+  mailStep: 'email', // 'email' | 'otp' | 'sent'
+  mailAddress: '',
+  mailOtpDigits: ['', '', '', '', '', ''],
+  mailChallenge: '',
+  mailVerifiedToken: '',
+  mailBusy: false,
+  mailStatus: '',
+  mailStatusKind: '',
+  mailUnconfigured: false,
   timelineLimit: 25,
   monthFilter: 'all',
   modeOverride: 'auto',
@@ -3880,6 +3889,70 @@ function renderMirrorReportSection(mirror, s) {
   `;
 }
 
+function renderEmailReportSection(s, activeMirror, deep) {
+  const email = state.mailAddress || '';
+  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+  const step = state.mailStep || 'email';
+  const noteCls = state.mailStatusKind === 'error' ? ' is-error' : state.mailStatusKind === 'ok' ? ' is-ok' : '';
+  const mailSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m3.5 6.5 8.5 6.5 8.5-6.5"/></svg>`;
+  const mailCheckSvg = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h7"/><path d="m3.5 6.5 8.5 6 8.5-6"/><path d="m16 19 2 2 4-4"/></svg>`;
+
+  if (step === 'otp') {
+    const digits = state.mailOtpDigits || ['', '', '', '', '', ''];
+    return `
+      <section class="mail-report-band reveal-card" id="email-report" aria-label="Verify email for report">
+        <div class="mail-card">
+          <div class="mail-icon-badge is-gold">${mailSvg}</div>
+          <h2 class="mail-title">Check your email</h2>
+          <p class="mail-sub">Enter the 6-digit code sent to <strong>${esc(email)}</strong>.</p>
+          <div class="otp-row" role="group" aria-label="6-digit verification code">
+            ${digits.map((d, i) => `<input type="text" inputmode="numeric" maxlength="1" pattern="[0-9]*" autocomplete="one-time-code" class="otp-box${d ? ' is-filled' : ''}" data-otp-idx="${i}" value="${esc(d)}" aria-label="Digit ${i + 1}" />`).join('')}
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:6px">
+            <button type="button" class="mail-link-btn" id="btn-mail-change" style="margin:8px 0">Use a different email</button>
+            <button type="button" class="mail-link-btn" id="btn-mail-resend" style="margin:8px 0">${state.mailBusy ? 'Sending…' : 'Resend code'}</button>
+          </div>
+          <div class="rgb-cta-wrap" style="margin-top:10px">
+            <button type="button" class="rgb-cta-btn" id="btn-mail-verify" ${state.mailBusy ? 'disabled' : ''}>
+              ${state.mailBusy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
+              <span>${state.mailBusy ? 'Checking code…' : 'Verify &amp; send report'}</span>
+            </button>
+          </div>
+          ${state.mailStatus ? `<p class="mail-status-note${noteCls}">${esc(state.mailStatus)}</p>` : ''}
+        </div>
+      </section>`;
+  }
+
+  return `
+    <section class="mail-report-band reveal-card" id="email-report" aria-label="Send report to your email">
+      <div class="mail-card">
+        <div class="mail-icon-badge is-mint">${mailCheckSvg}</div>
+        <h2 class="mail-title">${step === 'sent' ? 'Report sent!' : 'Your report will be sent here'}</h2>
+        ${step === 'sent' ? `<p class="mail-sub">We delivered your report to <strong>${esc(email)}</strong>.</p>` : ''}
+        <div class="mail-pill-wrap">
+          <input type="email" class="mail-pill-input" id="inp-mail-report" placeholder="you@example.com" value="${esc(email)}" autocomplete="email" aria-label="Email address for report" />
+          <span class="mail-check-badge${validEmail ? ' is-valid' : ''}" id="mail-check-badge" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          </span>
+        </div>
+        <button type="button" class="mail-link-btn" id="btn-mail-clear">Wrong email? Use a different one</button>
+        <div class="rgb-cta-wrap">
+          <button type="button" class="rgb-cta-btn" id="btn-mail-create" ${state.mailBusy ? 'disabled' : ''}>
+            ${state.mailBusy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
+            <span>${state.mailBusy ? 'Preparing your report…' : (step === 'sent' ? 'Send again' : 'Create my report')}</span>
+          </button>
+        </div>
+        ${state.mailStatus ? `<p class="mail-status-note${noteCls}">${esc(state.mailStatus)}</p>` : ''}
+        ${state.mailUnconfigured ? `
+          <div class="mail-demo-actions">
+            <button type="button" class="btn-secondary" id="btn-mail-preview-otp" style="padding:7px 14px;font-size:12.5px">Preview OTP animation</button>
+            <button type="button" class="btn-ghost" id="btn-mail-dl-html" style="padding:7px 14px;font-size:12.5px">Download HTML report</button>
+          </div>
+        ` : ''}
+      </div>
+    </section>`;
+}
+
 function renderStory() {
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   if (!rawMsgs.length && (state.parsed?.ensureAllLoaded || state.savedArchive?.ensureAllLoaded) && !state.edMessagesLoading) {
@@ -4362,6 +4435,8 @@ function renderStory() {
           </div>
         </section>`;
     })()}
+
+    ${renderEmailReportSection(s, activeMirror, deep)}
 
     ${(visibleLenses.length || visibleSpotted.length || hiddenCount > 0) ? `
       <details class="story-section">
@@ -5834,6 +5909,184 @@ function bindDashboardEvents() {
   }
 
   document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));
+
+  // Email My Report + Colorful 6-Digit OTP + Flowing RGB Beam
+  const buildEmailReportPayload = () => {
+    const s = state.skeleton;
+    const mr = s?.meta?.mirrorAiReport;
+    const themes = Array.isArray(mr?.recurring_themes)
+      ? mr.recurring_themes.map((t) => (typeof t === 'string' ? t : `${t.title}${t.detail ? ` — ${t.detail}` : ''}`))
+      : [];
+    return {
+      headline: mr?.headline || `${s?.meta?.youName || 'You'} & ${s?.meta?.partnerName || 'Partner'} — Afterglow Report`,
+      relationship: s?.meta?.inferredLabel || s?.meta?.mode || '',
+      verdict: mr?.verdict_line || s?.meta?.aiExtras?.verdict_override?.tagline || '',
+      summary: mr?.dynamic || s?.arc?.summary || '',
+      themes,
+    };
+  };
+  const sendEmailOtp = async () => {
+    const email = (state.mailAddress || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      state.mailStatus = 'Enter a valid email address first.';
+      state.mailStatusKind = 'error';
+      render();
+      return;
+    }
+    state.mailBusy = true;
+    state.mailStatus = '';
+    state.mailStatusKind = '';
+    state.mailUnconfigured = false;
+    render();
+    try {
+      const base = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/$/, '');
+      const res = await fetch(`${base}/email/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not send verification code.');
+      if (data.mode === 'unconfigured') {
+        state.mailUnconfigured = true;
+        state.mailStatus = 'Email delivery needs a free RESEND_API_KEY in your Cloudflare Worker before real inbox codes can go out.';
+        state.mailStatusKind = '';
+      } else {
+        state.mailChallenge = data.challenge || '';
+        state.mailOtpDigits = ['', '', '', '', '', ''];
+        state.mailStep = 'otp';
+        state.mailStatus = '';
+      }
+    } catch (e) {
+      state.mailStatus = e?.message || 'Could not reach email service.';
+      state.mailStatusKind = 'error';
+    } finally {
+      state.mailBusy = false;
+      render();
+      if (state.mailStep === 'otp') appEl.querySelector('.otp-box[data-otp-idx="0"]')?.focus();
+    }
+  };
+  const verifyEmailAndSend = async () => {
+    const otp = (state.mailOtpDigits || []).join('');
+    if (otp.length !== 6) {
+      state.mailStatus = 'Enter all 6 digits first.';
+      state.mailStatusKind = 'error';
+      render();
+      return;
+    }
+    if (state.mailUnconfigured && !state.mailChallenge) {
+      state.mailStep = 'sent';
+      state.mailStatus = 'Preview complete! Add RESEND_API_KEY in Cloudflare Worker to send real inbox emails.';
+      state.mailStatusKind = 'ok';
+      render();
+      return;
+    }
+    state.mailBusy = true;
+    state.mailStatus = '';
+    state.mailStatusKind = '';
+    render();
+    try {
+      const base = (state.workerUrl || DEFAULT_WORKER_URL).replace(/\/$/, '');
+      const vRes = await fetch(`${base}/email/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: state.mailAddress.trim().toLowerCase(), otp, challenge: state.mailChallenge }),
+      });
+      const vData = await vRes.json().catch(() => ({}));
+      if (!vRes.ok) throw new Error(vData.error || 'Wrong code — please try again.');
+      state.mailVerifiedToken = vData.verifiedToken || '';
+      const sRes = await fetch(`${base}/email/send-report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: state.mailAddress.trim().toLowerCase(),
+          verifiedToken: state.mailVerifiedToken,
+          report: buildEmailReportPayload(),
+        }),
+      });
+      const sData = await sRes.json().catch(() => ({}));
+      if (!sRes.ok) throw new Error(sData.error || 'Could not deliver report email.');
+      state.mailStep = 'sent';
+      state.mailStatus = 'Delivered to your inbox!';
+      state.mailStatusKind = 'ok';
+    } catch (e) {
+      state.mailStatus = e?.message || 'Verification failed.';
+      state.mailStatusKind = 'error';
+    } finally {
+      state.mailBusy = false;
+      render();
+    }
+  };
+  const mailInp = document.getElementById('inp-mail-report');
+  if (mailInp) {
+    mailInp.addEventListener('input', (e) => {
+      state.mailAddress = e.target.value;
+      const ok = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(state.mailAddress.trim());
+      document.getElementById('mail-check-badge')?.classList.toggle('is-valid', ok);
+    });
+    mailInp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendEmailOtp(); } });
+  }
+  document.getElementById('btn-mail-create')?.addEventListener('click', sendEmailOtp);
+  document.getElementById('btn-mail-resend')?.addEventListener('click', sendEmailOtp);
+  document.getElementById('btn-mail-verify')?.addEventListener('click', verifyEmailAndSend);
+  document.getElementById('btn-mail-clear')?.addEventListener('click', () => {
+    state.mailAddress = '';
+    state.mailStep = 'email';
+    state.mailStatus = '';
+    state.mailUnconfigured = false;
+    render();
+    document.getElementById('inp-mail-report')?.focus();
+  });
+  document.getElementById('btn-mail-change')?.addEventListener('click', () => {
+    state.mailStep = 'email';
+    state.mailOtpDigits = ['', '', '', '', '', ''];
+    state.mailStatus = '';
+    render();
+    document.getElementById('inp-mail-report')?.focus();
+  });
+  document.getElementById('btn-mail-preview-otp')?.addEventListener('click', () => {
+    state.mailOtpDigits = ['', '', '', '', '', ''];
+    state.mailChallenge = '';
+    state.mailStep = 'otp';
+    state.mailStatus = 'Preview mode — type any 6 digits to see the colors & animation.';
+    state.mailStatusKind = '';
+    render();
+    appEl.querySelector('.otp-box[data-otp-idx="0"]')?.focus();
+  });
+  document.getElementById('btn-mail-dl-html')?.addEventListener('click', () => {
+    exportPortableHtml(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
+  });
+  const otpBoxes = [...appEl.querySelectorAll('.otp-box')];
+  otpBoxes.forEach((box, idx) => {
+    box.addEventListener('input', (e) => {
+      const digit = String(e.target.value || '').replace(/\D/g, '').slice(-1);
+      e.target.value = digit;
+      state.mailOtpDigits[idx] = digit;
+      box.classList.toggle('is-filled', Boolean(digit));
+      if (digit && idx < 5) otpBoxes[idx + 1]?.focus();
+      if (state.mailOtpDigits.every((d) => d.length === 1)) verifyEmailAndSend();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !box.value && idx > 0) {
+        otpBoxes[idx - 1]?.focus();
+      }
+    });
+    box.addEventListener('paste', (e) => {
+      const text = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+      const digits = text.replace(/\D/g, '').slice(0, 6).split('');
+      if (!digits.length) return;
+      e.preventDefault();
+      digits.forEach((d, k) => {
+        if (otpBoxes[k]) {
+          otpBoxes[k].value = d;
+          state.mailOtpDigits[k] = d;
+          otpBoxes[k].classList.add('is-filled');
+        }
+      });
+      otpBoxes[Math.min(digits.length, 5)]?.focus();
+      if (digits.length === 6) verifyEmailAndSend();
+    });
+  });
   document.getElementById('btn-dl-verdict')?.addEventListener('click', () => downloadSharePosterPng('verdict'));
 
   // Calendar sticker-stamping tray

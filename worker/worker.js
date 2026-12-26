@@ -112,6 +112,152 @@ async function callOpenAICompat(url, apiKey, model, prompt, provider, maxOutputT
   return { text, provider };
 }
 
+function isValidEmail(email) {
+  return typeof email === 'string' && email.length >= 5 && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim());
+}
+
+function escapeEmailHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function toBase64Url(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+async function hmacSign(secret, data) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(data));
+  return toBase64Url(sig);
+}
+
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function sendResendEmail(env, to, subject, html) {
+  const from = env.EMAIL_FROM || 'Afterglow <onboarding@resend.dev>';
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${env.RESEND_API_KEY}`,
+    },
+    body: JSON.stringify({ from, to: [to], subject, html }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`Resend HTTP ${res.status}: ${errText.slice(0, 120)}`);
+  }
+  return res.json();
+}
+
+async function handleEmailRoute(pathname, body, env, headers) {
+  const secret = env.OTP_SIGNING_SECRET || env.RESEND_API_KEY || '';
+  if (pathname === '/email/send-otp') {
+    const email = String(body?.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) return Response.json({ error: 'Enter a valid email address.' }, { status: 400, headers });
+    if (!env.RESEND_API_KEY) {
+      return Response.json({
+        ok: true,
+        mode: 'unconfigured',
+        message: 'Email delivery is not connected yet — add RESEND_API_KEY in Cloudflare Worker secrets to send real inbox codes.',
+      }, { headers });
+    }
+    const rand = new Uint32Array(1);
+    crypto.getRandomValues(rand);
+    const otp = String(100000 + (rand[0] % 900000));
+    const exp = Date.now() + 10 * 60 * 1000;
+    const payload = `${email}|${exp}|${otp}`;
+    const sig = await hmacSign(secret, payload);
+    const challenge = `${exp}.${sig}`;
+    const html = `
+      <div style="font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;max-width:480px;margin:0 auto;padding:28px;border:1px solid #ececec;border-radius:18px;background:#fff;color:#1b1719">
+        <h2 style="margin:0 0 8px;font-size:22px">Your Afterglow code</h2>
+        <p style="margin:0 0 20px;color:#555;font-size:14px">Enter this 6-digit code to receive your chat report. It expires in 10 minutes.</p>
+        <div style="font-size:34px;font-weight:800;letter-spacing:8px;padding:16px 20px;border-radius:14px;background:#fdf2f8;border:2px solid #f472b6;text-align:center;color:#9d174d">${otp}</div>
+        <p style="margin:20px 0 0;color:#888;font-size:12px">If you did not request this, you can safely ignore this email.</p>
+      </div>`;
+    await sendResendEmail(env, email, `${otp} is your Afterglow verification code`, html);
+    return Response.json({ ok: true, mode: 'sent', challenge }, { headers });
+  }
+
+  if (pathname === '/email/verify-otp') {
+    const email = String(body?.email || '').trim().toLowerCase();
+    const otp = String(body?.otp || '').replace(/\D/g, '');
+    const challenge = String(body?.challenge || '');
+    if (!isValidEmail(email) || otp.length !== 6) {
+      return Response.json({ error: 'Enter the 6-digit code sent to your email.' }, { status: 400, headers });
+    }
+    if (!env.RESEND_API_KEY) {
+      return Response.json({ error: 'Email delivery is not connected yet.', code: 'EMAIL_UNCONFIGURED' }, { status: 503, headers });
+    }
+    const [expStr, sig] = challenge.split('.');
+    const exp = Number(expStr);
+    if (!exp || !sig || Date.now() > exp) {
+      return Response.json({ error: 'That code expired. Request a fresh one.' }, { status: 400, headers });
+    }
+    const expected = await hmacSign(secret, `${email}|${exp}|${otp}`);
+    if (!timingSafeEqual(sig, expected)) {
+      return Response.json({ error: 'Wrong code — please double-check and try again.' }, { status: 401, headers });
+    }
+    const vExp = Date.now() + 20 * 60 * 1000;
+    const vSig = await hmacSign(secret, `verified|${email}|${vExp}`);
+    return Response.json({ ok: true, verifiedToken: `${vExp}.${vSig}` }, { headers });
+  }
+
+  if (pathname === '/email/send-report') {
+    const email = String(body?.email || '').trim().toLowerCase();
+    const token = String(body?.verifiedToken || '');
+    const report = body?.report && typeof body.report === 'object' ? body.report : null;
+    if (!isValidEmail(email) || !report) {
+      return Response.json({ error: 'Missing email or report payload.' }, { status: 400, headers });
+    }
+    if (!env.RESEND_API_KEY) {
+      return Response.json({ error: 'Email delivery is not connected yet.', code: 'EMAIL_UNCONFIGURED' }, { status: 503, headers });
+    }
+    const [vExpStr, vSig] = token.split('.');
+    const vExp = Number(vExpStr);
+    if (!vExp || !vSig || Date.now() > vExp) {
+      return Response.json({ error: 'Verification expired — please verify your email again.' }, { status: 401, headers });
+    }
+    const expected = await hmacSign(secret, `verified|${email}|${vExp}`);
+    if (!timingSafeEqual(vSig, expected)) {
+      return Response.json({ error: 'Invalid verification token.' }, { status: 401, headers });
+    }
+    const title = escapeEmailHtml(report.headline || report.title || 'Your Afterglow Chat Report');
+    const rel = escapeEmailHtml(report.relationship || '');
+    const verdict = escapeEmailHtml(report.verdict || '');
+    const summary = escapeEmailHtml(report.summary || '');
+    const themes = Array.isArray(report.themes) ? report.themes.slice(0, 6).map((t) => `<li style="margin:6px 0">${escapeEmailHtml(t)}</li>`).join('') : '';
+    const html = `
+      <div style="font-family:Inter,-apple-system,BlinkMacSystemFont,sans-serif;max-width:580px;margin:0 auto;padding:30px;border:1px solid #ececec;border-radius:20px;background:#fff;color:#1b1719">
+        <div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#db2777">Afterglow Report${rel ? ` · ${rel}` : ''}</div>
+        <h1 style="margin:8px 0 12px;font-size:26px;line-height:1.2">${title}</h1>
+        ${verdict ? `<p style="margin:0 0 16px;font-size:16px;color:#333"><strong>${verdict}</strong></p>` : ''}
+        ${summary ? `<p style="margin:0 0 20px;font-size:14.5px;line-height:1.65;color:#444">${summary}</p>` : ''}
+        ${themes ? `<h3 style="margin:0 0 8px;font-size:14px;text-transform:uppercase;letter-spacing:.08em;color:#666">Main Themes</h3><ul style="margin:0 0 20px;padding-left:18px;font-size:14px;color:#333">${themes}</ul>` : ''}
+        <p style="margin:24px 0 0;font-size:12px;color:#888">Generated via Afterglow · Open your browser anytime to view the full interactive story, timeline, and quiz.</p>
+      </div>`;
+    await sendResendEmail(env, email, `Your Afterglow report: ${String(report.headline || 'Chat Story').slice(0, 70)}`, html);
+    return Response.json({ ok: true, sent: true }, { headers });
+  }
+
+  return null;
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get('Origin') || '';
@@ -156,6 +302,18 @@ export default {
       body = JSON.parse(rawText);
     } catch {
       return Response.json({ error: 'Invalid JSON', code: 'INVALID_JSON', retryable: false }, { status: 400, headers });
+    }
+
+    const { pathname } = new URL(request.url);
+    if (pathname.startsWith('/email/')) {
+      try {
+        const emailRes = await handleEmailRoute(pathname, body, env, headers);
+        if (emailRes) return emailRes;
+        return Response.json({ error: 'Unknown email endpoint.' }, { status: 404, headers });
+      } catch (e) {
+        console.warn('Email route error:', e.message);
+        return Response.json({ error: 'Could not send email right now. Please try again.' }, { status: 502, headers });
+      }
     }
 
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
