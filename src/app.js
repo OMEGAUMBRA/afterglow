@@ -39,7 +39,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=263';
+} from './ai-engine.js?v=264';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';
@@ -6048,7 +6048,7 @@ function renderEditorialReportTab() {
         ${busy || (rep.incomplete && (rep.lastError || statusMsg)) ? `
           <div class="br-progress" role="status" aria-live="polite">
             ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
-            <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : (statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
+            <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : ((msg) => /valid json|unexpected token|syntaxerror|json\.parse/i.test(msg) ? 'One chapter got cut off before finishing — tap Finish remaining to pick it right back up.' : msg)(statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
           </div>` : ''}
         ${privacyStripHtml()}
         <p class="br-privacy-line">Every quote bubble is checked word-for-word against your chat. Already saved reports keep their earlier words — tap <strong>Rewrite</strong> to refresh in simpler everyday English.</p>

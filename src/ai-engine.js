@@ -1441,7 +1441,8 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     'STYLE, VOICE & LENGTH RULES (BOTH QUALITY AND QUANTITY):',
     '- Write like a sharp, observant friend with zero filter who read EVERY single message and is sitting across from "${youName}" laying out the full truth in simple, cutting words — NOT a chatbot, NOT a therapist, NOT a professor.',
     '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
-    '- GO LONG, DEEP, AND SPECIFIC — NEVER SHORT OR SUMMARIZED: The reader specifically wants a LONG, thorough, meaty reading where every point gets unpacked in full with real dates, patterns, and receipts. Never wrap up a point in 2 sentences when it deserves 6–8.',
+    '- GO LONG, DEEP, AND SPECIFIC — NEVER SHORT OR SUMMARIZED: The reader wants a thorough, vivid, rich story where every real moment, shift, habit, and consequence gets unpacked in full with dates and word-for-word bubbles. Zero filler, zero repeating the same point twice.',
+    '- NEVER use robotic numbered lists inside prose ("First, ... Second, ... Ninth, ... Tenth, ... Eleventh, ... Twelfth, ..."). NEVER write meta roadmaps ("I\'m going to walk you through chapter by chapter...", "Here is an analysis of...", "In conclusion"). Tell the story directly in smooth, gripping, human paragraphs.',
     '  * FIRST-PERSON PRESENCE: You are speaking TO "${youName}" ("I noticed...", "Here is the part you probably missed...", "Don\'t tell yourself it was just a joke..."). Make it hit personally.',
     '  * CAUSE & EFFECT ("this led to this"): Connect early jokes, promises, excuses, small fights, or habits directly to what happened weeks or months later — show "${youName}" what they didn\'t notice at the time.',
     '  * DEAD ENDS ("what didn\'t lead anywhere"): Point out promises that quietly faded, plans that stayed just talk, questions left unanswered, boundaries brushed past, or problems ignored only to come back bigger.',
@@ -1523,8 +1524,8 @@ export async function generateEditorialReportAI(
       'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
       `Plan ${targetChapters} rich, focused chapters — each covering ONE distinct real pattern or story in the chat (ZERO overlapping chapters, ZERO skipping important parts!).`,
       'Also write a gripping, detailed, direct-to-you OPENING (`intro_blocks`) that speaks straight to "${youName}":',
-      '- Open right on the hardest truth, the ending, the silence gap, or the defining pattern — NEVER a soft or generic intro. Speak straight to "${youName}" ("I\'m not going to soften this for you...").',
-      '- Write **5 to 7 full, deep paragraphs** (5–8 clear, hard-hitting sentences EACH — name the key points up front with "First:", "Second:", etc. when it fits. Do NOT cut the opening short!).',
+      '- Open right on the hardest truth, the turning point, the silence gap, or the defining pattern — NEVER a soft, generic, or listy intro. Speak straight to "${youName}".',
+      '- Write **4 to 6 tight, gripping, deep paragraphs** (4–7 crisp, natural sentences each) telling the core story in flowing prose. DO NOT use numbered transitions ("First:", "Second:", ..., "Twelfth:") and DO NOT preview the chapter list ("I\'m going to walk you through chapter by chapter"). Save chapter-specific scenes for the chapters themselves!',
       '- Drop 2 to 4 short exact `bubbles` stacks right where they hit hardest.',
       '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (5–7 ordered story beats).',
       '',
@@ -1552,8 +1553,19 @@ export async function generateEditorialReportAI(
       windowsText,
     ].join('\n');
 
-    const rawArch = await runPrompt(architectPrompt, opts);
-    const arch = extractJson(rawArch);
+    const parseJsonWithRetry = async (promptText) => {
+      const raw = await runPrompt(promptText, opts);
+      try {
+        return extractJson(raw);
+      } catch (firstErr) {
+        if (signal?.aborted) throw firstErr;
+        const retryPrompt = `${promptText}\n\nIMPORTANT: Your previous response could not be parsed as valid JSON. Return ONLY the single valid JSON object matching the schema above, with properly escaped double quotes inside string values and zero text outside JSON.`;
+        const rawRetry = await runPrompt(retryPrompt, opts);
+        return extractJson(rawRetry);
+      }
+    };
+
+    const arch = await parseJsonWithRetry(architectPrompt);
     if (!arch || typeof arch !== 'object') {
       throw new Error('Could not build the chapter outline right now. Please try again.');
     }
@@ -1618,7 +1630,7 @@ export async function generateEditorialReportAI(
     const results = await Promise.allSettled(wave.map(async ({ bp, i }, slot) => {
       if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
       if (slot > 0) await abortableDelay(slot * 160, signal);
-      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 27000 });
+      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 30000 });
       const chapterPrompt = [
         `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,
@@ -1635,7 +1647,8 @@ export async function generateEditorialReportAI(
         bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
         'FULL DEPTH, DIRECT VOICE, QUALITY & QUANTITY:',
-        `- DO NOT cut this chapter short or summarize! Write ${pool.length >= 120 ? '9 to 13' : '5 to 7'} full, rich paragraphs (5–8 clear, hard-hitting sentences each; aim for **1,400 to 2,400 words** when the chat has real material — zero fluff, pure substance and real evidence).`,
+        `- DO NOT cut this chapter short or pad it with fluff! Write ${pool.length >= 120 ? '8 to 12' : '5 to 7'} rich, tightly written paragraphs packed with concrete details, real dates, subtle clues, and exact evidence (aim for **1,100 to 1,900 words** when the chat has real material — every single sentence must add something new).`,
+        '- Write flowing, natural prose — NEVER use numbered list transitions ("First,", "Second,", ..., "Tenth,") and NEVER repeat facts or quotes already covered in the opening or earlier chapters.',
         `- Speak directly TO "${youName}" throughout ("I'm pointing this out because...", "Look at what happened when you...", "You told yourself..."). Keep it personal, vivid, and impossible to shrug off.`,
         '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
         '- Catch the tiny facts most people miss: exact dates, reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
@@ -1656,8 +1669,16 @@ export async function generateEditorialReportAI(
         sceneEvidence,
       ].filter(Boolean).join('\n');
 
+      let parsedCh = null;
       const rawCh = await runPrompt(chapterPrompt, opts);
-      const parsedCh = extractJson(rawCh);
+      try {
+        parsedCh = extractJson(rawCh);
+      } catch (firstErr) {
+        if (signal?.aborted) throw firstErr;
+        const retryPrompt = `${chapterPrompt}\n\nIMPORTANT: Your previous reply could not be parsed as valid JSON (likely truncated or unescaped quote). Return ONLY a single valid JSON object with properly escaped quotes inside strings, slightly tighter paragraphs so it finishes cleanly inside JSON.`;
+        const rawRetry = await runPrompt(retryPrompt, opts);
+        parsedCh = extractJson(rawRetry);
+      }
       const cleaned = cleanEditorialBlocks(parsedCh?.blocks, quoteExists, youName);
       if (!cleaned.length) return null;
       return {
@@ -1703,7 +1724,12 @@ export async function generateEditorialReportAI(
   }
 
   report.incomplete = report.chapters.length < outline.length;
-  report.lastError = failedChapterError ? String(failedChapterError.message || 'Stopped early due to a temporary error.') : '';
+  const rawErrMsg = failedChapterError ? String(failedChapterError.message || '') : '';
+  report.lastError = rawErrMsg
+    ? (/json|parse|empty|truncat/i.test(rawErrMsg)
+      ? 'One chapter got cut off before finishing — tap Finish remaining to pick it right back up.'
+      : rawErrMsg)
+    : '';
   report.wordCount = countProseWords(report.intro_blocks) + report.chapters.reduce((s, c) => s + (c.wordCount || countProseWords(c.blocks)), 0);
   report.generatedAt = new Date().toISOString();
 
