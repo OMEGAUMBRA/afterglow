@@ -13345,25 +13345,36 @@ body.ag-tab-hidden .ag-wiz-bub {
     flex-direction: column;
     align-items: stretch;
     gap: 8px;
-    padding: 10px 11px;
+    padding: 10px 12px;
     border-radius: 16px;
     margin: 12px 0 8px;
+    box-sizing: border-box;
+    width: 100%;
+    overflow: hidden;
   }
   .stamp-tray-head {
     justify-content: space-between;
   }
   .stamp-tray-scroll {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
-    justify-content: space-between;
-    scroll-snap-type: x proximity;
+    width: 100%;
+    box-sizing: border-box;
+    overflow: visible;
+    padding: 2px 0;
   }
   .stamp-pick {
-    width: 42px;
-    height: 42px;
-    border-radius: 14px;
-    scroll-snap-align: start;
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    height: 40px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
   }
-  .stamp-3d-img { width: 26px; height: 26px; }
+  .stamp-3d-img { width: clamp(20px, 6vw, 24px); height: clamp(20px, 6vw, 24px); }
   .cube-preview-bar {
     flex-direction: row;
     flex-wrap: nowrap;
