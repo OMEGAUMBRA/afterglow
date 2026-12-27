@@ -50,30 +50,27 @@ function topWordsPerSpeaker(messages, youName, partnerName) {
   return { you: top3(youName), partner: top3(partnerName) };
 }
 
-function buildHeatmapGrid(days) {
+function buildHeatmapGrids(days) {
   const byDate = new Map();
+  const yearsSet = new Set();
+  const activeCounts = [];
   let maxTotal = 1;
-  let latestYear = '';
+
   for (const d of days || []) {
-    if (!d?.date) continue;
+    if (!d?.date || !/^\d{4}-\d{2}-\d{2}$/.test(d.date)) continue;
     const yr = d.date.slice(0, 4);
-    if (yr > latestYear) latestYear = yr;
+    yearsSet.add(yr);
     const count = Number(d.total) || 0;
     const score = (typeof d.score === 'number' && Number.isFinite(d.score)) ? d.score : null;
     byDate.set(d.date, { count, score });
+    if (count > 0) activeCounts.push(count);
     if (count > maxTotal) maxTotal = count;
   }
 
-  const year = latestYear || String(new Date().getFullYear());
-  const activeCounts = [];
-  let activeInYear = 0;
-  for (const [key, entry] of byDate.entries()) {
-    if (!key.startsWith(`${year}-`)) continue;
-    if (entry.count > 0) {
-      activeInYear += 1;
-      activeCounts.push(entry.count);
-    }
-  }
+  const years = yearsSet.size
+    ? [...yearsSet].sort((a, b) => b.localeCompare(a))
+    : [String(new Date().getFullYear())];
+
   activeCounts.sort((a, b) => a - b);
   const hasSpread = activeCounts.length > 1 && activeCounts[activeCounts.length - 1] > activeCounts[0];
   const p90 = activeCounts.length
@@ -99,8 +96,8 @@ function buildHeatmapGrid(days) {
     if (hasSpread && activeCounts.length < 8 && count === maxTotal) return 5;
     if (hasSpread && activeCounts.length >= 8) {
       const q = rankOf(count);
-      if (q >= 0.7) return 4;
-      if (q >= 0.44) return 3;
+      if (q >= 0.72) return 4;
+      if (q >= 0.45) return 3;
       if (q >= 0.2) return 2;
       return 1;
     }
@@ -112,37 +109,41 @@ function buildHeatmapGrid(days) {
   };
 
   const months = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
-  // Start row-by-row wave from the first active month so reveal begins immediately (matches 11.48.42 PM recording)
-  let firstActiveMonth = 0;
-  for (let mi = 0; mi < 12; mi++) {
-    const prefix = `${year}-${String(mi + 1).padStart(2, '0')}-`;
-    if ([...byDate.entries()].some(([k, v]) => k.startsWith(prefix) && v.count > 0)) {
-      firstActiveMonth = mi;
-      break;
-    }
-  }
-  const rows = months.map((letter, mi) => {
-    const mm = String(mi + 1).padStart(2, '0');
-    const daysInMonth = new Date(Date.UTC(Number(year), mi + 1, 0)).getUTCDate();
-    const rowRel = Math.max(0, mi - firstActiveMonth);
-    const cells = [];
-    for (let day = 1; day <= 31; day++) {
-      if (day > daysInMonth) {
-        cells.push({ lvl: -1, date: '', count: 0, score: null, delay: 0, sd: 0 });
-        continue;
+  let totalActiveDays = 0;
+
+  const grids = years.map((year, yearIdx) => {
+    let activeInYear = 0;
+    let dayIndex = 0;
+    const isLeap = new Date(Date.UTC(Number(year), 1, 29)).getUTCMonth() === 1;
+    const totalDaysInYear = isLeap ? 366 : 365;
+    const yearOffset = yearIdx * 240;
+
+    const rows = months.map((letter, mi) => {
+      const mm = String(mi + 1).padStart(2, '0');
+      const daysInMonth = new Date(Date.UTC(Number(year), mi + 1, 0)).getUTCDate();
+      const cells = [];
+      for (let day = 1; day <= 31; day++) {
+        if (day > daysInMonth) {
+          cells.push({ lvl: -1, date: '', count: 0, score: null, delay: 0 });
+          continue;
+        }
+        const key = `${year}-${mm}-${String(day).padStart(2, '0')}`;
+        const info = byDate.get(key) || { count: 0, score: null };
+        const lvl = levelFor(info.count, info.score);
+        if (info.count > 0) activeInYear += 1;
+        // Smooth chronological wave across Jan -> Dec (~2.1s total sweep)
+        const delay = yearOffset + Math.round((dayIndex / totalDaysInYear) * 2100);
+        dayIndex += 1;
+        cells.push({ lvl, date: key, count: info.count, score: info.score, delay });
       }
-      const key = `${year}-${mm}-${String(day).padStart(2, '0')}`;
-      const info = byDate.get(key) || { count: 0, score: null };
-      const lvl = levelFor(info.count, info.score);
-      // Exact video choreography: 550ms/row + 16ms/col + deterministic 3-beat shimmer (±135ms)
-      const shimmer = ((mi * 7 + day) % 3) * 135;
-      const delay = rowRel * 550 + (day - 1) * 16 + shimmer;
-      cells.push({ lvl, date: key, count: info.count, score: info.score, delay, sd: 0 });
-    }
-    return { letter, cells };
+      return { letter, cells };
+    });
+
+    totalActiveDays += activeInYear;
+    return { year, activeInYear, rows };
   });
 
-  return { year, activeInYear, rows };
+  return { years, totalActiveDays, grids };
 }
 
 function buildConfettiMarkup() {
@@ -218,38 +219,50 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
   let btnDelay = 290;
 
   if (step === 1) {
-    const grid = buildHeatmapGrid(days);
-    const defaultPreview = grid.activeInYear
-      ? `Hover a day · ${grid.activeInYear.toLocaleString()} active days`
-      : `Hover a day · ${grid.year}`;
+    const cal = buildHeatmapGrids(days);
+    const yearLabel = cal.years.length > 1
+      ? `${cal.years[cal.years.length - 1]}–${cal.years[0]}`
+      : cal.years[0];
+    const defaultPreview = cal.totalActiveDays
+      ? `Hover a day · ${cal.totalActiveDays.toLocaleString()} active days`
+      : `Hover a day · ${yearLabel}`;
     btnDelay = 290;
     body = `
       <h1 class="wk-h1 wk-rise" style="--ri:0ms">Your years, day by day.</h1>
       <p class="wk-sub wk-rise" style="--ri:90ms">One square per day. Warmth builds the more you talked.</p>
-      <div class="wk-heat-card wk-rise" style="--ri:170ms" aria-label="Activity calendar ${esc(grid.year)}">
+      <div class="wk-heat-card wk-rise" style="--ri:170ms" aria-label="Activity calendar ${esc(yearLabel)}">
         <div class="wk-heat-head">
           <div class="wk-heat-title">
             <span>Calendar</span>
-            <strong>${esc(grid.year)}</strong>
+            <strong>${esc(yearLabel)}</strong>
           </div>
           <div class="wk-heat-preview" id="wk-heat-preview" data-default="${esc(defaultPreview)}" aria-live="polite">${esc(defaultPreview)}</div>
         </div>
-        <div class="wk-heat-grid">
-          ${grid.rows.map((row) => `
-            <div class="wk-heat-row">
-              <span class="wk-heat-m">${row.letter}</span>
-              <div class="wk-heat-cells">
-                ${row.cells.map((c) => {
-                  if (c.lvl < 0) return '<i class="wk-cell is-pad"></i>';
-                  const shortDate = c.date ? fmtShortDate(c.date) : '';
-                  const scoreStr = c.score !== null ? c.score.toFixed(1) : '';
-                  const tip = c.date
-                    ? `${shortDate} · ${c.count.toLocaleString()} ${c.count === 1 ? 'msg' : 'msgs'}${scoreStr ? ` · ${scoreStr}/10` : ''}`
-                    : '';
-                  return `<i class="wk-cell lvl-${c.lvl}" style="--d:${c.delay}ms;--sd:${c.sd.toFixed(2)}s" data-wk-cell="1" data-tip="${esc(tip)}" title="${esc(tip)}"></i>`;
-                }).join('')}
+        <div class="wk-heat-years">
+          ${cal.grids.map((grid) => `
+            <section class="wk-heat-year-block" aria-label="${esc(grid.year)}">
+              ${cal.grids.length > 1 ? `<div class="wk-heat-year-lbl">${esc(grid.year)}</div>` : ''}
+              <div class="wk-heat-scroll">
+                <div class="wk-heat-grid">
+                  ${grid.rows.map((row) => `
+                    <div class="wk-heat-row">
+                      <span class="wk-heat-m">${row.letter}</span>
+                      <div class="wk-heat-cells">
+                        ${row.cells.map((c) => {
+                          if (c.lvl < 0) return '<i class="wk-cell is-pad"></i>';
+                          const shortDate = c.date ? fmtShortDate(c.date) : '';
+                          const scoreStr = c.score !== null ? c.score.toFixed(1) : '';
+                          const tip = c.date
+                            ? `${shortDate} · ${c.count.toLocaleString()} ${c.count === 1 ? 'msg' : 'msgs'}${scoreStr ? ` · ${scoreStr}/10` : ''}`
+                            : '';
+                          return `<i class="wk-cell lvl-${c.lvl}" style="--d:${c.delay}ms" data-wk-cell="1" data-date="${esc(c.date)}" data-tip="${esc(tip)}" title="${esc(tip)}"${c.count > 0 ? ' role="button" tabindex="0"' : ''}></i>`;
+                        }).join('')}
+                      </div>
+                    </div>
+                  `).join('')}
+                </div>
               </div>
-            </div>
+            </section>
           `).join('')}
         </div>
         <div class="wk-heat-legend" aria-hidden="true">
@@ -353,10 +366,18 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
           const isYou = it.sender === youName;
           const isExp = Boolean(expandedLong?.[idx]);
           return `
-            <article class="wk-card wk-rise" style="--ri:${90 + idx * 120}ms">
-              <div class="wk-card-meta"><strong>${esc(it.sender)}</strong><span>${Number(it.wordCount) || 0} words · ${esc(fmtLongDate(it.date))}</span></div>
+            <article class="wk-card wk-long-card wk-rise" style="--ri:${90 + idx * 120}ms">
+              <div class="wk-long-head">
+                <div class="wk-long-who">
+                  <strong>${esc(it.sender)}</strong>
+                  <span class="wk-long-date">${esc(fmtLongDate(it.date))}</span>
+                </div>
+                <div class="wk-long-wc">
+                  <b>${(Number(it.wordCount) || 0).toLocaleString()}</b>
+                  <span>words</span>
+                </div>
+              </div>
               <div class="wk-long-bubble ${isYou ? 'is-out' : 'is-in'}${isExp ? ' is-expanded' : ''}" data-wk-long-body="${idx}">
-                ${!isYou ? `<div class="wk-bub-sender">${esc(it.sender)}</div>` : ''}
                 <p>${esc(it.text)}</p>
                 <span class="wk-fade" aria-hidden="true"></span>
               </div>
@@ -505,14 +526,39 @@ export function triggerWalkthroughBurst(overlay, onFinish) {
   }
 }
 
-export function enhanceWalkthroughOverlay(overlay, { step, burst } = {}) {
+export function enhanceWalkthroughOverlay(overlay, { step, burst, onJumpDate } = {}) {
   if (!overlay || typeof window === 'undefined') return;
   const reduced = prefersReducedMotion();
 
   if (step === 1) {
+    const heatCard = overlay.querySelector('.wk-heat-card');
+    if (heatCard) {
+      const triggerWave = () => heatCard.classList.add('is-wave-in');
+      if (reduced) {
+        triggerWave();
+      } else if ('IntersectionObserver' in window) {
+        const io = new IntersectionObserver((entries) => {
+          if (entries.some((e) => e.isIntersecting)) {
+            triggerWave();
+            io.disconnect();
+          }
+        }, { threshold: 0.1 });
+        io.observe(heatCard);
+        // Ensure wave runs promptly when step 1 is already visible inside overlay
+        requestAnimationFrame(() => {
+          const r = heatCard.getBoundingClientRect();
+          if (r.top < window.innerHeight && r.bottom > 0) {
+            requestAnimationFrame(triggerWave);
+          }
+        });
+      } else {
+        requestAnimationFrame(() => requestAnimationFrame(triggerWave));
+      }
+    }
+
     const preview = overlay.querySelector('#wk-heat-preview');
-    const grid = overlay.querySelector('.wk-heat-grid');
-    if (preview && grid) {
+    const yearsWrap = overlay.querySelector('.wk-heat-years') || overlay.querySelector('.wk-heat-grid');
+    if (preview && yearsWrap) {
       const defText = preview.dataset.default || '';
       const showCell = (cell) => {
         const tip = cell?.dataset?.tip;
@@ -524,15 +570,30 @@ export function enhanceWalkthroughOverlay(overlay, { step, burst } = {}) {
         preview.textContent = defText;
         preview.classList.remove('is-active');
       };
-      grid.addEventListener('pointerover', (e) => {
+      yearsWrap.addEventListener('pointerover', (e) => {
         const cell = e.target.closest?.('[data-wk-cell]');
         if (cell) showCell(cell);
       });
-      grid.addEventListener('click', (e) => {
+      yearsWrap.addEventListener('click', (e) => {
         const cell = e.target.closest?.('[data-wk-cell]');
-        if (cell) showCell(cell);
+        if (!cell) return;
+        showCell(cell);
+        const dt = cell.dataset.date;
+        if (dt && !cell.classList.contains('lvl-0') && typeof onJumpDate === 'function') {
+          onJumpDate(dt);
+        }
       });
-      grid.addEventListener('pointerleave', resetPreview);
+      yearsWrap.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const cell = e.target.closest?.('[data-wk-cell]');
+        if (!cell) return;
+        const dt = cell.dataset.date;
+        if (dt && !cell.classList.contains('lvl-0') && typeof onJumpDate === 'function') {
+          e.preventDefault();
+          onJumpDate(dt);
+        }
+      });
+      yearsWrap.addEventListener('pointerleave', resetPreview);
     }
     return;
   }

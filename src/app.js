@@ -31,13 +31,13 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=242';
+} from './ai-engine.js?v=250';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
 import { initOneko } from './oneko.js?v=245';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=241';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=242';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -72,6 +72,16 @@ const currentThemeName = document.getElementById('current-theme-name');
 const ambientStickersEl = document.getElementById('ambient-stickers');
 const lightbox = document.getElementById('lightbox');
 const lbClose = document.getElementById('lb-close');
+const privacyModal = document.getElementById('privacy-modal');
+const pvClose = document.getElementById('pv-close');
+
+function privacyStripHtml(extraAttrs = '') {
+  return `<div class="privacy-strip"${extraAttrs}>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+    <span>Your data stays private and under your control</span>
+    <button type="button" class="privacy-learn-btn" data-open-privacy="1">Learn more</button>
+  </div>`;
+}
 
 /* ---------- Theme Catalog (3 Approved Themes: Anime, Bubblegum, Café) ---------- */
 const BASE_THEME_CATALOG = [
@@ -3127,6 +3137,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
           </form>
           <div class="url-hint">Optional: paste a direct link if your chat file is hosted online.</div>
         </div>
+        ${privacyStripHtml(pnRise(0.74, '12px', '0.8s'))}
       </section>
 
       <div class="preview-col">
@@ -3873,18 +3884,26 @@ function renderEditorialBlock(ed, s, rawCount) {
             <p class="card-sub">Your longest single message each.</p>
           </div>
           <div class="ed-rail ed-longest-grid">
-            ${ed.longestBySpeaker.map((item) => `
+            ${ed.longestBySpeaker.map((item) => {
+              const isYou = item.sender === s.meta.youName;
+              return `
               <article class="ed-quote-card">
                 <div class="ed-quote-top">
-                  <strong>${esc(item.sender)}</strong>
-                  <span class="ed-wc-badge">${item.wordCount} words</span>
+                  <div class="ed-quote-who">
+                    <strong>${esc(item.sender)}</strong>
+                    ${item.date ? `<span class="ed-quote-date">${esc(item.date)}</span>` : ''}
+                  </div>
+                  <div class="ed-wc-stat">
+                    <b>${Number(item.wordCount || 0).toLocaleString()}</b>
+                    <span>words</span>
+                  </div>
                 </div>
-                <blockquote class="ed-quote-body">“${esc(item.text)}”</blockquote>
+                <blockquote class="ed-quote-body ${isYou ? 'is-you' : 'is-them'}">${esc(item.text)}</blockquote>
                 <div class="ed-quote-foot">
                   ${item.date ? `<button type="button" class="date-chip" data-jump="${esc(item.date)}">${esc(item.date)} ↗</button>` : '<span></span>'}
                 </div>
-              </article>
-            `).join('')}
+              </article>`;
+            }).join('')}
           </div>
         </section>
       ` : ''}
@@ -5923,6 +5942,7 @@ function renderEditorialReportTab() {
             ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
             <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : (statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
           </div>` : ''}
+        ${privacyStripHtml()}
         <p class="br-privacy-line">Every quote bubble is checked word-for-word against your chat. Already saved reports keep their earlier words — tap <strong>Rewrite</strong> to refresh in simpler everyday English.</p>
       </header>
 
@@ -7257,6 +7277,11 @@ function render() {
     enhanceWalkthroughOverlay(wkOverlay, {
       step: state.walkthroughStep,
       burst: state.walkthroughBurst,
+      onJumpDate: (dt) => {
+        if (!dt) return;
+        closeWalkthrough(false);
+        jumpToDate(dt);
+      },
     });
 
     document.getElementById('wk-skip')?.addEventListener('click', () => closeWalkthrough(false));
@@ -7488,12 +7513,24 @@ async function performNewChatReset() {
 lightbox?.addEventListener('click', () => lightbox.classList.add('hidden'));
 lbClose?.addEventListener('click', () => lightbox?.classList.add('hidden'));
 
+// Privacy modal
+document.addEventListener('click', (e) => {
+  if (e.target.closest?.('[data-open-privacy]')) {
+    privacyModal?.classList.remove('hidden');
+  }
+});
+privacyModal?.addEventListener('click', (e) => {
+  if (e.target === privacyModal) privacyModal.classList.add('hidden');
+});
+pvClose?.addEventListener('click', () => privacyModal?.classList.add('hidden'));
+
 // Arrow-key stepping on Timeline + Escape closes popovers/drawers
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     themePopover?.classList.add('hidden');
     btnThemeDrawer?.setAttribute('aria-expanded', 'false');
     lightbox?.classList.add('hidden');
+    privacyModal?.classList.add('hidden');
     if (state.museOpen) { state.museOpen = false; renderMuseDrawer(); }
     return;
   }
