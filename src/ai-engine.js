@@ -1422,18 +1422,22 @@ function buildEditorialDossier(messages, pool, days, meta) {
     return `${p.name}: ${p.guess} [he:${p.he}/she:${p.she}]${clueBit}`;
   };
 
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const firstDate = sortedDates[0] || '';
+  const lastDate = sortedDates[sortedDates.length - 1] || '';
+  const spanDays = (firstDate && lastDate) ? Math.max(1, Math.round((Date.parse(`${lastDate}T00:00:00Z`) - Date.parse(`${firstDate}T00:00:00Z`)) / 86400000) + 1) : (days?.length || 1);
+  const youSharePct = (youMsgs.length + partnerMsgs.length) ? Math.round((youMsgs.length / (youMsgs.length + partnerMsgs.length)) * 100) : 50;
+  const msgsPerDay = Math.max(1, Math.round(totalMsgs / Math.max(1, spanDays)));
+  const lastTs = lastDate ? Date.parse(`${lastDate}T00:00:00Z`) : 0;
+  const daysSinceLast = lastTs ? Math.max(0, Math.round((Date.now() - lastTs) / 86400000)) : 0;
+
   const dossierHeader = [
-    `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally into the story, NEVER dump as a dry stats list):`,
-    `- Reader ("you"): ${youName} (${youMsgs.length.toLocaleString()} msgs, avg ~${avgLen(youMsgs)} chars/msg, restarted ~${youStarts} times)`,
-    `- Other person: ${partnerName} (${partnerMsgs.length.toLocaleString()} msgs, avg ~${avgLen(partnerMsgs)} chars/msg, restarted ~${partnerStarts} times)`,
+    `REAL-TIME SCALE & RHYTHM FACTS (weave the biggest facts naturally like a storyteller — NEVER dump bulleted stat tables!):`,
+    `- Today's date: ${todayIso}${lastDate && daysSinceLast >= 2 ? ` (${daysSinceLast} days since the very last message on ${lastDate})` : ''}`,
+    `- Total scale: ${totalMsgs.toLocaleString()} messages across ${spanDays} calendar days (${days?.length || sortedDates.length || 1} active days, ${firstDate} to ${lastDate}), roughly ${msgsPerDay} messages a day.`,
+    `- Reader ("you"): ${youName} (${youSharePct}% of texts, ${youMsgs.length.toLocaleString()} msgs, avg ~${avgLen(youMsgs)} chars/msg, restarted ~${youStarts} times)`,
+    `- Other person: ${partnerName} (${100 - youSharePct}% of texts, ${partnerMsgs.length.toLocaleString()} msgs, avg ~${avgLen(partnerMsgs)} chars/msg, restarted ~${partnerStarts} times)`,
     `- Pronouns detected from chat grammar (English + Hinglish): ${formatPronounSummary(pronounClues.you)} | ${formatPronounSummary(pronounClues.partner)}`,
-    `- Total messages: ${totalMsgs.toLocaleString()} across ${days?.length || sortedDates.length || 1} active days (${sortedDates[0] || ''} to ${sortedDates[sortedDates.length - 1] || ''})`,
-    (() => {
-      const lastDate = sortedDates[sortedDates.length - 1] || '';
-      const lastTs = lastDate ? Date.parse(`${lastDate}T00:00:00Z`) : 0;
-      const daysAgo = lastTs ? Math.max(0, Math.round((Date.now() - lastTs) / 86400000)) : 0;
-      return lastDate && daysAgo >= 2 ? `- Time since last message: ~${daysAgo} days of silence since ${lastDate}` : '';
-    })(),
     `- Late-night share (11 PM–5 AM): ~${lateNightPct}%`,
     peakDays.length ? `- Busiest days: ${peakDays.join(', ')}` : '',
     biggestGap.days >= 2 ? `- Longest silence inside the chat: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
@@ -1648,7 +1652,8 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     '- Never use numbered list transitions ("First, ... Second, ... Ninth, ...") or roadmap previews ("I\'m going to walk you through chapter by chapter").',
     '- Use **bold** sparingly (at most 1 short phrase when it truly matters). Do NOT wrap words or handles in backticks.',
     '- Use 1–2 short exact `bubbles` stacks ONLY as quick proof of a bigger pattern — then keep moving.',
-    '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO invented quotes, dates, or events.',
+    '- Never dump dry stat tables — DO weave real scale naturally like a storyteller ("thirty-two thousand messages in fifty-five days, and you sent two thirds of them — roughly six hundred a day").',
+    '- ZERO therapy-speak. ZERO invented quotes, dates, or events.',
   ].filter(Boolean).join('\n');
 }
 
@@ -1761,8 +1766,9 @@ export async function generateEditorialReportAI(
       '',
       'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
       `Plan ${targetChapters} sequential chapters walking cleanly from the start of the chat all the way to the end. Each chapter covers its own non-overlapping stretch of time — ZERO repeating earlier moments, ZERO zooming into just 5 texts!`,
-      'Also write a gripping, big-picture OPENING (`intro_blocks`) speaking straight to "${youName}":',
-      '- Write **3 to 4 crisp, flowing paragraphs** capturing the BIG picture of the whole relationship from start to finish — what it actually became, how the energy changed, and the core truth underneath. NEVER dissect one text line by line, NEVER use numbered transitions ("First:", "Second:", ..., "Twelfth:"), and NEVER preview the chapter list.',
+      'Also write a STOP-SCROLLING, unforgettable OPENING (`intro_blocks`) speaking straight to "${youName}" by name:',
+      '- **Paragraph 1 (the hook):** Open straight on the real scale woven naturally in words (total messages, calendar days, who sent the bigger share, roughly how many texts a day). Connect any real alt-account/handle, major silence gap, or switch you spotted in the data. Note how long it has been from the final message until today\'s date. End Paragraph 1 with **one bold sentence dropping the single clearest, most honest truth from the whole chat** — don\'t make them wait till the end! (Match the real chat honestly: if it\'s toxic, controlling, or one-sided, call it out plainly without softening; if it\'s loving, warm, or funny family/friends, name that real bond sharply without forcing drama.)',
+      '- **Paragraphs 2–3:** Step back and frame the **big-picture pattern** that explains how the whole chat actually moved — NEVER dissect a single text line by line, NEVER use numbered transitions ("First:", "Second:", ..., "Twelfth:"), and NEVER preview the chapter list.',
       '- Drop 1 to 2 short exact `bubbles` stacks only as proof.',
       '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (5–7 ordered story beats).',
       '',
