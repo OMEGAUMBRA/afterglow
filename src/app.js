@@ -1167,15 +1167,18 @@ function spawnSparklers(originEl) {
   if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   if (activeSparklerStop) { activeSparklerStop(); activeSparklerStop = null; }
 
-  const canvas = document.createElement('canvas');
+  let canvas = null;
+  try {
+  canvas = document.createElement('canvas');
   canvas.className = 'sparkler-canvas';
   const W = window.innerWidth;
   const H = window.innerHeight;
   const dpr = Math.min(W < 640 ? 1.5 : 2, window.devicePixelRatio || 1);
-  canvas.width = Math.round(W * dpr);
-  canvas.height = Math.round(H * dpr);
-  document.body.appendChild(canvas);
+  canvas.width = Math.max(1, Math.round(W * dpr));
+  canvas.height = Math.max(1, Math.round(H * dpr));
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  document.body.appendChild(canvas);
   ctx.scale(dpr, dpr);
 
   const rect = originEl?.getBoundingClientRect?.();
@@ -1196,6 +1199,7 @@ function spawnSparklers(originEl) {
     c.width = spriteSize;
     c.height = spriteSize;
     const gctx = c.getContext('2d');
+    if (!gctx) return null;
     const g = gctx.createRadialGradient(half, half, 0, half, half, half);
     g.addColorStop(0, '#ffffff');
     g.addColorStop(0.28, col);
@@ -1204,6 +1208,7 @@ function spawnSparklers(originEl) {
     gctx.fillRect(0, 0, spriteSize, spriteSize);
     return c;
   });
+  if (sprites.every((s) => !s)) { canvas.remove(); return; }
 
   const count = W < 640 ? 52 : 76;
   const TRAIL_LEN = 4;
@@ -1293,9 +1298,12 @@ function spawnSparklers(originEl) {
       ctx.lineCap = 'round';
       ctx.stroke();
 
-      const drawR = p.size * 5.2 * (p.life < 0.38 ? 0.8 + 0.35 * Math.sin(p.twinkle) : 1);
-      ctx.globalAlpha = alpha;
-      ctx.drawImage(sprites[p.colorIdx], p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
+      const spr = sprites[p.colorIdx];
+      if (spr) {
+        const drawR = p.size * 5.2 * (p.life < 0.38 ? 0.8 + 0.35 * Math.sin(p.twinkle) : 1);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(spr, p.x - drawR, p.y - drawR, drawR * 2, drawR * 2);
+      }
     }
 
     ctx.globalCompositeOperation = 'source-over';
@@ -1306,6 +1314,10 @@ function spawnSparklers(originEl) {
     }
   }
   rafId = requestAnimationFrame(frame);
+  } catch {
+    try { canvas?.remove?.(); } catch {}
+    activeSparklerStop = null;
+  }
 }
 
 function spawnConfetti() {
@@ -1649,6 +1661,7 @@ function cropAvatarFile(file) {
         canvas.width = size;
         canvas.height = size;
         const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not process that image on this browser.');
         const side = Math.min(img.naturalWidth || img.width, img.naturalHeight || img.height);
         const sx = ((img.naturalWidth || img.width) - side) / 2;
         const sy = ((img.naturalHeight || img.height) - side) / 2;
@@ -3547,6 +3560,24 @@ async function downloadSharePosterPng(kind = 'receipt') {
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      showToast('Could not save that card on this browser right now.', 'info');
+      return;
+    }
+    const drawRounded = (x, y, w, h, r) => {
+      ctx.beginPath();
+      if (typeof ctx.roundRect === 'function') {
+        ctx.roundRect(x, y, w, h, r);
+      } else {
+        const rr = Math.min(r, w / 2, h / 2);
+        ctx.moveTo(x + rr, y);
+        ctx.arcTo(x + w, y, x + w, y + h, rr);
+        ctx.arcTo(x + w, y + h, x, y + h, rr);
+        ctx.arcTo(x, y + h, x, y, rr);
+        ctx.arcTo(x, y, x + w, y, rr);
+        ctx.closePath();
+      }
+    };
 
     // Vibrant two-tone backdrop
     const grad = ctx.createLinearGradient(0, 0, W, H);
@@ -3570,8 +3601,7 @@ async function downloadSharePosterPng(kind = 'receipt') {
     const paper = isDark ? '#f4eadb' : '#fffdf9';
     const pInk = '#1d1624';
     ctx.fillStyle = paper;
-    ctx.beginPath();
-    ctx.roundRect(pad, 92, W - pad * 2, H - 184, 42);
+    drawRounded(pad, 92, W - pad * 2, H - 184, 42);
     ctx.fill();
     ctx.strokeStyle = isDark ? '#d4a373' : 'rgba(29,22,36,0.12)';
     ctx.lineWidth = 4;
@@ -3579,7 +3609,8 @@ async function downloadSharePosterPng(kind = 'receipt') {
 
     // Header brand strip
     ctx.fillStyle = acc;
-    ctx.beginPath(); ctx.roundRect(pad + 64, 158, 220, 48, 24); ctx.fill();
+    drawRounded(pad + 64, 158, 220, 48, 24);
+    ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = '700 22px "DM Sans", system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -3669,8 +3700,13 @@ async function downloadSharePosterPng(kind = 'receipt') {
     ctx.fillText(`ORDER #${String(s.meta.dayCount).padStart(4, '0')} · AFTERGLOW`, W / 2, bcY + 104);
 
     // Trigger download
-    const blob = await new Promise((res) => canvas.toBlob(res, 'image/png'));
-    if (!blob) return;
+    const blob = await new Promise((res) => {
+      try { canvas.toBlob(res, 'image/png'); } catch { res(null); }
+    });
+    if (!blob) {
+      showToast('Could not save that card right now — try again in a moment.', 'info');
+      return;
+    }
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -3680,7 +3716,8 @@ async function downloadSharePosterPng(kind = 'receipt') {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   } catch (e) {
-    console.error('Poster export failed:', e);
+    console.warn('Poster export skipped:', e);
+    showToast('Could not save that card right now — try again in a moment.', 'info');
   }
 }
 
@@ -7533,20 +7570,26 @@ document.addEventListener('error', (e) => {
   }
 }, true);
 
+const SILENT_GLOBAL_ERR_RE = /canvas|webgl|getcontext|roundrect|drawimage|toblob|todataurl|resizeobserver|script error|aborterror|the operation was aborted|play\(\) request was interrupted|notallowederror|notsupportederror|reading 'scale'|reading 'fillrect'|reading 'clearrect'|reading 'animate'|failed to execute 'animate'/i;
 let lastGlobalErrAt = 0;
 function reportGlobalError(rawMsg) {
+  const msg = String(rawMsg || '');
+  if (!msg || SILENT_GLOBAL_ERR_RE.test(msg)) {
+    try { console.warn('[Afterglow suppressed non-fatal error]', msg); } catch {}
+    return;
+  }
   const now = Date.now();
   if (now - lastGlobalErrAt < 2500) return;
   lastGlobalErrAt = now;
-  const clean = String(rawMsg || 'Something went wrong. Please try again.').slice(0, 140);
-  try { showToast(clean, 'error'); } catch {}
+  try { console.warn('[Afterglow runtime error]', msg); } catch {}
+  try { showToast('Something hiccuped — please try that again.', 'info'); } catch {}
 }
 window.addEventListener('error', (e) => {
   if (e?.target && e.target !== window) return;
-  reportGlobalError(e?.error?.message || e?.message || 'Unexpected error.');
+  reportGlobalError(e?.error?.message || e?.message || '');
 });
 window.addEventListener('unhandledrejection', (e) => {
-  reportGlobalError(e?.reason?.message || String(e?.reason || 'Unexpected background error.'));
+  reportGlobalError(e?.reason?.message || String(e?.reason || ''));
 });
 
 /* ---------- Micro-Interactions (v150) ---------- */
