@@ -38,7 +38,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=245';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { openWhatsAppTutorial } from './export-tutorial.js?v=252';
+import { openWhatsAppTutorial } from './export-tutorial.js?v=257';
 import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=242';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
