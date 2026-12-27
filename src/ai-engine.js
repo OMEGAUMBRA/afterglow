@@ -163,22 +163,37 @@ function parseRetryAfterMs(res, attempt) {
   return Math.min(8000, base + jitter);
 }
 
-async function fetchWithRetry(url, options, signal, label, maxRetries = 3) {
+const REQUEST_TIMEOUT_MS = 38000;
+
+async function fetchWithRetry(url, options, signal, label, maxRetries = 2, timeoutMs = REQUEST_TIMEOUT_MS) {
   let attempt = 0;
   while (true) {
     if (signal?.aborted) throw new DOMException('Request cancelled by user.', 'AbortError');
-    const opts = signal ? { ...options, signal } : options;
+    const attemptAc = new AbortController();
+    let timedOut = false;
+    const onParentAbort = () => attemptAc.abort(signal.reason);
+    if (signal) signal.addEventListener('abort', onParentAbort, { once: true });
+    const timer = timeoutMs > 0
+      ? setTimeout(() => { timedOut = true; attemptAc.abort(new Error('Request timed out')); }, timeoutMs)
+      : 0;
+    const opts = { ...options, signal: attemptAc.signal };
     let res;
     try {
       res = await fetch(url, opts);
     } catch (err) {
-      if (err?.name === 'AbortError') throw err;
+      if (signal?.aborted) throw new DOMException('Request cancelled by user.', 'AbortError');
+      if (err?.name === 'AbortError' && !timedOut) throw err;
       if (attempt < maxRetries) {
         await abortableDelay(parseRetryAfterMs(null, attempt), signal);
         attempt++;
         continue;
       }
-      throw new Error(`${label} network error: ${err?.message || 'request failed'}`);
+      throw new Error(timedOut
+        ? `${label} took too long to respond. Please retry in a moment.`
+        : `${label} network error: ${err?.message || 'request failed'}`);
+    } finally {
+      if (timer) clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onParentAbort);
     }
 
     if (!RETRYABLE_STATUSES.has(res.status)) return res;
@@ -1278,14 +1293,15 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
 
 function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '' }) {
   const toneLine = reportTone === 'warm'
-    ? '- TONE: Warm, caring, and gentle — be honest about what happened, without sounding harsh or mean.'
+    ? '- TONE: Warm, caring, and gentle — speak directly to them like a trusted friend who loves them enough to tell the whole truth without sounding harsh.'
     : reportTone === 'funny'
-      ? '- TONE: Playful, funny, and friendly — lightly roast the funniest habits and running jokes while keeping it real and kind.'
-      : '- TONE: Honest, clear, and straight to the point — say what the chat really shows with warmth and zero sugarcoating.';
+      ? '- TONE: Playful, funny, and razor-sharp — lightly roast the funniest habits and running jokes straight to their face while still going deep on what really happened.'
+      : '- TONE: Unfiltered, direct, and unflinching — talk straight to them like someone who read every single text and is done letting excuses slide. Name the real pattern right at the top. Do NOT soften hard truths or dress them up as a cute story. Zero sugarcoating, zero preaching, zero fake niceness.';
   return [
     `READER PERSPECTIVE LOCK (NON-NEGOTIABLE):`,
     `- The person reading this report is "${youName}"${readerConfirmed ? ' (selected by the user)' : ''}.`,
-    `- Write directly TO "${youName}" using "you" and "your" from start to finish.`,
+    `- Speak DIRECTLY TO "${youName}" face-to-face using "I" and "you"/"your" from the very first sentence to the very last ("I'm not going to soften this for you...", "Look at what you did on...", "Notice how ${partnerName} reacted when you...").`,
+    `- Address "${youName}" by name in the title when it lands harder, and speak to them like a real person talking straight to them — NEVER write a detached third-person summary about "${youName}".`,
     `- Refer to "${partnerName}" by name (only use he/him or she/her if the chat itself clearly shows it — otherwise use their name or they/them).`,
     `- NEVER flip who "you" is, even if "${partnerName}" sent more messages.`,
     '',
@@ -1296,18 +1312,19 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     '  * Family / Parent-Child / Siblings: warm and lightly funny about check-ins, meals, exams, worry, and family habits. NEVER imply romance.',
     '  * Best friends / Friend group: honest, funny, real talk about running jokes, plans, chaos, and loyalty.',
     '  * Work / Study: clear and relatable about deadlines, stress, putting things off, and backing each other up.',
-    '  * Romantic / Ex / Situationship: real, honest storytelling about mixed signals, who tries harder, silent gaps, and what actually shifted.',
+    '  * Romantic / Ex / Situationship: real, honest storytelling about mixed signals, who tries harder, silent gaps, accountability, and what actually shifted.',
     '',
-    'STYLE & QUALITY RULES (QUALITY OVER QUANTITY):',
-    '- Write like a sharp, observant friend who read EVERY message and is giving you the real truth in simple words — NOT a chatbot, NOT a therapist, NOT a professor.',
+    'STYLE, VOICE & LENGTH RULES (BOTH QUALITY AND QUANTITY):',
+    '- Write like a sharp, observant friend with zero filter who read EVERY single message and is sitting across from "${youName}" laying out the full truth in simple, cutting words — NOT a chatbot, NOT a therapist, NOT a professor.',
     '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
-    '- DEEP, SPECIFIC, ZERO FILLER: Take as much space as the real chat deserves — do NOT rush or shrink the report into a short summary. Catch the things most people miss when reading their own texts:',
-    '  * CAUSE & EFFECT ("this led to this"): Connect early jokes, promises, excuses, small fights, or habits directly to what happened weeks or months later — show the reader what they didn\'t notice at the time.',
-    '  * DEAD ENDS ("what didn\'t lead anywhere"): Point out promises that quietly faded, plans that stayed just talk, questions left unanswered, or problems brushed aside only to come back bigger.',
+    '- GO LONG, DEEP, AND SPECIFIC — NEVER SHORT OR SUMMARIZED: The reader specifically wants a LONG, thorough, meaty reading where every point gets unpacked in full with real dates, patterns, and receipts. Never wrap up a point in 2 sentences when it deserves 6–8.',
+    '  * FIRST-PERSON PRESENCE: You are speaking TO "${youName}" ("I noticed...", "Here is the part you probably missed...", "Don\'t tell yourself it was just a joke..."). Make it hit personally.',
+    '  * CAUSE & EFFECT ("this led to this"): Connect early jokes, promises, excuses, small fights, or habits directly to what happened weeks or months later — show "${youName}" what they didn\'t notice at the time.',
+    '  * DEAD ENDS ("what didn\'t lead anywhere"): Point out promises that quietly faded, plans that stayed just talk, questions left unanswered, boundaries brushed past, or problems ignored only to come back bigger.',
     '  * INVISIBLE CLUES: Reply delays, sudden topic switches, long silence gaps, who always texts first after silence, missing/blocked replies, handles/other apps moved to, repeating lines, named side people, and Hinglish double-meanings.',
     '- Catchy, honest, straight to the point — every single claim backed by real moments, dates, or word-for-word bubbles.',
-    '- Put **bold** ONLY on the 1 real takeaway line per paragraph — never spam bold everywhere. Use `backticks` only for handles, usernames, or exact slang words.',
-    '- Put short exact `bubbles` stacks right after the line that sets them up (1–4 real lines — just like proof screenshots).',
+    '- Put **bold** on the punchline phrase in each paragraph that hits hardest (1–2 crisp phrases per paragraph). Use `backticks` only for handles, usernames, or exact slang words.',
+    '- Put short exact `bubbles` stacks right after the line that sets them up (1–5 real lines — just like proof screenshots).',
     '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO "Here is an analysis of...".',
     '- ONLY quote real lines copied word-for-word from the chat scenes below. NEVER invent quotes, dates, or events.',
   ].filter(Boolean).join('\n');
@@ -1351,16 +1368,16 @@ export async function generateEditorialReportAI(
   const targetChapters = pool.length >= 10000
     ? '12 to 15'
     : pool.length >= 5000
-      ? '10 to 12'
+      ? '10 to 13'
       : pool.length >= 2000
-        ? '8 to 10'
+        ? '9 to 11'
         : pool.length >= 500
-          ? '6 to 8'
+          ? '7 to 9'
           : pool.length >= 120
-            ? '5 to 6'
+            ? '6 to 7'
             : pool.length >= 40
-              ? '4'
-              : '2 to 3';
+              ? '4 to 5'
+              : '3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1380,18 +1397,18 @@ export async function generateEditorialReportAI(
       '',
       'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
       `Plan ${targetChapters} rich, focused chapters — each covering ONE distinct real pattern or story in the chat (ZERO overlapping chapters, ZERO skipping important parts!).`,
-      'Also write a gripping, detailed OPENING (`intro_blocks`) just like the best chat readings:',
-      '- Open right on the ENDING, the silence gap, the biggest shift, or the funniest running pattern — NEVER a generic intro.',
-      '- Write 3 to 4 full, flowing paragraphs (4–6 simple, clear sentences EACH — do NOT cut the opening short!).',
-      '- Drop 1 to 3 short exact `bubbles` stacks right where they hit hardest.',
-      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (4–6 ordered story beats).',
+      'Also write a gripping, detailed, direct-to-you OPENING (`intro_blocks`) that speaks straight to "${youName}":',
+      '- Open right on the hardest truth, the ending, the silence gap, or the defining pattern — NEVER a soft or generic intro. Speak straight to "${youName}" ("I\'m not going to soften this for you...").',
+      '- Write **5 to 7 full, deep paragraphs** (5–8 clear, hard-hitting sentences EACH — name the key points up front with "First:", "Second:", etc. when it fits. Do NOT cut the opening short!).',
+      '- Drop 2 to 4 short exact `bubbles` stacks right where they hit hardest.',
+      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (5–7 ordered story beats).',
       '',
       'Return ONLY valid JSON matching this exact schema:',
       '{',
-      '  "title": "catchy, simple, easy-to-understand story title (4-9 words)",',
-      '  "tagline": "1 clear, honest line describing this real relationship in plain words",',
+      `  "title": "direct, punchy, hard-hitting title speaking to ${youName} by name when it fits (5-10 words)",`,
+      '  "tagline": "1 clear, unfiltered line describing this real relationship in plain words",',
       '  "intro_blocks": [',
-      '    {"type":"p","text":"opening paragraph in simple everyday English with **bold** and *italic* emphasis (4-6 rich sentences)"},',
+      '    {"type":"p","text":"full 5-8 sentence paragraph speaking directly to the reader with **bold** punchlines and *italic* emphasis"},',
       '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim line","isYou":true}]}',
       '  ],',
       '  "outline": [',
@@ -1492,11 +1509,12 @@ export async function generateEditorialReportAI(
         `- Core arc: ${bp.thesis}`,
         bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
-        'FULL DEPTH, CATCHY HINDSIGHT & SIMPLE ENGLISH:',
-        `- Do NOT cap yourself short or summarize! Write ${pool.length >= 120 ? '6 to 9' : '3 to 5'} full paragraphs (4–7 clear, simple sentences each; aim for **750 to 1,400 words** when the chat has rich material, and zero fluff on tiny chats).`,
+        'FULL DEPTH, DIRECT VOICE, QUALITY & QUANTITY:',
+        `- DO NOT cut this chapter short or summarize! Write ${pool.length >= 120 ? '9 to 13' : '5 to 7'} full, rich paragraphs (5–8 clear, hard-hitting sentences each; aim for **1,400 to 2,400 words** when the chat has real material — zero fluff, pure substance and real evidence).`,
+        `- Speak directly TO "${youName}" throughout ("I'm pointing this out because...", "Look at what happened when you...", "You told yourself..."). Keep it personal, vivid, and impossible to shrug off.`,
         '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
-        '- Catch the tiny facts most people miss: reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
-        '- Weave **2 to 4 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the line that sets them up.',
+        '- Catch the tiny facts most people miss: exact dates, reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
+        '- Weave **3 to 6 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the paragraph that sets them up.',
         '- End on one sharp line that sticks with the reader (never "In conclusion").',
         '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
         '',
@@ -1504,7 +1522,7 @@ export async function generateEditorialReportAI(
         '{',
         '  "summary": "1 simple sentence noting what this chapter covered (for continuity with the next chapter)",',
         '  "blocks": [',
-        '    {"type":"p","text":"full 4-7 sentence paragraph in simple everyday English with **bold** punchlines and *italics*..."},',
+        '    {"type":"p","text":"full 5-8 sentence paragraph speaking directly to the reader in simple everyday English with **bold** punchlines and *italics*..."},',
         '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
         '  ]',
         '}',
@@ -1635,6 +1653,7 @@ export async function generateAfterglowAI(
     maxBatches = 0,
     batchSize = 8,
     concurrency = 2,
+    maxTotalMs = 0,
   } = {},
 ) {
   const byDateMsgs = new Map();
@@ -1673,9 +1692,20 @@ export async function generateAfterglowAI(
   let failedDays = 0;
   let consecutiveFailures = 0;
   let lastError = '';
+  let quotaStopped = false;
+  const startedAt = Date.now();
+  const isDeadlineHit = () => maxTotalMs > 0 && (Date.now() - startedAt) >= maxTotalMs;
+  const isNonSplittableError = (err) => {
+    const code = String(err?.code || '');
+    const msg = String(err?.message || '');
+    if (code === 'RATE_LIMIT_DAILY' || code === 'UPSTREAM_RATE_LIMIT') return true;
+    return err?.status === 429
+      || /rate[- ]?limit|daily limit|busy right now|network error|took too long|http 429/i.test(msg);
+  };
 
   const runBatchResilient = async (batch) => {
     if (signal?.aborted) throw new DOMException('Reading cancelled by user.', 'AbortError');
+    if (quotaStopped || isDeadlineHit()) return false;
     const prompt = buildBatchPrompt(batch, skeleton.meta.youName, skeleton.meta.partnerName, {
       mode: skeleton.meta.mode || '',
       avgDaily,
@@ -1694,19 +1724,29 @@ export async function generateAfterglowAI(
       if (Array.isArray(parsed)) applyAiDayReadings(skeleton, parsed);
       doneDays += batch.length;
       consecutiveFailures = 0;
+      const pctNow = totalSteps ? Math.round(((doneDays + failedDays) / totalSteps) * 100) : 100;
+      onProgress?.(`Saved ${doneDays} of ${totalDays} days…`, pctNow, doneDays, totalDays);
       await onCheckpoint?.(skeleton);
       return true;
     } catch (err) {
       if (err?.name === 'AbortError') throw err;
-      // Split failing multi-day batches so one heavy/blocked day never kills the whole batch
-      if (batch.length > 1) {
+      // Never recursively split into a storm of failing calls on rate-limits, outages, or timeouts!
+      if (isNonSplittableError(err)) {
+        failedDays += batch.length;
+        consecutiveFailures += 3;
+        quotaStopped = true;
+        lastError = String(err?.message || 'Service paused briefly.');
+        return false;
+      }
+      // Split failing multi-day batches only for malformed JSON / oversized single-day issues
+      if (batch.length > 1 && !isDeadlineHit()) {
         const mid = Math.ceil(batch.length / 2);
         const leftOk = await runBatchResilient(batch.slice(0, mid));
         await abortableDelay(300, signal);
         const rightOk = await runBatchResilient(batch.slice(mid));
         return leftOk || rightOk;
       }
-      failedDays += 1;
+      failedDays += batch.length;
       consecutiveFailures += 1;
       lastError = String(err?.message || 'Could not finish a daily batch.');
       return false;
@@ -1716,6 +1756,7 @@ export async function generateAfterglowAI(
   const step = Math.max(1, Math.min(3, Math.round(Number(concurrency) || 2)));
   for (let bIdx = 0; bIdx < batches.length; bIdx += step) {
     if (signal?.aborted) throw new DOMException('Reading cancelled by user.', 'AbortError');
+    if (quotaStopped || isDeadlineHit()) break;
     const wave = batches.slice(bIdx, bIdx + step);
     const firstIdx = doneDays + failedDays + 1;
     const waveDays = wave.reduce((n, b) => n + b.length, 0);
@@ -1730,14 +1771,14 @@ export async function generateAfterglowAI(
       if (slot > 0) await abortableDelay(slot * 160, signal);
       return runBatchResilient(batch);
     }));
-    if (consecutiveFailures >= 3) break;
+    if (consecutiveFailures >= 3 || quotaStopped || isDeadlineHit()) break;
     // Brief pause between parallel waves to stay friendly to free-tier RPM limits
     if (bIdx + step < batches.length && !signal?.aborted) {
       await abortableDelay(220, signal);
     }
   }
 
-  if (needsArc) {
+  if (needsArc && !quotaStopped && !isDeadlineHit()) {
     const pct = totalSteps ? Math.round(((doneDays + failedDays) / totalSteps) * 100) : 95;
     onProgress?.('Weaving the overall story arc…', pct, doneDays, totalDays);
     const arcLines = skeleton.days

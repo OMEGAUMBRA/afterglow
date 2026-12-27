@@ -32,9 +32,9 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=250';
+} from './ai-engine.js?v=258';
 import { askOracle } from './oracle.js?v=184';
-import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=151';
+import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
@@ -2098,7 +2098,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
           story_arc: unified.story_arc || null,
         };
         state.cachedReportKey = '';
-        await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+        await saveArchiveSkeleton(state.skeleton);
       }
     }
 
@@ -2115,13 +2115,14 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         maxBatches: 0,
         batchSize: 8,
         concurrency: 2,
+        maxTotalMs: 55000,
         onProgress: (msg, pct) => {
           const mapped = 56 + Math.round(((pct || 0) / 100) * 42);
           onScanProgress?.(msg || 'Writing day-by-day stories…', mapped);
         },
         onCheckpoint: async (skel) => {
           state.cachedReportKey = '';
-          await saveArchive(skel, rawMsgs, state.parsed?.mediaIndex);
+          await saveArchiveSkeleton(skel);
         },
       });
     }
@@ -2142,7 +2143,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
       ? `Saved ${enrichedCount} of ${(state.skeleton.days || []).length} days — paused briefly, retry anytime to finish the rest.`
       : 'Reading ready';
     state.cachedReportKey = '';
-    await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+    await saveArchiveSkeleton(state.skeleton);
     return { ok: true, partial: isPartial };
   } catch (err) {
     if (err?.name === 'AbortError') return { ok: false, cancelled: true, error: 'Reading cancelled.' };
@@ -2155,7 +2156,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
     if (hasSavedAi) {
       state.mirrorStatus = `Saved your core reading — some extra sections paused (${err?.message || 'temporary error'}).`;
       state.cachedReportKey = '';
-      await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+      await saveArchiveSkeleton(state.skeleton);
       return { ok: true, partial: true };
     }
     state.mirrorStatus = err?.message || 'Reading failed.';

@@ -340,6 +340,25 @@ export async function saveArchive(skeleton, messages = [], mediaIndex = null) {
   return { saved: true, tier: keptMedia.length ? 'full' : 'messages' };
 }
 
+export async function saveArchiveSkeleton(skeleton) {
+  if (!skeleton?.days?.length) return { saved: false };
+  try {
+    const db = await openDb();
+    const raw = await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readonly');
+      const req = tx.objectStore(STORE).get(KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error);
+    });
+    if (!raw) return { saved: false };
+    const next = { ...raw, skeleton };
+    await putRecord(next);
+    return { saved: true, tier: raw.version === 3 ? 'v3-skeleton' : 'v2-skeleton' };
+  } catch {
+    return { saved: false };
+  }
+}
+
 export async function loadArchive() {
   try {
     const db = await openDb();
