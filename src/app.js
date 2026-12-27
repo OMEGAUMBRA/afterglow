@@ -2904,21 +2904,27 @@ function renderLanding() {
   }
 
 function buildLensPreviewRows(msgs = []) {
-  const previews = [];
   const youName = state.skeleton?.meta?.youName || '';
+  const valid = [];
   for (const m of msgs) {
     if (!m || m.isMediaOnly || !m.text) continue;
     const clean = String(m.text).replace(/\s+/g, ' ').trim();
     if (clean.length < 3 || /^liked a message$/i.test(clean)) continue;
-    const side = youName ? (m.sender === youName ? 'b' : 'a') : (previews.length % 2 === 0 ? 'a' : 'b');
-    previews.push({
+    valid.push({ m, clean });
+  }
+  const target = 64;
+  const sampled = valid.length <= target
+    ? valid
+    : Array.from({ length: target }, (_, i) => valid[Math.round((i * (valid.length - 1)) / (target - 1))]);
+  const previews = sampled.map(({ m, clean }, idx) => {
+    const side = youName ? (m.sender === youName ? 'b' : 'a') : (idx % 2 === 0 ? 'a' : 'b');
+    return {
       sender: m.sender || 'Speaker',
       time: m.time || '',
       text: clean.length > 74 ? `${clean.slice(0, 71)}…` : clean,
       side,
-    });
-    if (previews.length >= 14) break;
-  }
+    };
+  });
   const fallback = [
     { sender: 'Afterglow', time: '00:01', text: 'Scanning timestamps and message order…', side: 'a' },
     { sender: 'You', time: '00:02', text: 'Mapping silences, replies, and who starts', side: 'b' },
@@ -2933,6 +2939,7 @@ function buildLensPreviewRows(msgs = []) {
 
 function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid', msgs = [], pct = null, compact = false, footLeft = 'Afterglow', footRight = 'Reading timeline', showStages = false, showCancel = false, scanState = null }) {
   const loopRows = buildLensPreviewRows(msgs);
+  const feedDurSec = Math.max(38, (loopRows.length / 2) * 1.15).toFixed(1);
   const feedHtml = loopRows.map((row) => `
     <div class="ag-lbub ag-lside-${row.side}">
       <span class="ag-lwho">${esc(row.sender)}</span>
@@ -2968,7 +2975,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         ${showCancel ? `<button type="button" class="btn-secondary" id="btn-cancel-ai" style="padding:6px 13px;font-size:12px">Cancel</button>` : ''}
       </div>
 
-      <div class="ag-lens-viewport ag-op-viewport" aria-hidden="true">
+      <div class="ag-lens-viewport ag-op-viewport" style="--feed-dur:${feedDurSec}s" aria-hidden="true">
         <div class="ag-op-ruler ag-op-ruler-l"></div>
         <div class="ag-op-ruler ag-op-ruler-r"></div>
         <div class="ag-lens-feed ag-lens-feed-base">${feedHtml}</div>
@@ -3064,6 +3071,40 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       const daySetSize = new Set(msgs.map((m) => m.date).filter(Boolean)).size;
       const sigTone = msgTotal >= 800 && daySetSize >= 14 ? 'high' : msgTotal >= 120 && daySetSize >= 4 ? 'mid' : 'low';
       const sigText = sigTone === 'high' ? 'Full chat' : sigTone === 'mid' ? 'Solid chat' : 'Short chat';
+      const existingCard = appEl.querySelector(':scope > .ag-lens-card.ag-op-card');
+      if (existingCard) {
+        const sc = state.scanState;
+        const subEl = existingCard.querySelector('.ed-scan-sub');
+        if (subEl) subEl.textContent = sc?.status || 'Writing your full story, Mirror Report, Deep Reading & Quiz…';
+        if (sc) {
+          const bar = existingCard.querySelector('.ag-op-bar');
+          if (bar) bar.style.transform = `scaleX(${Math.max(0.06, Math.min(1, sc.pct / 100))})`;
+          const numEl = existingCard.querySelector('.ag-op-count');
+          if (numEl) numEl.textContent = `${(sc.scanned || 0).toLocaleString()} / ${(sc.total || 0).toLocaleString()}`;
+          const pctEl = existingCard.querySelector('.ag-op-pct');
+          if (pctEl) pctEl.textContent = `${Math.round(sc.pct)}%`;
+          const litCols = Math.round((sc.pct / 100) * 24);
+          existingCard.querySelectorAll('.ag-op-hcol').forEach((el, idx) => el.classList.toggle('is-lit', idx < litCols));
+          existingCard.querySelectorAll('.ag-op-stage').forEach((el, idx) => {
+            el.classList.toggle('is-done', idx < sc.stage);
+            el.classList.toggle('is-active', idx === sc.stage);
+          });
+          const feed = existingCard.querySelector('.ag-op-discoveries');
+          if (feed && sc.discoveries?.length > feed.children.length) {
+            for (let i = feed.children.length; i < sc.discoveries.length; i++) {
+              const pill = document.createElement('span');
+              pill.className = 'ag-op-pill';
+              const dot = document.createElement('span');
+              dot.className = 'ag-op-pdot';
+              dot.setAttribute('aria-hidden', 'true');
+              pill.appendChild(dot);
+              pill.appendChild(document.createTextNode(sc.discoveries[i]));
+              feed.appendChild(pill);
+            }
+          }
+        }
+        return;
+      }
       appEl.innerHTML = renderAgLensScanner({
         titleHtml: `Reading <span class="ed-mark">${msgTotal.toLocaleString()}</span> messages`,
         sub: state.scanState?.status || 'Writing your full story, Mirror Report, Deep Reading & Quiz…',
@@ -6413,7 +6454,22 @@ function bindDashboardEvents() {
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
         signal: state.aiAbort.signal,
-        onProgress: (msg, pct) => { state.aiStatus = msg; state.aiPct = pct; render(); },
+        onProgress: (msg, pct) => {
+          state.aiStatus = msg;
+          state.aiPct = pct;
+          const card = appEl.querySelector('.ag-lens-card.ag-op-card.is-compact');
+          if (card) {
+            const subEl = card.querySelector('.ed-scan-sub');
+            if (subEl) subEl.textContent = msg || 'Writing richer stories…';
+            const pctNum = Number(pct) || 0;
+            const bar = card.querySelector('.ag-op-bar');
+            if (bar && pctNum > 0) bar.style.transform = `scaleX(${Math.max(0.06, Math.min(1, pctNum / 100))})`;
+            const footRight = card.querySelector('.ed-scan-foot span:last-child');
+            if (footRight) footRight.textContent = pctNum > 0 ? `${Math.round(pctNum)}% complete` : 'Scanning exchanges…';
+            return;
+          }
+          render();
+        },
         onCheckpoint: (skel) => saveArchive(skel, rawMsgs, state.parsed?.mediaIndex),
       });
       state.aiStatus = 'Summaries ready.';

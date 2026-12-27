@@ -5875,11 +5875,6 @@ html[data-theme="cafe"] {
   0%   { transform: scaleY(0.08); opacity: 0.45; }
   100% { transform: scaleY(1); opacity: 1; }
 }
-@keyframes agInkHop {
-  0%   { transform: translate3d(0, 0, 0) scale(1); }
-  38%  { transform: translate3d(0, -3px, 0) scale(1.03); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
-}
 @keyframes agCardReveal {
   0%   { opacity: 0.01; transform: translate3d(0, 14px, 0); }
   100% { opacity: 1; transform: translate3d(0, 0, 0); }
@@ -6260,11 +6255,6 @@ html[data-theme="cafe"] .ed-bar-track > i::before {
   --hero-glow-b: rgba(220, 132, 76, 0.18);
 }
 
-@keyframes agBaseFlow {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
 @keyframes agHeroFlowA {
   0%   { transform: translate3d(-6%, 2%, 0) scale(1); opacity: 0.88; }
   50%  { transform: translate3d(6%, -3%, 0) scale(1.06); opacity: 1; }
@@ -6274,10 +6264,6 @@ html[data-theme="cafe"] .ed-bar-track > i::before {
   0%   { transform: translate3d(5%, 3%, 0) scale(1.02); opacity: 0.82; }
   50%  { transform: translate3d(-6%, -2%, 0) scale(1.08); opacity: 0.96; }
   100% { transform: translate3d(4%, 1%, 0) scale(1); opacity: 0.86; }
-}
-@keyframes agHeroGlowPulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 1; }
 }
 
 /* Subtle bottom horizon wash — calm single-tone ambient glow */
@@ -7453,7 +7439,7 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   --lens-travel: 120px;
 }
 .ag-lens-feed {
-  animation: agLensFeedScroll 12s linear infinite;
+  animation: agLensFeedScroll var(--feed-dur, 44s) linear infinite;
 }
 .ag-lens-lit-clip {
   position: absolute;
@@ -7720,6 +7706,233 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
   .ag-op-lit-counter { transform: translate3d(0, -103px, 0); }
   .ag-op-beam { transform: translate3d(0, 103px, 0); }
   .ag-ecg-live { stroke-dashoffset: 0; stroke-dasharray: none; }
+}
+
+/* =========================================================================
+   v250 — Pitch-Black Obsidian Scanner Card (ALL themes: anime, bubblegum, cafe)
+   High-contrast dark card with crisp blue/coral scan accents and zero glare
+   ========================================================================= */
+html .ag-lens-card.ag-op-card,
+html[data-theme="anime"] .ag-lens-card.ag-op-card,
+html[data-theme="bubblegum"] .ag-lens-card.ag-op-card,
+html[data-theme="cafe"] .ag-lens-card.ag-op-card {
+  background:
+    radial-gradient(120% 80% at 50% 0%, #0a0c12 0%, #050507 62%),
+    #050507;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #f8fafc;
+  box-shadow:
+    0 28px 70px -20px rgba(0, 0, 0, 0.82),
+    0 0 0 1px rgba(255, 255, 255, 0.03),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html .ag-lens-card.ag-op-card .ag-lens-head-badge {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(12, 15, 23, 0.96) 100%);
+  color: #60a5fa;
+  border: 1px solid rgba(96, 165, 250, 0.36);
+  box-shadow: 0 0 18px -4px rgba(96, 165, 250, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+html .ag-lens-card.ag-op-card .ed-scan-title {
+  color: #f8fafc;
+}
+html .ag-lens-card.ag-op-card .ed-scan-title .ed-mark {
+  color: #60a5fa;
+  background: none;
+  box-shadow: none;
+  text-shadow: 0 0 18px rgba(96, 165, 250, 0.42);
+}
+html .ag-lens-card.ag-op-card .ed-scan-title .ed-mark::after {
+  display: none;
+}
+html .ag-lens-card.ag-op-card .ed-scan-sub {
+  color: #94a3b8;
+}
+html .ag-lens-card.ag-op-card .ed-signal-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+  box-shadow: none;
+}
+html .ag-lens-card.ag-op-card .btn-secondary {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: rgba(255, 255, 255, 0.14);
+  color: #f1f5f9;
+}
+html .ag-lens-card.ag-op-card .btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Obsidian chat viewport */
+html .ag-lens-card.ag-op-card .ag-op-viewport {
+  background:
+    radial-gradient(85% 65% at 50% 50%, rgba(96, 165, 250, 0.07) 0%, transparent 72%),
+    #07080d;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 36px rgba(0, 0, 0, 0.55);
+}
+html .ag-lens-card.ag-op-card .ag-op-ruler {
+  opacity: 1;
+  background-image: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0px, rgba(255, 255, 255, 0.14) 1px, transparent 1px, transparent 14px);
+}
+
+/* Frosted dark bubbles on base layer + crisp luminous lit layer */
+html .ag-lens-card.ag-op-card .ag-lens-feed-base {
+  opacity: 0.72;
+}
+html .ag-lens-card.ag-op-card .ag-lbub {
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  color: #cbd5e1;
+}
+html .ag-lens-card.ag-op-card .ag-lbub.ag-lside-b {
+  background: rgba(251, 146, 60, 0.075);
+  border-color: rgba(251, 146, 60, 0.18);
+}
+html .ag-lens-card.ag-op-card .ag-lwho {
+  color: #60a5fa;
+}
+html .ag-lens-card.ag-op-card .ag-lbub.ag-lside-b .ag-lwho {
+  color: #fb923c;
+}
+html .ag-lens-card.ag-op-card .ag-ltxt {
+  color: #cbd5e1;
+}
+html .ag-lens-card.ag-op-card .ag-ltime {
+  color: #64748b;
+}
+
+html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-lbub {
+  background: rgba(15, 20, 34, 0.92);
+  border-color: #fb923c;
+  box-shadow:
+    0 0 0 1.5px rgba(251, 146, 60, 0.75),
+    0 8px 24px -6px rgba(251, 146, 60, 0.42);
+}
+html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-lbub.ag-lside-a {
+  background: rgba(12, 18, 32, 0.92);
+  border-color: #60a5fa;
+  box-shadow:
+    0 0 0 1.5px rgba(96, 165, 250, 0.78),
+    0 8px 24px -6px rgba(96, 165, 250, 0.45);
+}
+html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-ltxt {
+  color: #ffffff;
+  font-weight: 600;
+}
+html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-ltime {
+  color: #94a3b8;
+}
+
+/* Razor-sharp obsidian glass band + dual laser line (no white washout) */
+html .ag-lens-card.ag-op-card .ag-op-glass-band {
+  background: linear-gradient(
+    180deg,
+    rgba(96, 165, 250, 0.16) 0%,
+    rgba(10, 14, 24, 0.24) 48%,
+    rgba(251, 146, 60, 0.14) 100%
+  );
+  border-top: 1px solid rgba(96, 165, 250, 0.44);
+  border-bottom: 1px solid rgba(251, 146, 60, 0.40);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08),
+    0 -10px 24px -12px rgba(96, 165, 250, 0.42),
+    0 10px 24px -12px rgba(251, 146, 60, 0.38);
+}
+html .ag-lens-card.ag-op-card .ag-op-glass-band::before {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(96, 165, 250, 0.08) 28%,
+    rgba(255, 255, 255, 0.20) 48%,
+    rgba(251, 146, 60, 0.08) 56%,
+    transparent 100%
+  );
+}
+html .ag-lens-card.ag-op-card .ag-op-laser {
+  background: linear-gradient(90deg, transparent 0%, #60a5fa 14%, #e0f2fe 50%, #fb923c 86%, transparent 100%);
+  box-shadow:
+    0 0 10px 1px rgba(96, 165, 250, 0.72),
+    0 0 22px 2px rgba(251, 146, 60, 0.34);
+}
+html .ag-lens-card.ag-op-card .ag-arc-outer { stroke: #60a5fa; }
+html .ag-lens-card.ag-op-card .ag-arc-inner { stroke: #fb923c; }
+html .ag-lens-card.ag-op-card .ag-orb-ripple { border-color: rgba(96, 165, 250, 0.55); }
+html .ag-lens-card.ag-op-card .ag-orb-ripple-2 { border-color: rgba(251, 146, 60, 0.50); }
+html .ag-lens-card.ag-op-card .ag-op-core {
+  background: radial-gradient(120% 120% at 32% 24%, #182033 0%, #0b0e17 62%, #050507 100%);
+  border: 2px solid rgba(255, 255, 255, 0.90);
+  box-shadow:
+    0 0 0 1.5px rgba(96, 165, 250, 0.75),
+    0 0 22px 2px rgba(96, 165, 250, 0.42),
+    0 10px 24px -8px rgba(0, 0, 0, 0.78);
+}
+
+/* Telemetry waveform tray */
+html .ag-lens-card.ag-op-card .ag-op-telemetry {
+  background: #0c0f17;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+html .ag-lens-card.ag-op-card .ag-op-hcol {
+  background: rgba(255, 255, 255, 0.12);
+}
+html .ag-lens-card.ag-op-card .ag-op-hcol.is-lit {
+  background: linear-gradient(180deg, #60a5fa 0%, #fb923c 100%);
+  box-shadow: 0 0 10px -1px rgba(96, 165, 250, 0.58);
+}
+html .ag-lens-card.ag-op-card .ag-op-count { color: #cbd5e1; }
+html .ag-lens-card.ag-op-card .ag-op-pct { color: #fb923c; }
+
+/* Progress track & bar */
+html .ag-lens-card.ag-op-card .ed-scan-progress {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: transparent;
+}
+html .ag-lens-card.ag-op-card .ed-scan-bar {
+  background: linear-gradient(90deg, #60a5fa 0%, #818cf8 55%, #fb923c 100%);
+  box-shadow: 0 0 12px rgba(96, 165, 250, 0.48);
+}
+
+/* Stage checklist */
+html .ag-lens-card.ag-op-card .ag-op-stage {
+  color: #64748b;
+  opacity: 0.78;
+}
+html .ag-lens-card.ag-op-card .ag-op-stage.is-active,
+html .ag-lens-card.ag-op-card .ag-op-stage.is-done {
+  color: #f8fafc;
+  opacity: 1;
+}
+html .ag-lens-card.ag-op-card .ag-op-sdot {
+  border-color: #475569;
+}
+html .ag-lens-card.ag-op-card .ag-op-stage.is-active .ag-op-sdot {
+  border-color: #60a5fa;
+  background: #60a5fa;
+  box-shadow: 0 0 10px rgba(96, 165, 250, 0.78);
+}
+html .ag-lens-card.ag-op-card .ag-op-stage.is-done .ag-op-sdot {
+  border-color: #34d399;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.62);
+}
+
+/* Discovery pills */
+html .ag-lens-card.ag-op-card .ag-op-pill {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(96, 165, 250, 0.28);
+  color: #f1f5f9;
+}
+html .ag-lens-card.ag-op-card .ag-op-pdot {
+  background: #60a5fa;
+  box-shadow: 0 0 8px rgba(96, 165, 250, 0.65);
+}
+
+/* Footer */
+html .ag-lens-card.ag-op-card .ed-scan-foot {
+  color: #64748b;
 }
 
 /* =========================================================================
@@ -9944,6 +10157,7 @@ body.ag-tab-hidden .ag-wiz-bub {
   display: flex;
   flex-direction: column;
   gap: 24px;
+  contain: layout style;
 }
 .wk-heat-year-block {
   display: flex;
@@ -9997,11 +10211,8 @@ body.ag-tab-hidden .ag-wiz-bub {
   opacity: 0;
   transform: scale(0.76);
   transition:
-    opacity 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
-    transform 460ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
-    box-shadow 520ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
-    filter 0.16s ease;
-  will-change: opacity, transform;
+    opacity 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms),
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0ms);
 }
 .wk-heat-card.is-wave-in .wk-cell {
   opacity: 1;
@@ -10016,9 +10227,10 @@ body.ag-tab-hidden .ag-wiz-bub {
 .wk-cell:not(.is-pad):hover {
   transform: scale(1.22);
   z-index: 2;
-  filter: brightness(1.16);
   transition-delay: 0ms;
   transition-duration: 140ms;
+  outline: 1.5px solid rgba(255, 255, 255, 0.45);
+  outline-offset: 0.5px;
 }
 .wk-cell:not(.is-pad):focus-visible {
   outline: 2px solid var(--wk-heat-title);
@@ -10683,14 +10895,8 @@ body.ag-tab-hidden .ag-wiz-bub {
 @keyframes wkFadeIn { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wkStepOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-10px); } }
 @keyframes wkRiseIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes wkCellWave { from { opacity: 0; transform: scale(0.84); } to { opacity: 1; transform: scale(1); } }
-@keyframes wkPeakBreath {
-  0%, 100% { filter: brightness(1); box-shadow: 0 0 8px rgba(255, 122, 182, 0.48), 0 0 4px rgba(255, 224, 102, 0.42); }
-  50% { filter: brightness(1.18); box-shadow: 0 0 13px rgba(255, 122, 182, 0.78), 0 0 7px rgba(255, 224, 102, 0.72); }
-}
 @keyframes wkBarSlideX { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes wkBarSheen { 0% { transform: translateX(-100%); } 55%, 100% { transform: translateX(130%); } }
-@keyframes wkBtnSheen { 0% { transform: translateX(-120%); } 45%, 100% { transform: translateX(130%); } }
 @keyframes wkBarSpring { from { transform: scaleY(0); opacity: 0.45; } to { transform: scaleY(1); opacity: 1; } }
 @keyframes wkBubblePop { from { opacity: 0; transform: scale(0.88) translateY(10px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 @keyframes wkItemPop { from { opacity: 0; transform: scale(0.92) translateY(8px); } to { opacity: 1; transform: scale(1) translateY(0); } }
