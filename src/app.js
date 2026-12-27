@@ -37,6 +37,7 @@ import { saveArchive, loadArchive, clearArchive, exportPortableHtml } from './st
 import { initOneko } from './oneko.js?v=245';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
+import { openWhatsAppTutorial } from './export-tutorial.js?v=252';
 import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=242';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
@@ -3219,8 +3220,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
 
         <div class="quick-export-bar" aria-label="Chat export guides"${pnRise(0.76, '18px', '0.85s')}>
           <div class="qeb-label">
-            <strong>Need your chat file?</strong>
-            <a href="#how-it-works" class="jump-link" style="font-size:11.5px">How it works ↓</a>
+            <strong>Not sure how to export?</strong>
+            <button type="button" class="ag-tut-inline-link" id="btn-open-wa-tutorial">Interactive guide ▶</button>
           </div>
           <div class="qeb-pills">
             ${Object.entries(EXPORT_GUIDES).map(([id, g]) => `
@@ -3290,8 +3291,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
       <section class="export-guide-section" id="export-guide" aria-label="How to export your chat">
         <div class="landing-sec-head">
           <span class="sec-kicker">Easy guide</span>
-          <h2 class="sec-h2">How to save your chat file</h2>
-          <p class="sec-sub">Pick your app below and follow the red boxes step by step.</p>
+          <h2 class="sec-h2">Don’t know how to export?</h2>
+          <p class="sec-sub">Pick your app below — WhatsApp has a live step-by-step phone walkthrough.</p>
         </div>
 
         <div class="platform-tabs" role="tablist" aria-label="Chat platforms">
@@ -3307,26 +3308,58 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         </div>
 
         <div class="guide-panel" role="tabpanel" id="guide-panel">
-          <div class="guide-panel-top">
-            <div>
-              <div class="card-title" style="font-size:20px">${esc(activeGuide.name)} step-by-step</div>
-              <div class="card-sub" style="margin-top:3px">${activeGuide.steps.length} simple steps · follow the red boxes</div>
-            </div>
-            <span class="guide-file-badge">File: ${esc(activeGuide.output)}</span>
-          </div>
-
-          <div class="guide-steps-grid">
-            ${activeGuide.steps.map((st, idx) => `
-              <article class="g-step-card">
-                <img class="g-step-img" src="${st.img}" alt="${esc(activeGuide.name)} step ${idx + 1}: ${esc(st.title)}" loading="lazy" decoding="async" />
-                <div class="g-step-body">
-                  <span class="g-step-kicker">Step ${idx + 1} of ${activeGuide.steps.length}</span>
-                  <h3 class="g-step-title">${esc(st.title)}</h3>
-                  <p class="g-step-desc">${esc(st.desc)}</p>
+          ${state.guidePlatform === 'whatsapp' ? `
+            <div class="ag-tut-launch-card">
+              <div class="ag-tut-launch-left">
+                <span class="ag-tut-kicker">Interactive walkthrough · 9 quick taps</span>
+                <h3 class="ag-tut-launch-title">Watch every tap before you export</h3>
+                <p class="ag-tut-launch-sub">Follow a live animated phone mockup from opening WhatsApp to uploading your ZIP right into Afterglow. Pick your chat type to start:</p>
+                <div class="ag-tut-launch-btns">
+                  <button type="button" class="ag-tut-launch-btn" data-open-wa-tut="single">
+                    <span class="ag-tut-flow-ic is-single" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/></svg></span>
+                    <span class="ag-tut-flow-copy"><strong>Chat with one person</strong><small>DM with a friend, partner, or family</small></span>
+                    <span class="ag-tut-flow-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+                  </button>
+                  <button type="button" class="ag-tut-launch-btn" data-open-wa-tut="group">
+                    <span class="ag-tut-flow-ic is-group" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a3.5 3.5 0 0 1 0 6.75"/></svg></span>
+                    <span class="ag-tut-flow-copy"><strong>Group chat</strong><small>Friends, family, or college group</small></span>
+                    <span class="ag-tut-flow-play" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg></span>
+                  </button>
                 </div>
-              </article>
-            `).join('')}
-          </div>
+              </div>
+              <button type="button" class="ag-tut-launch-preview" data-open-wa-tut="menu" aria-label="Play interactive WhatsApp export tutorial">
+                <div class="ag-tut-mini-phone" aria-hidden="true">
+                  <span class="ag-tut-mini-island"></span>
+                  <div class="ag-tut-mini-row"><i></i><span></span></div>
+                  <div class="ag-tut-mini-row is-hi"><i></i><span></span><b class="ag-tut-mini-ring"></b></div>
+                  <div class="ag-tut-mini-row"><i></i><span></span></div>
+                  <div class="ag-tut-mini-bar"><i></i></div>
+                </div>
+                <span class="ag-tut-mini-play"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg><span>Play tutorial</span></span>
+              </button>
+            </div>
+          ` : `
+            <div class="guide-panel-top">
+              <div>
+                <div class="card-title" style="font-size:20px">${esc(activeGuide.name)} step-by-step</div>
+                <div class="card-sub" style="margin-top:3px">${activeGuide.steps.length} simple steps · follow the red boxes</div>
+              </div>
+              <span class="guide-file-badge">File: ${esc(activeGuide.output)}</span>
+            </div>
+
+            <div class="guide-steps-grid">
+              ${activeGuide.steps.map((st, idx) => `
+                <article class="g-step-card">
+                  <img class="g-step-img" src="${st.img}" alt="${esc(activeGuide.name)} step ${idx + 1}: ${esc(st.title)}" loading="lazy" decoding="async" />
+                  <div class="g-step-body">
+                    <span class="g-step-kicker">Step ${idx + 1} of ${activeGuide.steps.length}</span>
+                    <h3 class="g-step-title">${esc(st.title)}</h3>
+                    <p class="g-step-desc">${esc(st.desc)}</p>
+                  </div>
+                </article>
+              `).join('')}
+            </div>
+          `}
 
           <div class="guide-note">
             <span><strong>Tip:</strong> ${esc(activeGuide.note)} <a href="${activeGuide.helpUrl}" target="_blank" rel="noopener noreferrer" style="font-weight:700;margin-left:4px">${esc(activeGuide.helpLabel)}</a></span>
@@ -3337,8 +3370,20 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     </div>
   `;
 
+  const launchTutorial = (flow = null) => openWhatsAppTutorial({
+    flow: flow === 'single' || flow === 'group' ? flow : null,
+    onUploadClick: () => {
+      document.getElementById('dropzone')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => document.getElementById('dropzone')?.focus(), 350);
+    },
+  });
+  document.getElementById('btn-open-wa-tutorial')?.addEventListener('click', () => launchTutorial(null));
+  appEl.querySelectorAll('[data-open-wa-tut]').forEach((btn) => {
+    btn.addEventListener('click', () => launchTutorial(btn.dataset.openWaTut));
+  });
   appEl.querySelectorAll('[data-jump-guide]').forEach((btn) => {
     btn.onclick = () => {
+      if (btn.dataset.jumpGuide === 'whatsapp') { launchTutorial(null); return; }
       state.guidePlatform = btn.dataset.jumpGuide;
       render();
       setTimeout(() => document.getElementById('export-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
