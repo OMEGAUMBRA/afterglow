@@ -1201,16 +1201,64 @@ function extractContiguousWindow(pool, centerIdx, before = 2, after = 5) {
   return pool.slice(start, end);
 }
 
+const SELF_MALE_RE = /\b(?:i\s*am\s+a\s+(?:guy|boy|man|brother|son|husband|dad|father)|i'?m\s+(?:his|her)\s+(?:bf|boyfriend|brother|son|husband|dad)|main\s+[\w\s]{0,18}\b(?:raha|gaya|karta|jaunga|aaunga|karunga|bolunga|bataunga|soya|utha|baitha|khada|pareshan\s+tha|akela)\b|\b(?:raha\s+h(?:u|oon)|gaya\s+tha|karta\s+h(?:u|oon)|jaunga|aaunga|karunga|bolunga|bataunga|soya\s+tha|utha\s+tha|thak\s+gaya|samajh\s+gaya|bhool\s+gaya|aa\s+gaya|chala\s+gaya|pak\s+gaya|darr\s+gaya|ho\s+gaya\s+tha))\b/i;
+const SELF_FEMALE_RE = /\b(?:i\s*am\s+a\s+(?:girl|woman|lady|sister|daughter|wife|mom|mother)|i'?m\s+(?:his|her)\s+(?:gf|girlfriend|sister|daughter|wife|mom)|main\s+[\w\s]{0,18}\b(?:rahi|gayi|karti|jaungi|aaungi|karungi|bolungi|bataungi|soyi|uthi|baithi|khadi|pareshan\s+thi|akeli)\b|\b(?:rahi\s+h(?:u|oon)|gayi\s+thi|karti\s+h(?:u|oon)|jaungi|aaungi|karungi|bolungi|bataungi|soyi\s+thi|uthi\s+thi|thak\s+gayi|samajh\s+gayi|bhool\s+gayi|aa\s+gayi|chali\s+gayi|pak\s+gayi|darr\s+gayi|ho\s+gayi\s+thi))\b/i;
+const PARTNER_MALE_RE = /\b(?:tu|tum|aap)\s+[\w\s]{0,14}\b(?:raha|gaya|karta|kar\s+raha|aa\s+raha|ja\s+raha|so\s+raha|kar\s+rha|rha\s+hai|gya\s+tha|thak\s+gaya|samajh\s+gaya|bhool\s+gaya|handsome|boyfriend|bhai|bhaiya|beta|raja\s+beta)\b|\b(?:good\s+boy|my\s+boy|mera\s+beta|mera\s+bhai|mere\s+pati|my\s+husband|my\s+bf)\b/i;
+const PARTNER_FEMALE_RE = /\b(?:tu|tum|aap)\s+[\w\s]{0,14}\b(?:rahi|gayi|karti|kar\s+rahi|aa\s+rahi|ja\s+rahi|so\s+rahi|kar\s+rhi|rhi\s+hai|gayi\s+thi|thak\s+gayi|samajh\s+gayi|bhool\s+gayi|pretty|gorgeous|girlfriend|didi|behen|beti)\b|\b(?:good\s+girl|my\s+girl|meri\s+beti|meri\s+behen|meri\s+didi|meri\s+wife|my\s+wife|my\s+gf|meri\s+gf|mummy|mom|mama|maa)\b/i;
+const REL_CLUE_RE = /\b(best\s*friend|bestie|roommate|flatmate|hostel\s*mate|classmate|school\s*friend|college\s*friend|childhood\s*friend|ex[- ]?(?:gf|bf|girlfriend|boyfriend|wife|husband)?|crush|gf|girlfriend|bf|boyfriend|wife|husband|partner|fianc[eé]|sister|brother|sibling|cousin|twin|mom|mum|mummy|mother|dad|papa|father|uncle|aunt(?:y|ie)?|boss|manager|professor|prof|teacher|mentor|colleague|coworker|teammate|client|neighbor|neighbour|doctor|therapist|bhaiya|bhai|didi|behen|chacha|chachi|mama|mami|bua|mausi|nani|nana|dadi|dada|sir|ma'?am)\b/i;
+
+function inferPronounClues(pool, youName, partnerName) {
+  const stats = {
+    [youName]: { he: 0, she: 0, samples: [] },
+    [partnerName]: { he: 0, she: 0, samples: [] },
+  };
+  const add = (who, side, txt) => {
+    const s = stats[who];
+    if (!s) return;
+    s[side]++;
+    if (s.samples.length < 4) s.samples.push(cleanTextForPrompt(txt, 110));
+  };
+  if (/\b(?:mummy|mom|mum|maa|mother|didi|behen|sis|sister|aunt|aunty|bua|mausi|nani|dadi)\b/i.test(partnerName)) stats[partnerName].she += 6;
+  if (/\b(?:papa|dad|father|bhaiya|bhai|bro|brother|uncle|chacha|mama|nana|dada)\b/i.test(partnerName)) stats[partnerName].he += 6;
+
+  for (const m of pool) {
+    const txt = String(m?.text || '').trim();
+    if (!txt || txt.length < 4) continue;
+    const isYou = m.sender === youName;
+    const isOther = m.sender === partnerName;
+    if (!isYou && !isOther) continue;
+    const self = isYou ? youName : partnerName;
+    const other = isYou ? partnerName : youName;
+    if (SELF_MALE_RE.test(txt)) add(self, 'he', `${m.sender}: ${txt}`);
+    if (SELF_FEMALE_RE.test(txt)) add(self, 'she', `${m.sender}: ${txt}`);
+    if (PARTNER_MALE_RE.test(txt)) add(other, 'he', `${m.sender}: ${txt}`);
+    if (PARTNER_FEMALE_RE.test(txt)) add(other, 'she', `${m.sender}: ${txt}`);
+  }
+
+  const summarize = (who) => {
+    const s = stats[who] || { he: 0, she: 0, samples: [] };
+    let guess = 'unclear';
+    if (s.he >= 2 && s.he > s.she * 1.8) guess = 'he/him';
+    else if (s.she >= 2 && s.she > s.he * 1.8) guess = 'she/her';
+    else if (s.he >= 1 && s.she === 0) guess = 'likely he/him';
+    else if (s.she >= 1 && s.he === 0) guess = 'likely she/her';
+    return { name: who, guess, he: s.he, she: s.she, total: s.he + s.she, samples: s.samples };
+  };
+  return { you: summarize(youName), partner: summarize(partnerName) };
+}
+
 function detectSideCharactersAndMotifs(pool, excludedNames = new Set()) {
   const daySets = new Map();
   const counts = new Map();
   const display = new Map();
+  const snippets = new Map();
+  const relHints = new Map();
   const excludeLower = new Set([...excludedNames].map((n) => String(n || '').toLocaleLowerCase().trim()).filter(Boolean));
   const genericCaps = new Set(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday', 'january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december', 'india', 'indian', 'english', 'hindi', 'whatsapp', 'instagram', 'snapchat', 'telegram', 'youtube', 'google', 'spotify', 'netflix', 'amazon', 'iphone', 'android', 'happy', 'sorry', 'hello', 'good', 'morning', 'night', 'today', 'tomorrow', 'yesterday', 'because', 'maybe', 'always', 'never', 'really', 'actually', 'okay', 'please', 'thanks', 'thank', 'wait', 'stop', 'listen', 'bro', 'dude', 'yeah', 'yup', 'nope', 'literally', 'everyone', 'someone', 'nothing', 'something', 'everything', 'anything', 'anyway', 'though', 'also', 'just', 'like', 'very', 'still', 'back', 'come', 'going', 'been', 'here', 'there', 'when', 'what', 'where', 'which', 'while', 'after', 'before', 'about', 'from', 'with', 'into', 'over', 'this', 'that', 'these', 'those', 'have', 'will', 'would', 'could', 'should', 'must', 'dont', 'didnt', 'cant', 'wont', 'im', 'ive', 'youre', 'thats', 'its', 'lol', 'lmao', 'omg', 'wtf', 'tbh', 'ngl', 'btw', 'idk']);
   const relationRe = /\b([A-Za-z]{2,18})\s+(bhaiya|bhayya|bhai|didi|di|auntie|aunty|uncle|chacha|chachi|mama|mami|bua|fufa|mausi|nana|nani|dada|dadi|sir|mam|ma'am|maam)\b/gi;
   const handleRe = /@([A-Za-z0-9._]{3,24})/g;
 
-  const record = (label, day, boost = 1) => {
+  const record = (label, day, boost = 1, line = '', sender = '') => {
     const clean = String(label || '').trim();
     const key = clean.toLocaleLowerCase();
     if (key.length < 3 || excludeLower.has(key) || EDITORIAL_STOPWORDS.has(key) || genericCaps.has(key)) return;
@@ -1218,29 +1266,48 @@ function detectSideCharactersAndMotifs(pool, excludedNames = new Set()) {
     if (!display.has(key)) display.set(key, clean);
     if (!daySets.has(key)) daySets.set(key, new Set());
     if (day) daySets.get(key).add(day);
+    if (line) {
+      if (!snippets.has(key)) snippets.set(key, []);
+      const arr = snippets.get(key);
+      const rc = REL_CLUE_RE.exec(line);
+      if (rc) {
+        if (!relHints.has(key)) relHints.set(key, new Set());
+        relHints.get(key).add(rc[1].toLowerCase());
+      }
+      if (arr.length < 2 || (rc && arr.length < 3)) {
+        const snippet = `${sender ? `${sender}: ` : ''}${cleanTextForPrompt(line, 120)}`;
+        if (!arr.includes(snippet)) arr.push(snippet);
+      }
+    }
   };
 
   for (const m of pool) {
     const raw = String(m?.text || '').replace(/https?:\/\/\S+/g, ' ');
     const day = m?.date || '';
-    for (const hit of raw.matchAll(handleRe)) record(`@${hit[1]}`, day, 2);
-    for (const hit of raw.matchAll(relationRe)) record(`${hit[1]} ${hit[2]}`, day, 2);
-    // Mid-sentence capitalized words often mark real names/places/institutions
+    const sender = m?.sender || '';
+    for (const hit of raw.matchAll(handleRe)) record(`@${hit[1]}`, day, 2, raw, sender);
+    for (const hit of raw.matchAll(relationRe)) record(`${hit[1]} ${hit[2]}`, day, 2, raw, sender);
     const tokens = raw.split(/\s+/);
     for (let i = 1; i < tokens.length; i++) {
       const prev = tokens[i - 1];
       if (/[.!?…]$/.test(prev)) continue;
       const w = tokens[i].replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '');
       if (w.length >= 3 && w.length <= 20 && /^[A-Z][a-z]+$/.test(w)) {
-        record(w, day, 1);
+        record(w, day, 1, raw, sender);
       }
     }
   }
 
   return [...counts.entries()]
-    .map(([key, count]) => ({ name: display.get(key), count, days: daySets.get(key)?.size || 0 }))
-    .filter((x) => x.days >= 2 || x.count >= 4)
-    .sort((a, b) => (b.days * 3 + b.count) - (a.days * 3 + a.count))
+    .map(([key, count]) => ({
+      name: display.get(key),
+      count,
+      days: daySets.get(key)?.size || 0,
+      relHints: [...(relHints.get(key) || [])].slice(0, 3),
+      samples: (snippets.get(key) || []).slice(0, 2),
+    }))
+    .filter((x) => x.days >= 2 || x.count >= 4 || x.relHints.length > 0)
+    .sort((a, b) => (b.days * 3 + b.count + b.relHints.length * 4) - (a.days * 3 + a.count + a.relHints.length * 4))
     .slice(0, 14);
 }
 
@@ -1289,7 +1356,8 @@ function buildEditorialDossier(messages, pool, days, meta) {
     if (diff > biggestGap.days) biggestGap = { days: diff, from: sortedDates[i - 1], to: sortedDates[i] };
   }
 
-  // Side characters / handles / named motifs across distinct days
+  // Cast, pronouns (English + Hinglish grammar!) & side characters with relationship snippets
+  const pronounClues = inferPronounClues(pool, youName, partnerName);
   const sideChars = detectSideCharactersAndMotifs(pool, new Set([youName, partnerName, youName.split(/\s+/)[0], partnerName.split(/\s+/)[0]]));
 
   // Sample contiguous multi-turn scenes across the archive for the Architect call
@@ -1344,15 +1412,21 @@ function buildEditorialDossier(messages, pool, days, meta) {
     chosenWindows.push(w);
     usedWinChars += cost;
   }
-  const windowsText = chosenWindows
+  let windowsText = chosenWindows
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((w) => `--- ${w.label} ---\n${w.lines.join('\n')}`)
     .join('\n\n');
+
+  const formatPronounSummary = (p) => {
+    const clueBit = p.samples.length ? ` (clues: ${p.samples.slice(0, 2).map((x) => `"${x}"`).join(' · ')})` : '';
+    return `${p.name}: ${p.guess} [he:${p.he}/she:${p.she}]${clueBit}`;
+  };
 
   const dossierHeader = [
     `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally into the story, NEVER dump as a dry stats list):`,
     `- Reader ("you"): ${youName} (${youMsgs.length.toLocaleString()} msgs, avg ~${avgLen(youMsgs)} chars/msg, restarted ~${youStarts} times)`,
     `- Other person: ${partnerName} (${partnerMsgs.length.toLocaleString()} msgs, avg ~${avgLen(partnerMsgs)} chars/msg, restarted ~${partnerStarts} times)`,
+    `- Pronouns detected from chat grammar (English + Hinglish): ${formatPronounSummary(pronounClues.you)} | ${formatPronounSummary(pronounClues.partner)}`,
     `- Total messages: ${totalMsgs.toLocaleString()} across ${days?.length || sortedDates.length || 1} active days (${sortedDates[0] || ''} to ${sortedDates[sortedDates.length - 1] || ''})`,
     (() => {
       const lastDate = sortedDates[sortedDates.length - 1] || '';
@@ -1363,7 +1437,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     `- Late-night share (11 PM–5 AM): ~${lateNightPct}%`,
     peakDays.length ? `- Busiest days: ${peakDays.join(', ')}` : '',
     biggestGap.days >= 2 ? `- Longest silence inside the chat: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
-    sideChars.length ? `- Recurring side people / handles / topics (appearing across multiple days): ${sideChars.map((c) => `${c.name} (${c.days}d)`).join(', ')}` : '',
+    sideChars.length ? `- Side people / handles mentioned (with clues):\n${sideChars.map((c) => `  * ${c.name} (${c.days}d${c.relHints.length ? `, clues: ${c.relHints.join('/')}` : ''})${c.samples[0] ? ` — "${c.samples[0]}"` : ''}`).join('\n')}` : '',
     meta?.reportContext ? `- Reader's own note (trust this context!): "${String(meta.reportContext).slice(0, 240)}"` : '',
     pool.length ? `- EXACT OPENING LINES:\n${pool.slice(0, 5).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
     pool.length > 5 ? `- EXACT FINAL LINES:\n${pool.slice(-6).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
@@ -1373,7 +1447,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     windowsText = pool.slice(0, 80).map((m) => formatMessageLine(m, 165)).join('\n');
   }
 
-  return { dossierHeader, windowsText, sideChars };
+  return { dossierHeader, windowsText, pronounClues, sideChars };
 }
 
 function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000, globalUsedCenters = null } = {}) {
@@ -1550,7 +1624,8 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     `- The person reading this report is "${youName}"${readerConfirmed ? ' (selected by the user)' : ''}.`,
     `- Speak DIRECTLY TO "${youName}" face-to-face using "I" and "you"/"your" from the very first sentence to the very last ("I'm not going to soften this for you...", "Look at what you did on...", "Notice how ${partnerName} reacted when you...").`,
     `- Address "${youName}" by name in the title when it lands harder, and speak to them like a real person talking straight to them — NEVER write a detached third-person summary about "${youName}".`,
-    `- Refer to "${partnerName}" by name (only use he/him or she/her if the chat itself clearly shows it — otherwise use their name or they/them).`,
+    `- Use the detected **real names and pronouns (he/him or she/her)** naturally whenever the chat clues support it! Only fall back to "${partnerName}" or they/them when truly unclear — never awkwardly dodge "he" or "she" when Hinglish/English grammar (raha/rahi, gaya/gayi, bhai/didi, gf/bf, name) clearly tells you.`,
+    '- Whenever a side person or handle is mentioned and matters to the story, name WHO they are (friend, sister, roommate, ex, professor, crush, etc.) using the chat clues.',
     `- NEVER flip who "you" is, even if "${partnerName}" sent more messages.`,
     '',
     `RELATIONSHIP CONTEXT: ${relHint}`,
@@ -1599,7 +1674,7 @@ export async function generateEditorialReportAI(
   const nonErrand = cleanAll.filter((m) => !isErrandMessage(m));
   const pool = nonErrand.length >= 10 ? nonErrand : cleanAll;
   const proportionBlock = buildArchiveProportionSummary(messages, days);
-  const { dossierHeader, windowsText } = buildEditorialDossier(messages, pool, days, meta);
+  const { dossierHeader, windowsText, pronounClues, sideChars } = buildEditorialDossier(messages, pool, days, meta);
   const voiceBlock = buildPerspectiveAndVoiceBlock({
     youName,
     partnerName,
@@ -1611,6 +1686,47 @@ export async function generateEditorialReportAI(
   });
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
+
+  // Dedicated Cast & Pronoun Overclock Pass (spot he/she, real names & WHO every side person is!)
+  let castBlock = String(resumeFrom?.castBlock || '');
+  if (!castBlock && !resumeFrom?.outline?.length && pool.length >= 4) try {
+    const castPrompt = [
+      `You are building the accurate CAST & PRONOUNS sheet for a chat between "${youName}" and "${partnerName}".`,
+      'Use English AND Hinglish grammar (raha/rahi, gaya/gayi, karta/karti, jaunga/jaungi, beta/beti, bhai/didi, names, self-intros, gf/bf/mummy/papa) to identify:',
+      '1. Pronouns (he/him, she/her, or unclear) and real first name (if a username/handle hides it) for BOTH speakers.',
+      '2. Every real side person mentioned (ignore places/apps/random capitalized words) — WHO they are (friend, roommate, sister, brother, ex, crush, boss, teacher, cousin, etc.) and their relation to each speaker.',
+      'Return ONLY valid JSON:',
+      '{"you":{"pronouns":"he/him|she/her|unclear","real_name":"","why":"short clue"},"partner":{"pronouns":"he/him|she/her|unclear","real_name":"","why":"short clue"},"side_people":[{"name":"exact name","relation":"e.g. roommate / best friend / sister / ex / crush / professor","role":"1 short line on why they come up"}]}',
+      '',
+      `GRAMMAR PRONOUN CLUES: ${youName} => ${pronounClues.you.guess} (he:${pronounClues.you.he}, she:${pronounClues.you.she}) | ${partnerName} => ${pronounClues.partner.guess} (he:${pronounClues.partner.he}, she:${pronounClues.partner.she})`,
+      pronounClues.you.samples.length ? `${youName} sample clues:\n- ${pronounClues.you.samples.join('\n- ')}` : '',
+      pronounClues.partner.samples.length ? `${partnerName} sample clues:\n- ${pronounClues.partner.samples.join('\n- ')}` : '',
+      sideChars.length ? `MENTIONED NAMES / HANDLES WITH SAMPLE LINES:\n${sideChars.map((c) => `- ${c.name} (${c.days}d${c.relHints.length ? `, hints: ${c.relHints.join('/')}` : ''}): ${c.samples.map((x) => `"${x}"`).join(' | ')}`).join('\n')}` : '',
+      '',
+      'OPENING + ENDING SAMPLE:',
+      pool.slice(0, 12).map((m) => formatMessageLine(m, 140)).join('\n'),
+      '---',
+      pool.slice(-12).map((m) => formatMessageLine(m, 140)).join('\n'),
+    ].filter(Boolean).join('\n');
+    const rawCast = await runPrompt(castPrompt, { ...opts, maxOutputTokens: 2048 });
+    const parsedCast = extractJson(rawCast);
+    if (parsedCast && typeof parsedCast === 'object') {
+      const yLine = `- ${youName}: ${parsedCast.you?.pronouns || pronounClues.you.guess}${parsedCast.you?.real_name ? ` (real name: ${parsedCast.you.real_name})` : ''}${parsedCast.you?.why ? ` — ${parsedCast.you.why}` : ''}`;
+      const pLine = `- ${partnerName}: ${parsedCast.partner?.pronouns || pronounClues.partner.guess}${parsedCast.partner?.real_name ? ` (real name: ${parsedCast.partner.real_name})` : ''}${parsedCast.partner?.why ? ` — ${parsedCast.partner.why}` : ''}`;
+      const peopleLines = Array.isArray(parsedCast.side_people)
+        ? parsedCast.side_people.slice(0, 14).filter((sp) => sp?.name).map((sp) => `  * ${sp.name} (${sp.relation || 'mentioned'})${sp.role ? `: ${sp.role}` : ''}`)
+        : [];
+      castBlock = [
+        'VERIFIED CAST & PRONOUNS (use these naturally — he/she, real names, exact relationships!):',
+        yLine,
+        pLine,
+        peopleLines.length ? `- Side people mentioned:\n${peopleLines.join('\n')}` : '',
+      ].filter(Boolean).join('\n');
+    }
+  } catch {
+    // Non-fatal: fall back cleanly to regex pronounClues + sideChars in dossierHeader
+  }
+  const fullDossierHeader = castBlock ? `${castBlock}\n\n${dossierHeader}` : dossierHeader;
 
   // Scale chapter count honestly with full chat size — even 100k–130k+ message archives get full room!
   const targetChapters = pool.length >= 80000
@@ -1641,7 +1757,7 @@ export async function generateEditorialReportAI(
       voiceBlock,
       '',
       proportionBlock,
-      dossierHeader,
+      fullDossierHeader,
       '',
       'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
       `Plan ${targetChapters} sequential chapters walking cleanly from the start of the chat all the way to the end. Each chapter covers its own non-overlapping stretch of time — ZERO repeating earlier moments, ZERO zooming into just 5 texts!`,
@@ -1714,6 +1830,7 @@ export async function generateEditorialReportAI(
       chapters: [],
       outline,
       incomplete: true,
+      castBlock,
       readerYou: youName,
       readerPartner: partnerName,
       version: 2,
@@ -1764,7 +1881,7 @@ export async function generateEditorialReportAI(
         `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,
         '',
-        dossierHeader,
+        fullDossierHeader,
         '',
         `FULL REPORT MAP (stay strictly in YOUR chapter — NEVER repeat moments, topics, or quotes from earlier chapters!):`,
         otherChaptersList,

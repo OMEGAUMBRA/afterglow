@@ -145,7 +145,16 @@ test('generateEditorialReportAI runs Architect + per-chapter calls with perspect
     globalThis.fetch = async (_url, opts) => {
       const body = JSON.parse(opts.body);
       prompts.push(body.prompt);
-      if (prompts.length === 1) {
+      if (body.prompt.includes('CAST & PRONOUNS sheet')) {
+        return new Response(JSON.stringify({
+          text: JSON.stringify({
+            you: { pronouns: 'he/him', real_name: 'Arjun', why: 'Kabir bhaiya called me' },
+            partner: { pronouns: 'she/her', real_name: 'Riya', why: 'female name' },
+            side_people: [{ name: 'Kabir bhaiya', relation: 'cousin', role: 'called Arjun about the exam' }],
+          }),
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      if (body.prompt.includes('STAGE 1')) {
         return new Response(JSON.stringify({
           text: JSON.stringify({
             title: 'Two Timezones and a Quiet Promise',
@@ -195,8 +204,13 @@ test('generateEditorialReportAI runs Architect + per-chapter calls with perspect
     assert.equal(partial.readerPartner, 'Riya');
     assert.equal(partial.chapters.length, 1);
     assert.equal(partial.incomplete, true);
-    assert.match(prompts[0], /The person reading this report is "Arjun"/);
+    assert.match(prompts[0], /CAST & PRONOUNS sheet/);
     assert.match(prompts[0], /Kabir bhaiya/);
+    assert.match(prompts[1], /VERIFIED CAST & PRONOUNS/);
+    assert.match(prompts[1], /he\/him/);
+    assert.match(prompts[1], /she\/her/);
+    assert.match(prompts[1], /The person reading this report is "Arjun"/);
+    assert.match(prompts[1], /Kabir bhaiya \(cousin\)/);
     assert.equal(partial.intro_blocks[1].items.length, 1);
     assert.equal(partial.intro_blocks[1].items[0].text, 'hey are you actually awake right now or pretending again');
 
