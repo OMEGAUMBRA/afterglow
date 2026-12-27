@@ -6,9 +6,10 @@ import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chap
 // Client-side WhatsApp & Instagram chat parser, lazy media indexer, and deterministic skeleton builder.
 import { analyzeDayBehavior, buildLocalArc, computeDayMatrices, rateFromMatrices, detectChatMode } from './reader.js?v=183';
 
-const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed|.+ added .+|.+ left|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message)/i;
+const SYSTEM_RE = /^(?:Messages and calls are end-to-end encrypted|You created group|You changed the (?:subject|group|icon)|.+ added .+ to the group|.+ left$|.+ removed .+|.+ changed the subject|.+ changed this group|Waiting for this message|This message was deleted|You deleted this message|Missed (?:voice|video) call)/i;
 const OMITTED_MEDIA_RE = /^(?:<Media omitted>|image omitted|video omitted|audio omitted|sticker omitted|GIF omitted|document omitted)$/i;
-const MEDIA_ATTACH_RE = /(?:<attached:\s*([^>]+)>|([^\s]+\.(?:jpg|jpeg|png|webp|gif|mp4|mov))\s*\(file attached\))/i;
+const MEDIA_ATTACH_RE = /(?:<attached:\s*([^>]+)>|(.+?\.(?:jpg|jpeg|png|webp|gif|mp4|mov|opus|ogg|m4a|mp3|heic|pdf))\s*\(file attached\))/i;
+const isJunkPath = (p) => /(?:^|\/)__MACOSX(?:\/|$)|(?:^|\/)\._/i.test(String(p || ''));
 
 export const isLateNightHour = (h) => h >= 0 && h <= 4;
 
@@ -55,11 +56,11 @@ function toIsoDate(year, month, day) {
 }
 
 function parseTime12or24(timeStr, ampm) {
-  const parts = timeStr.split(':').map(Number);
+  const parts = String(timeStr || '').split(/[:.]/).map(Number);
   let h = parts[0] || 0;
   const m = parts[1] || 0;
   if (ampm) {
-    const up = ampm.toUpperCase();
+    const up = String(ampm).replace(/[.\s\u00a0\u202f]/g, '').toUpperCase();
     if (up === 'PM' && h < 12) h += 12;
     if (up === 'AM' && h === 12) h = 0;
   }
@@ -68,18 +69,18 @@ function parseTime12or24(timeStr, ampm) {
 
 function parseWaDate(dStr, order = 'auto') {
   const clean = dStr.trim();
-  const [p1, p2, p3] = clean.split(/[/-]/).map(Number);
+  const [p1, p2, p3] = clean.split(/[./-]/).map(Number);
   if (!p1 || !p2 || !p3) return null;
-  if (p1 > 1900) return toIsoDate(p1, p2, p3);
-  if (order === 'MDY') return toIsoDate(p3, p1, p2);
-  if (order === 'DMY') return toIsoDate(p3, p2, p1);
+  if (p1 > 1900) return p2 <= 12 && p3 <= 31 ? toIsoDate(p1, p2, p3) : null;
+  if (order === 'MDY') return p1 <= 12 && p2 <= 31 ? toIsoDate(p3, p1, p2) : null;
+  if (order === 'DMY') return p2 <= 12 && p1 <= 31 ? toIsoDate(p3, p2, p1) : null;
   if (p2 > 12) return toIsoDate(p3, p1, p2);
   return toIsoDate(p3, p2, p1);
 }
 
 export function detectWaDateAmbiguity(text) {
-  const lines = String(text || '').replace(/\r\n/g, '\n').replace(/[\u200e\u200f\u202a-\u202e]/g, '').split('\n');
-  const lineRe = /^\[?(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+\d{1,2}:\d{2}/;
+  const lines = String(text || '').replace(/\r\n?/g, '\n').replace(WA_BIDI_RE, '').split('\n');
+  const lineRe = /^\[?(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})(?:,?\s+(?:at\s+)?)\d{1,2}[:.]\d{2}/i;
   let sawP1Over12 = false;
   let sawP2Over12 = false;
   let sawYmd = false;
@@ -88,7 +89,7 @@ export function detectWaDateAmbiguity(text) {
   for (let i = 0; i < lines.length && i < 600; i++) {
     const m = lineRe.exec(lines[i]);
     if (!m) continue;
-    const [p1, p2] = m[1].split(/[/-]/).map(Number);
+    const [p1, p2] = m[1].split(/[./-]/).map(Number);
     if (!p1 || !p2) continue;
     if (p1 > 1900) { sawYmd = true; break; }
     if (p1 > 12) sawP1Over12 = true;
@@ -105,9 +106,9 @@ export function detectWaDateAmbiguity(text) {
   return { ambiguous: false, inferred: 'DMY', samples: [] };
 }
 
-const WA_IOS_RE = /^\[(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\]\s+([^:]+):\s*(.*)$/;
-const WA_AND_RE = /^(\d{1,4}[/-]\d{1,2}[/-]\d{2,4}),?\s+(\d{1,2}:\d{2}(?::\d{2})?)\s*(AM|PM|am|pm)?\s+-\s+([^:]+):\s*(.*)$/;
-const WA_BIDI_RE = /[\u200e\u200f\u202a-\u202e\ufeff]/g;
+const WA_IOS_RE = /^\[(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})(?:,?\s+(?:at\s+)?)(\d{1,2}[:.]\d{2}(?::\d{2})?)\s*(a\.?\s*m\.?|p\.?\s*m\.?)?\]\s+([^:]+):\s*(.*)$/i;
+const WA_AND_RE = /^(\d{1,4}[./-]\d{1,2}[./-]\d{2,4})(?:,?\s+(?:at\s+)?)(\d{1,2}[:.]\d{2}(?::\d{2})?)\s*(a\.?\s*m\.?|p\.?\s*m\.?)?\s+[-–—]\s+([^:]+):\s*(.*)$/i;
+const WA_BIDI_RE = /[\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
 
 export function createWhatsAppLineParser(dateOrder = 'auto') {
   let resolvedOrder = dateOrder === 'auto' ? null : dateOrder;
@@ -133,7 +134,7 @@ export function createWhatsAppLineParser(dateOrder = 'auto') {
       const att = MEDIA_ATTACH_RE.exec(body);
       const mediaFile = att ? (att[1] || att[2]).trim() : null;
       messages.push({ date, hour: h, time: hhmm, sender, text: body, mediaFile, mediaKind: mediaFile ? 'attachment' : null, isMediaOnly: false });
-    } else if (messages.length > 0 && raw.trim() && !SYSTEM_RE.test(raw.trim())) {
+    } else if (messages.length > 0 && raw.trim()) {
       const prev = messages[messages.length - 1];
       if (!prev.isMediaOnly) prev.text = `${prev.text}\n${raw.trim()}`;
     }
@@ -194,7 +195,7 @@ export async function parseWhatsAppStream(readableStream, dateOrder = 'auto', on
 
   const feedText = (chunkText) => {
     if (!chunkText) return;
-    const combined = carry + chunkText;
+    const combined = (carry + chunkText).replace(/\r\n?/g, '\n');
     const parts = combined.split('\n');
     carry = parts.pop() || '';
     for (let i = 0; i < parts.length; i++) {
@@ -395,17 +396,104 @@ export function parseSnapchatJson(data) {
   return rows.map(({ ts, ...rest }) => rest);
 }
 
+function parseDiscordJson(data) {
+  const list = Array.isArray(data?.messages) ? data.messages : [];
+  const rows = [];
+  for (const item of list) {
+    if (!item || !item.timestamp || !item.author) continue;
+    const text = String(item.content || '').trim();
+    const hasAtt = Array.isArray(item.attachments) && item.attachments.length > 0;
+    if (!text && !hasAtt) continue;
+    const d = new Date(item.timestamp);
+    if (Number.isNaN(d.getTime())) continue;
+    const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const hour = d.getHours();
+    const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+    const sender = String(item.author.nickname || item.author.name || item.author.username || 'Unknown').trim();
+    rows.push({ ts: d.getTime(), date, hour, time, sender, text: text || '[Attachment]', mediaFile: null, mediaKind: hasAtt ? 'photo' : null, isMediaOnly: !text });
+  }
+  rows.sort((a, b) => a.ts - b.ts);
+  return rows.map(({ ts, ...rest }) => rest);
+}
+
+function parseMessengerE2eeJson(data) {
+  const list = Array.isArray(data?.messages) ? data.messages : [];
+  const rows = [];
+  for (const item of list) {
+    if (!item || !(item.senderName || item.sender_name) || !item.timestamp) continue;
+    const text = String(item.text || item.content || '').trim();
+    const hasMedia = Array.isArray(item.media) && item.media.length > 0;
+    if (!text && !hasMedia) continue;
+    const rawTs = Number(item.timestamp);
+    const ms = Number.isFinite(rawTs) ? (rawTs > 1e12 ? rawTs : rawTs * 1000) : Date.parse(item.timestamp);
+    if (!Number.isFinite(ms)) continue;
+    const d = new Date(ms);
+    const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const hour = d.getHours();
+    const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+    const sender = decodeMetaText(String(item.senderName || item.sender_name || 'Unknown')).trim();
+    rows.push({ ts: ms, date, hour, time, sender, text: decodeMetaText(text) || '[Media]', mediaFile: null, mediaKind: hasMedia ? 'photo' : null, isMediaOnly: !text });
+  }
+  rows.sort((a, b) => a.ts - b.ts);
+  return rows.map(({ ts, ...rest }) => rest);
+}
+
+function parseSmsXml(xmlText) {
+  const rows = [];
+  const re = /<sms\b([^>]+?)\/?\s*>/gi;
+  const attr = (str, name) => {
+    const m = new RegExp(`\\b${name}="([^"]*)"`, 'i').exec(str);
+    return m ? decodeHtmlEntities(m[1]) : '';
+  };
+  let m;
+  while ((m = re.exec(xmlText)) !== null) {
+    const a = m[1];
+    const body = attr(a, 'body').trim();
+    const rawDate = Number(attr(a, 'date'));
+    if (!body || !Number.isFinite(rawDate)) continue;
+    const type = attr(a, 'type');
+    const contact = attr(a, 'contact_name') || attr(a, 'address') || 'Contact';
+    const sender = type === '2' ? 'You' : (contact === '(Unknown)' ? (attr(a, 'address') || 'Contact') : contact);
+    const d = new Date(rawDate);
+    if (Number.isNaN(d.getTime())) continue;
+    const date = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const hour = d.getHours();
+    const time = `${pad2(hour)}:${pad2(d.getMinutes())}`;
+    rows.push({ ts: rawDate, date, hour, time, sender, text: body, mediaFile: null, mediaKind: null, isMediaOnly: false });
+  }
+  rows.sort((a, b) => a.ts - b.ts);
+  return rows.map(({ ts, ...rest }) => rest);
+}
+
 function parseAutoJson(parsed) {
   const list = Array.isArray(parsed) ? parsed : [parsed];
   const first = list[0];
+  if (first && Array.isArray(first.chats?.list) && first.chats.list.length) {
+    const picked = first.chats.list.slice().sort((a, b) => (b?.messages?.length || 0) - (a?.messages?.length || 0))[0];
+    const tgMsgs = parseTelegramJson(picked);
+    if (tgMsgs.length) return { source: 'telegram', messages: tgMsgs };
+  }
   if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.timestamp_ms)) {
     return { source: 'instagram', messages: parseInstagramJson(list) };
+  }
+  if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.author?.name || m?.author?.username)) {
+    const dcMsgs = parseDiscordJson(first);
+    if (dcMsgs.length) return { source: 'discord', messages: dcMsgs };
+  }
+  if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.senderName && m?.timestamp)) {
+    const meMsgs = parseMessengerE2eeJson(first);
+    if (meMsgs.length) return { source: 'instagram', messages: meMsgs };
   }
   if (first && Array.isArray(first.messages) && first.messages.some((m) => m?.type === 'message' || (m?.from && m?.date))) {
     return { source: 'telegram', messages: parseTelegramJson(first) };
   }
-  const snapMsgs = parseSnapchatJson(list.length === 1 ? first : list);
-  if (snapMsgs.length) return { source: 'snapchat', messages: snapMsgs };
+  // Handle multiple uploaded Snapchat JSON container objects cleanly
+  const snapAll = [];
+  for (const el of list) {
+    const got = parseSnapchatJson(el);
+    if (got.length) snapAll.push(...got);
+  }
+  if (snapAll.length) return { source: 'snapchat', messages: snapAll };
   return { source: 'instagram', messages: parseInstagramJson(list) };
 }
 
@@ -418,7 +506,7 @@ export function createLazyMediaIndex(zipEntries = {}, allowedPrefix = '') {
   const isMedia = (p) => /\.(jpg|jpeg|png|webp|gif|mp4|mov)$/i.test(p);
 
   for (const [fullPath, entry] of Object.entries(zipEntries)) {
-    if (entry.dir) continue;
+    if (entry.dir || isJunkPath(fullPath)) continue;
     const fullNorm = norm(fullPath);
     if (scope && !fullNorm.startsWith(`${scope}/`)) continue;
     if (!isMedia(fullNorm)) continue;
@@ -540,6 +628,7 @@ export async function readZipDirectory(file) {
 
   for (let i = 0; i < totalEntries && pos + 46 <= cdBuf.length; i++) {
     if (cdView.getUint32(pos, true) !== 0x02014b50) break;
+    const flags = cdView.getUint16(pos + 8, true);
     const method = cdView.getUint16(pos + 10, true);
     const compSize = cdView.getUint32(pos + 20, true);
     const uncompSize = cdView.getUint32(pos + 24, true);
@@ -549,8 +638,11 @@ export async function readZipDirectory(file) {
     const localHeaderOffset = cdView.getUint32(pos + 42, true);
     const name = decoder.decode(cdBuf.subarray(pos + 46, pos + 46 + nameLen));
     pos += 46 + nameLen + extraLen + commentLen;
-    if (!name) continue;
+    if (!name || isJunkPath(name)) continue;
     const dir = name.endsWith('/');
+    if (!dir && (flags & 1) && /\.(txt|json|html?|xml)$/i.test(name)) {
+      throw new Error('This .zip archive is password-protected. Export without a password and try again.');
+    }
 
     const getDataRange = async () => {
       const hdr = new Uint8Array(await file.slice(localHeaderOffset, localHeaderOffset + 30).arrayBuffer());
@@ -793,22 +885,24 @@ export async function sniffFileKind(file) {
   const name = String(file?.name || 'file');
   const ext = normalizeUploadExt(name);
   const mime = String(file?.type || '').toLowerCase();
-  if (ext === 'zip') return 'zip';
-  if (ext === 'json') return 'json';
-  if (ext === 'html' || ext === 'htm') return 'html';
 
-  // Sniff magic bytes & header content for extensionless, renamed, or .txt-wrapped exports (common on Android Brave/Files/Drive)
+  // Sniff magic bytes FIRST so renamed zips (.json/.html/.txt/.bin) always work!
   if (typeof file?.slice === 'function') {
-    const buf = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    const buf = new Uint8Array(await file.slice(0, 16384).arrayBuffer());
     if (isPkZipMagic(buf)) return 'zip';
+    if (ext === 'zip') return 'zip';
+    if (ext === 'json') return 'json';
+    if (ext === 'html' || ext === 'htm') return 'html';
+    if (ext === 'xml') return 'xml';
     if (ext === 'txt' || ext === 'text' || ext === 'log' || ext === 'md') {
       if (buf.length && (hasUtf16Bom(buf) || !buf.includes(0x00))) {
         const encoding = buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe ? 'utf-16le'
           : buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
         const head = new TextDecoder(encoding).decode(buf).replace(/^\uFEFF/, '').trimStart();
-        if ((head.startsWith('{') || head.startsWith('[')) && /"(?:messages|participants|timestamp_ms|Created|From|Media Type)"/.test(head)) {
+        if ((head.startsWith('{') || head.startsWith('[')) && /"(?:messages|participants|timestamp_ms|Created|From|Media Type|chats|senderName|author)"/.test(head)) {
           return 'json';
         }
+        if (/^<\?xml\b|^<smses\b/i.test(head)) return 'xml';
       }
       return 'txt';
     }
@@ -819,7 +913,8 @@ export async function sniffFileKind(file) {
         : buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff ? 'utf-16be' : 'utf-8';
       const head = new TextDecoder(encoding).decode(buf).replace(/^\uFEFF/, '').trimStart();
       if (head.startsWith('{') || head.startsWith('[')) return 'json';
-      if (/^<!doctype\s+html|^<html\b|const\s+DAYS\s*=|_a6-[hpo]|class="[^"]*\bpam\b/i.test(head)) return 'html';
+      if (/^<\?xml\b|^<smses\b/i.test(head)) return 'xml';
+      if (/^<!doctype\s+html|^<html\b|id="afterglow-data"|const\s+DAYS\s*=|_a6-[hpo]|class="[^"]*\bpam\b/i.test(head)) return 'html';
       if (head.split(/\r?\n/).some((line) => {
         const clean = line.replace(WA_BIDI_RE, '');
         return WA_IOS_RE.test(clean) || WA_AND_RE.test(clean);
@@ -827,6 +922,10 @@ export async function sniffFileKind(file) {
       if (mime.startsWith('text/plain')) return 'txt';
     }
   }
+  if (ext === 'zip') return 'zip';
+  if (ext === 'json') return 'json';
+  if (ext === 'html' || ext === 'htm') return 'html';
+  if (ext === 'xml') return 'xml';
   if (ext === 'txt' || ext === 'text' || ext === 'log' || ext === 'md') return 'txt';
   if (mime === 'application/zip' || mime === 'application/x-zip-compressed') return 'zip';
   if (mime === 'application/json') return 'json';
@@ -867,9 +966,9 @@ export async function validateUploadFile(file, { allowLargeTxt = false, allowLar
   }
 }
 
-export async function parseUploadedFiles(fileList, JSZipLib) {
-  const files = Array.from(fileList || []);
-  if (!files.length) throw new Error('Select a WhatsApp or Instagram export file.');
+export async function parseUploadedFiles(fileList, JSZipLib, _depth = 0) {
+  const files = Array.from(fileList || []).filter((f) => f && !isJunkPath(f.name));
+  if (!files.length) throw new Error('Select a WhatsApp, Instagram, Snapchat, or Telegram chat export file.');
   const classified = await Promise.all(files.map(async (f) => ({ file: f, kind: await sniffFileKind(f) })));
   for (const { file, kind } of classified) {
     if (kind === 'unsupported-binary' && typeof file.slice === 'function') {
@@ -880,7 +979,7 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
     await validateUploadFile(file, {
       allowLargeTxt: true,
       allowLargeZip: typeof file.slice === 'function',
-      kindHint: kind === 'zip' || kind === 'txt' || kind === 'json' || kind === 'html' ? kind : null,
+      kindHint: kind === 'zip' || kind === 'txt' || kind === 'json' || kind === 'html' || kind === 'xml' ? kind : null,
     });
   }
 
@@ -889,15 +988,26 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   if (zipFile) {
     const useStreamingZip = typeof zipFile.slice === 'function' && (zipFile.size > MAX_UPLOAD_BYTES || !JSZipLib);
     if (!useStreamingZip && !JSZipLib) throw new Error('JSZip is required to read .zip archives.');
-    const zip = useStreamingZip ? await readZipDirectory(zipFile) : await JSZipLib.loadAsync(zipFile);
-    const zipNames = Object.keys(zip.files || {});
+    let zip;
+    if (useStreamingZip) {
+      zip = await readZipDirectory(zipFile);
+    } else {
+      try {
+        zip = await JSZipLib.loadAsync(zipFile);
+      } catch (e) {
+        if (typeof zipFile.slice === 'function') zip = await readZipDirectory(zipFile);
+        else throw e;
+      }
+    }
+    const zipNames = Object.keys(zip.files || {}).filter((p) => !isJunkPath(p));
     if (zipNames.length > MAX_ZIP_ENTRIES) {
       throw new Error(`Archive contains too many files (${zipNames.length} > ${MAX_ZIP_ENTRIES}). Export without media.`);
     }
     let declaredBytes = 0;
-    const isChatTextEntry = (p) => /\.(json|txt|html?)$/i.test(p);
+    const isChatTextEntry = (p) => /\.(json|txt|html?|xml)$/i.test(p);
     for (const p of zipNames) {
-      if (zip.streaming && !isChatTextEntry(p)) continue;
+      // Never count embedded photos/videos against the text-expansion zip-bomb limit!
+      if (!isChatTextEntry(p)) continue;
       const sz = Number(zip.files[p]?._data?.uncompressedSize || 0);
       if (sz > 0) declaredBytes += sz;
       if (declaredBytes > MAX_ZIP_UNCOMPRESSED_BYTES) {
@@ -949,7 +1059,7 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
       return { source: 'instagram-multi', zipThreads, messages: [], selectThread: loadThread, mediaIndex: createLazyMediaIndex() };
     }
 
-    const chatJsonEntry = Object.keys(zip.files).find((p) => /(?:chat_history|result)\.json$/i.test(p) && !zip.files[p].dir);
+    const chatJsonEntry = zipNames.find((p) => /(?:chat_history|snap_history|result|messages?)(?:_\d+)?\.json$/i.test(p) && !/ai_conversations/i.test(p) && !zip.files[p].dir);
     if (chatJsonEntry) {
       const data = parseJsonText(await zip.files[chatJsonEntry].async('string'));
       const auto = parseAutoJson(data);
@@ -958,7 +1068,15 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
       }
     }
 
-    const txtEntry = Object.keys(zip.files).find((p) => p.toLowerCase().endsWith('.txt') && !zip.files[p].dir);
+    const txtCandidates = zipNames.filter((p) => p.toLowerCase().endsWith('.txt') && !zip.files[p].dir);
+    const WA_TXT_RE = /(?:^|\/)(?:_chat|(?:whatsapp[\s_-]*chat|chat[\s_-]*(?:de|do|di|avec)[\s_-]*whatsapp|whatsapp[\s_-]*sohbeti|conversa[\s_-]*do[\s_-]*whatsapp).*)\.txt$/i;
+    txtCandidates.sort((a, b) => {
+      const ap = WA_TXT_RE.test(a) ? 1 : 0;
+      const bp = WA_TXT_RE.test(b) ? 1 : 0;
+      if (ap !== bp) return bp - ap;
+      return (zip.files[b]?._data?.uncompressedSize || 0) - (zip.files[a]?._data?.uncompressedSize || 0);
+    });
+    const txtEntry = txtCandidates[0];
     if (txtEntry) {
       const waDir = txtEntry.includes('/') ? txtEntry.slice(0, txtEntry.lastIndexOf('/')) : '';
       const entry = zip.files[txtEntry];
@@ -980,6 +1098,23 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
         zipTxtEntry: parsedWa.dateAmbiguity.ambiguous ? entry : null,
         mediaIndex: createLazyMediaIndex(zip.files, waDir),
       };
+    }
+
+    const xmlEntry = zipNames.find((p) => /\.xml$/i.test(p) && !zip.files[p].dir);
+    if (xmlEntry) {
+      const smsMsgs = parseSmsXml(await zip.files[xmlEntry].async('string'));
+      if (smsMsgs.length) return { source: 'sms', messages: smsMsgs, mediaIndex: createLazyMediaIndex() };
+    }
+
+    // Handle nested .zip archives (e.g., WhatsApp .zip re-zipped by Google Drive, iCloud, or email)
+    if (_depth < 2) {
+      const innerZipPath = zipNames.find((p) => p.toLowerCase().endsWith('.zip') && !zip.files[p].dir);
+      if (innerZipPath) {
+        const blob = await zip.files[innerZipPath].async('blob');
+        const baseName = innerZipPath.split('/').pop() || 'nested.zip';
+        const innerFile = new File([blob], baseName, { type: 'application/zip' });
+        return parseUploadedFiles([innerFile], JSZipLib, _depth + 1);
+      }
     }
 
     const htmlMsgEntries = zipNames.filter((p) => /message_\d+\.html?$/i.test(p) && !zip.files[p].dir).sort();
@@ -1035,6 +1170,12 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
     return { source: auto.source, messages: auto.messages, mediaIndex: createLazyMediaIndex() };
   }
 
+  const xmlFile = classified.find((c) => c.kind === 'xml')?.file;
+  if (xmlFile) {
+    const smsMsgs = parseSmsXml(await xmlFile.text());
+    if (smsMsgs.length) return { source: 'sms', messages: smsMsgs, mediaIndex: createLazyMediaIndex() };
+  }
+
   const txtFile = classified.find((c) => c.kind === 'txt')?.file;
   if (txtFile) {
     const parsedWa = typeof txtFile.stream === 'function'
@@ -1068,10 +1209,17 @@ export async function parseUploadedFiles(fileList, JSZipLib) {
   }
 
   const sampleName = String(files[0]?.name || 'that file');
-  throw new Error(`We couldn't recognise "${sampleName}". Upload a WhatsApp .zip/.txt, Instagram/Snapchat/Telegram .json/.zip, or an Afterglow .html export.`);
+  throw new Error(`We couldn't recognise "${sampleName}". Upload a WhatsApp .zip/.txt, Instagram/Snapchat/Telegram/Discord .json/.zip, SMS .xml, or an Afterglow .html export.`);
 }
 
 export function parseAfterglowHtml(html) {
+  const jsonMatch = /<script[^>]*id="afterglow-data"[^>]*type="application\/json"[^>]*>([\s\S]*?)<\/script>/i.exec(html);
+  if (jsonMatch) {
+    try {
+      const data = JSON.parse(jsonMatch[1]);
+      if (data?.days?.length) return data;
+    } catch {}
+  }
   const daysMatch = /const\s+DAYS\s*=\s*(\[[\s\S]*?\]);\s*\nconst\s+STORY\s*=/.exec(html);
   const storyMatch = /const\s+STORY\s*=\s*(\{[\s\S]*?\});/.exec(html);
   if (!daysMatch || !storyMatch) return null;
@@ -1440,7 +1588,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
   if (typeof globalThis.Worker !== 'function') return fallback();
   return new Promise((resolve, reject) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=253', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=259', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
@@ -1450,7 +1598,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
         }
         w.terminate();
         if (e.data?.ok && e.data?.result) resolve(e.data.result);
-        else fallback().then(resolve, reject);
+        else reject(new Error(e.data?.error || 'Could not read that chat file.'));
       };
       w.onerror = () => {
         w.terminate();

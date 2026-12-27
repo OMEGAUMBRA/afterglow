@@ -18,7 +18,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=253';
+} from './parser.js?v=259';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=183';
 import {
   generateAfterglowAI,
@@ -1588,7 +1588,7 @@ async function handleFiles(fileList) {
         window.__afterglowIntro?.hideProcessing?.();
       }
     } else {
-      state.parsed = await parseUploadedFiles(fileList, globalThis.JSZip);
+      state.parsed = await parseUploadedFiles(files, globalThis.JSZip);
     }
     if (state.parsed.importedSkeleton) {
       state.skeleton = hydrateArchive(state.parsed.importedSkeleton);
@@ -3177,7 +3177,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
             <button type="button" class="btn-secondary" id="btn-sample">Try sample chat</button>
             ${state.savedArchive?.skeleton ? `<button type="button" class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d)</button>` : ''}
           </div>
-          <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm,application/zip,application/x-zip-compressed,text/plain,application/json,text/html" />
+          <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.text,.log,.md,.json,.html,.htm,.xml,.csv,application/zip,application/x-zip,application/x-zip-compressed,application/octet-stream,text/plain,application/json,text/html,text/xml,application/xml" />
           ${state.uploadError ? `<div class="upload-error-banner" id="upload-error-banner" role="alert">
             <div class="upload-error-body">
               <strong class="upload-error-title">Couldn’t open that file</strong>
@@ -3440,11 +3440,15 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     document.getElementById('export-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('btn-choose')?.addEventListener('click', (e) => { e.stopPropagation(); fi?.click(); });
+  document.getElementById('upload-error-banner')?.addEventListener('click', (e) => e.stopPropagation());
   dz?.addEventListener('click', () => fi?.click());
+  dz?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fi?.click(); }
+  });
   if (fi) fi.onchange = (e) => { handleFiles(e.target.files); e.target.value = ''; };
   if (dz) {
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
-    dz.ondragleave = () => dz.classList.remove('drag');
+    dz.ondragleave = (e) => { if (!dz.contains(e.relatedTarget)) dz.classList.remove('drag'); };
     dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove('drag'); handleFiles(e.dataTransfer.files); };
   }
   document.getElementById('url-form')?.addEventListener('submit', async (e) => {
@@ -3465,10 +3469,9 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         state.threadSearch = '';
       } else {
         if (!state.parsed.messages.length) throw new Error('No messages detected at that link.');
+        if (state.parsed.dateAmbiguity?.ambiguous) { render(); return; }
         state.participants = detectParticipants(state.parsed.messages);
-        if (state.participants.length <= 2) {
-          finalizeSkeleton(state.participants[0]?.name || 'You', state.participants[1]?.name || 'Partner');
-        }
+        startSetupWizard();
       }
     } catch (err) {
       state.uploadError = { message: err?.message || 'Could not load that link.' };
