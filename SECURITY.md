@@ -16,7 +16,7 @@ Include:
 - **Subresource Integrity (SRI)**: Third-party runtime scripts (JSZip) carry a verified `sha384` integrity hash and `crossorigin="anonymous"`.
 - **Upload & Archive Guards**: Magic-byte validation, 120 MB compressed limit, 5,000-entry zip-bomb limit, 150 MB uncompressed limit, and HTTPS-only remote link fetching with timeout and size caps.
 - **Portable HTML Escaping**: `exportPortableHtml` HTML-escapes all user-derived content and embeds a locked-down CSP (`default-src 'none'`).
-- **Cloudflare Worker Hardening**: Restricted `ALLOWED_ORIGINS`, JSON content-type & 96 KB body cap, upstream timeouts, prompt-injection system instruction guard, per-email/per-IP OTP rate limits, security response headers (`nosniff`, `DENY`, `no-referrer`, `no-store`), and generic client error responses.
+- **Cloudflare Worker Hardening**: Restricted `ALLOWED_ORIGINS`, JSON content-type & 192 KB body cap, upstream timeouts, prompt-injection system instruction guard, per-email/per-IP OTP rate limits, security response headers (`nosniff`, `DENY`, `no-referrer`, `no-store`), and generic client error responses.
 - **Automated Security Check**: Run `npm run security` (`scripts/security-audit.mjs`) locally to verify CSP/SRI/sink/secret hygiene alongside `npm test`.
 
 ## Known Hosting Limits (Honest Threat Model)

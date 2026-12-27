@@ -6,8 +6,9 @@
 const ipHits = new Map();
 const MAX_IP_HITS_ENTRIES = 5000;
 
-const MAX_BODY_BYTES = 96 * 1024;
-const MAX_PROMPT_CHARS = 48000;
+const MAX_BODY_BYTES = 192 * 1024;
+const MAX_PROMPT_CHARS = 96000;
+const GROQ_MAX_PROMPT_CHARS = 22000;
 const UPSTREAM_TIMEOUT_MS = 28000;
 const DEFAULT_DAILY_LIMIT = 80;
 const OTP_EMAIL_DAILY_LIMIT = 5;
@@ -17,6 +18,10 @@ const DEFAULT_TEMPERATURE = 0.55;
 const MIN_OUTPUT_TOKENS = 1024;
 const MAX_OUTPUT_TOKENS = 8192;
 const DEFAULT_GEMINI_FALLBACKS = ['gemini-3.1-flash-lite'];
+const DEFAULT_GEMINI_DEEP_MODELS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const DEFAULT_GROQ_DEEP_MODEL = 'openai/gpt-oss-120b';
+const DEFAULT_GROQ_FAST_MODEL = 'qwen/qwen3.8-27b';
+const DEFAULT_OPENROUTER_MODEL = 'openrouter/free';
 const RETRYABLE_UPSTREAM = new Set([429, 500, 502, 503, 504]);
 const GEMINI_SAFETY_SETTINGS = [
   { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
@@ -82,13 +87,20 @@ function makeProviderError(message, status, reason = '') {
   return err;
 }
 
-function getGeminiModelChain(env) {
-  const primary = String(env?.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+function getGeminiModelChain(env, tier = 'fast') {
+  const fastPrimary = String(env?.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
   const extraRaw = env?.GEMINI_FALLBACK_MODELS;
-  const extras = typeof extraRaw === 'string'
+  const fastExtras = typeof extraRaw === 'string'
     ? extraRaw.split(',').map((s) => s.trim()).filter(Boolean)
     : DEFAULT_GEMINI_FALLBACKS;
-  return [...new Set([primary, ...extras].filter(Boolean))];
+  if (tier === 'deep') {
+    const deepRaw = env?.GEMINI_DEEP_MODELS;
+    const deepList = typeof deepRaw === 'string' && deepRaw.trim()
+      ? deepRaw.split(',').map((s) => s.trim()).filter(Boolean)
+      : DEFAULT_GEMINI_DEEP_MODELS;
+    return [...new Set([...deepList, fastPrimary, ...fastExtras].filter(Boolean))];
+  }
+  return [...new Set([fastPrimary, ...fastExtras].filter(Boolean))];
 }
 
 function sleep(ms) {
@@ -140,8 +152,8 @@ async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutput
   return { text, provider: 'gemini', model };
 }
 
-async function callGeminiChain(prompt, env, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
-  const models = getGeminiModelChain(env);
+async function callGeminiChain(prompt, env, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast') {
+  const models = getGeminiModelChain(env, tier);
   let lastErr = null;
   let sawRateLimit = false;
   for (let i = 0; i < models.length; i++) {
@@ -204,7 +216,7 @@ async function callOpenAICompat(url, apiKey, model, prompt, provider, maxOutputT
   const data = await res.json();
   const text = data?.choices?.[0]?.message?.content;
   if (!text) throw makeProviderError(`${provider} empty response`, 502);
-  return { text, provider };
+  return { text, provider, model };
 }
 
 function isValidEmail(email) {
@@ -421,6 +433,7 @@ export default {
 
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
     const jsonMode = body?.jsonMode === true;
+    const tier = body?.tier === 'deep' ? 'deep' : 'fast';
     const maxOutputTokens = body?.maxOutputTokens !== undefined ? clampOutputTokens(body.maxOutputTokens) : MAX_OUTPUT_TOKENS;
     if (!prompt || prompt.length > MAX_PROMPT_CHARS) {
       return Response.json({ error: `Prompt must be 1–${MAX_PROMPT_CHARS} chars`, code: 'INVALID_PROMPT', retryable: false }, { status: 400, headers });
@@ -432,7 +445,7 @@ export default {
     let lastReason = '';
     if (env.GEMINI_API_KEY) {
       try {
-        const out = await callGeminiChain(prompt, env, jsonMode, maxOutputTokens);
+        const out = await callGeminiChain(prompt, env, jsonMode, maxOutputTokens, tier);
         return Response.json(out, { headers });
       } catch (e) {
         if (e?.status === 429 || e?.sawRateLimit) sawRateLimit = true;
@@ -441,12 +454,16 @@ export default {
         console.warn('Provider error:', e.message);
       }
     }
-    if (env.GROQ_API_KEY) {
+    // Skip Groq on oversized prompts to stay under its 8,000 TPM free-tier cap.
+    if (env.GROQ_API_KEY && prompt.length <= GROQ_MAX_PROMPT_CHARS) {
+      const groqModel = tier === 'deep'
+        ? (env.GROQ_MODEL || DEFAULT_GROQ_DEEP_MODEL)
+        : (env.GROQ_FAST_MODEL || DEFAULT_GROQ_FAST_MODEL);
       try {
         const out = await callOpenAICompat(
           'https://api.groq.com/openai/v1/chat/completions',
           env.GROQ_API_KEY,
-          env.GROQ_MODEL || 'llama-3.3-70b-versatile',
+          groqModel,
           prompt,
           'groq',
           maxOutputTokens,
@@ -463,7 +480,7 @@ export default {
         const out = await callOpenAICompat(
           'https://openrouter.ai/api/v1/chat/completions',
           env.OPENROUTER_API_KEY,
-          env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free',
+          env.OPENROUTER_MODEL || DEFAULT_OPENROUTER_MODEL,
           prompt,
           'openrouter',
           maxOutputTokens,

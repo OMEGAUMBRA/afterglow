@@ -11,9 +11,9 @@ Afterglow parses and stores exported WhatsApp, Instagram, Telegram, and Snapchat
 
 ## 2. Automated Readings, Upstream Providers & API Keys
 - **Default routing (`auto`):** After parsing locally, Afterglow automatically sends **selected excerpts/summaries** (never your full raw export) over HTTPS to `afterglow-ai-worker.afterglow-web.workers.dev` (Cloudflare Worker, `Cache-Control: no-store`, CORS locked to `https://omegaumbra.github.io`, basic `[observability]` request logging enabled without logging chat prompts), which routes requests to upstream providers:
-  - **Google Gemini** (`gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`)
-  - **Groq** (`llama-3.3-70b-versatile`) — optional fallback if configured
-  - **OpenRouter** (`meta-llama/llama-3.3-70b-instruct:free`) — optional fallback if configured
+  - **Google Gemini** (`gemini-4-hydrogen` / `gemini-3.8-flash` / `gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`)
+  - **Groq** (`openai/gpt-oss-120b` / `qwen/qwen3.8-27b`) — optional fallback if configured (compact prompts only)
+  - **OpenRouter** (`openrouter/free`) — optional fallback if configured
   - Note: free-tier provider terms (including Google Gemini's free tier) may allow the provider to use submitted prompts to improve its models. These providers operate outside your device (cross-border processing).
 - **Optional email delivery (when enabled):** If you request a report by email, your email address and report summary fields (headline, relationship label, verdict, summary, themes) are transmitted over HTTPS through the Worker to **Resend** (`api.resend.com`).
 - **CDN requests:** Loading Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), JSZip (`cdn.jsdelivr.net`), animated/3D emoji assets, or optional on-device WebLLM weights (`esm.run` / `huggingface.co`) exposes your IP address to those CDNs under their own privacy policies.

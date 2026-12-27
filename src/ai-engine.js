@@ -233,10 +233,11 @@ export function validateWorkerUrl(rawUrl) {
   return parsed.toString();
 }
 
-async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
+async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast') {
   const safeUrl = validateWorkerUrl(workerUrl);
   const payload = { prompt, maxOutputTokens: clampOutputTokens(maxOutputTokens) };
   if (jsonMode) payload.jsonMode = true;
+  if (tier === 'deep') payload.tier = 'deep';
   const res = await fetchWithRetry(safeUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -381,11 +382,11 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
   };
 }
 
-export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS } = {}) {
+export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast' } = {}) {
   if (engine === 'local' || engine === 'none') {
     throw new Error('Offline mode is active. Switch settings to finish the full reading.');
   }
-  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens);
+  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier);
   if (engine === 'gemini') return callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens);
   if (engine === 'puter') return callPuter(prompt);
   if (engine === 'nano') return callChromeNano(prompt);
@@ -393,7 +394,7 @@ export async function runPrompt(prompt, { engine = 'local', workerUrl = '', gemi
   // Auto cascade (zero-login): Worker -> Local Gemini Key -> Chrome Nano (never forces Puter signup)
   const errs = [];
   if (workerUrl) {
-    try { return await callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
+    try { return await callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
   }
   if (geminiKey) {
     try { return await callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
@@ -862,6 +863,7 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     signal,
     jsonMode: true,
     maxOutputTokens: 3600,
+    tier: 'deep',
   });
   return amplifyVerdict(extractJson(raw), messages);
 }
@@ -1311,6 +1313,151 @@ function detectSideCharactersAndMotifs(pool, excludedNames = new Set()) {
     .slice(0, 14);
 }
 
+const DETECTIVE_BLOCK_RE = /\b(?:block(?:ed|ing|s)?|unblock(?:ed|ing|s)?|mute[ds]?|restrict(?:ed)?|removed me|unfollow(?:ed)?)\b/i;
+const DETECTIVE_SWITCH_RE = /(?:\B@[a-z0-9_.]{3,28}\b|\b(?:alt\s*acc(?:ount)?|second\s*acc(?:ount)?|main\s*acc(?:ount)?|other\s*acc(?:ount)?|new\s*number|switch(?:ed|ing)?\s+to|text\s+me\s+on|dm\s+me\s+on|snapchat|whatsapp|telegram|discord)\b)/i;
+const DETECTIVE_ULTIMATUM_RE = /\b(?:block\s+me|burden|hate\s+me|hate\s+myself|leave\s+me|forget\s+me|done\s+with\s+(?:this|you|u|me)|last\s+time|never\s+again|tired\s+of|don'?t\s+care\s+anymore|ruin(?:ed|ing)?|my\s+fault|i'?m\s+the\s+problem|kill\s+myself|end\s+it|no\s+point|throw\s+me\s+away)\b/i;
+const DETECTIVE_TOOL_RE = /\b(?:chatgpt|chat\s*gpt|\bgpt\b|gemini|claude|screenshot(?:s|ted)?|screen\s*record(?:ed|ing)?|\bss\b|therapist|therapy|reddit|quora|google[ds]?)\b/i;
+const DETECTIVE_BOUNDARY_RE = /\b(?:too\s+strong|need\s+(?:space|time|a\s+break)|give\s+me\s+space|slow\s+down|uncomfortable|not\s+ready|can'?t\s+do\s+this|leave\s+me\s+alone|please\s+stop|stop\s+saying|heart\s+heavy|hurts?\s+me|overwhelm(?:ed|ing)?|boundaries|boundary|don'?t\s+want\s+to\s+hurt\s+you)\b/i;
+const DETECTIVE_REACTION_RE = /\b(?:burden|block\s+me|sorry|hate\s+myself|my\s+fault|leave|die|fine\.?|whatever|dramatic|overreact(?:ing)?|crazy|pagal|always\s+like\s+this|never\s+enough|throw\s+me\s+away|unloveable|ruin)\b/i;
+const DETECTIVE_FILLER_PHRASE_RE = /^(?:good\s+(?:morning|night|evening|afternoon)|how\s+are\s+you|what\s+are\s+you\s+doing|where\s+are\s+you|ok+\s+ok+|haan+\s+haan+|yes+\s+yes+|no+\s+no+|i\s+don'?t\s+know|wait\s+a\s+sec|on\s+my\s+way|call\s+me|talk\s+later|see\s+you|thank\s+you|take\s+care)$/i;
+
+export function buildPatternDetectiveSheet(pool, youName = 'You', partnerName = 'Partner') {
+  const blockEvents = [];
+  const blockBySpeaker = { you: 0, partner: 0 };
+  const switchEvents = [];
+  const handleCounts = new Map();
+  const ultimatumEvents = [];
+  const ultimatumBySpeaker = { you: 0, partner: 0 };
+  const toolEvents = [];
+  const boundaryFlips = [];
+  const capsSpikes = { you: 0, partner: 0 };
+  const phraseStats = new Map();
+  let lastBoundary = null;
+
+  const cleanQuote = (t, max = 110) => String(t || '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const whoKey = (sender) => (sender === youName ? 'you' : (sender === partnerName ? 'partner' : 'other'));
+  const pushSample = (arr, item, limit = 4) => {
+    if (arr.length >= limit) return;
+    if (arr.some((x) => x.date === item.date && x.quote === item.quote)) return;
+    arr.push(item);
+  };
+
+  for (let i = 0; i < (pool || []).length; i++) {
+    const m = pool[i];
+    const raw = String(m?.text || '').trim();
+    if (!raw || m?.isMediaOnly) continue;
+    const sender = String(m?.sender || '');
+    const date = String(m?.date || '');
+    const side = whoKey(sender);
+
+    if (DETECTIVE_BLOCK_RE.test(raw)) {
+      if (side === 'you' || side === 'partner') blockBySpeaker[side]++;
+      pushSample(blockEvents, { date, sender, quote: cleanQuote(raw) }, 4);
+    }
+
+    if (DETECTIVE_SWITCH_RE.test(raw)) {
+      const handles = raw.match(/\B@[a-z0-9_.]{3,28}\b/gi) || [];
+      for (const h of handles) {
+        const key = h.toLowerCase();
+        handleCounts.set(key, (handleCounts.get(key) || 0) + 1);
+      }
+      pushSample(switchEvents, { date, sender, quote: cleanQuote(raw) }, 4);
+    }
+
+    if (DETECTIVE_ULTIMATUM_RE.test(raw)) {
+      if (side === 'you' || side === 'partner') ultimatumBySpeaker[side]++;
+      pushSample(ultimatumEvents, { date, sender, quote: cleanQuote(raw) }, 4);
+    }
+
+    if (DETECTIVE_TOOL_RE.test(raw)) {
+      pushSample(toolEvents, { date, sender, quote: cleanQuote(raw) }, 3);
+    }
+
+    // Track ALL-CAPS shouting bursts (ignores short acronyms like "OK"/"LOL")
+    const letters = raw.replace(/[^a-zA-Z]/g, '');
+    if (letters.length >= 10 && raw.includes(' ') && letters === letters.toUpperCase()) {
+      if (side === 'you' || side === 'partner') capsSpikes[side]++;
+    }
+
+    // Track boundary -> immediate reaction reversal within next 6 messages
+    if (lastBoundary && i - lastBoundary.idx <= 6 && side !== 'other' && side !== lastBoundary.side && DETECTIVE_REACTION_RE.test(raw)) {
+      pushSample(boundaryFlips, {
+        date: lastBoundary.date || date,
+        fromSender: lastBoundary.sender,
+        boundary: lastBoundary.quote,
+        replySender: sender,
+        reply: cleanQuote(raw),
+      }, 4);
+      lastBoundary = null;
+    } else if (side !== 'other' && raw.length >= 12 && DETECTIVE_BOUNDARY_RE.test(raw)) {
+      lastBoundary = { idx: i, date, sender, side, quote: cleanQuote(raw, 95) };
+    }
+
+    // Repeated dramatic/distinct short phrases (2-6 words) across >=2 separate days
+    const norm = raw.toLowerCase().replace(/[^a-z0-9\s']/g, ' ').replace(/\s+/g, ' ').trim();
+    const wc = norm ? norm.split(' ').length : 0;
+    if (wc >= 2 && wc <= 6 && norm.length >= 8 && norm.length <= 48 && !DETECTIVE_FILLER_PHRASE_RE.test(norm)) {
+      const k = `${side}|${norm}`;
+      let st = phraseStats.get(k);
+      if (!st) {
+        if (phraseStats.size >= 12000) continue; // cap memory on huge archives
+        st = { sender, phrase: cleanQuote(raw, 52), count: 0, days: new Set() };
+        phraseStats.set(k, st);
+      }
+      st.count++;
+      if (date) st.days.add(date);
+    }
+  }
+
+  const repeatedPhrases = [...phraseStats.values()]
+    .filter((s) => s.count >= 3 && s.days.size >= 2)
+    .sort((a, b) => (b.days.size * 2 + b.count) - (a.days.size * 2 + a.count))
+    .slice(0, 6);
+
+  const totalBlocks = blockBySpeaker.you + blockBySpeaker.partner;
+  const totalUltimatums = ultimatumBySpeaker.you + ultimatumBySpeaker.partner;
+  const topHandles = [...handleCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([h, c]) => `${h} (${c}x)`);
+
+  const lines = [];
+  if (totalBlocks > 0) {
+    lines.push(`- Block/unblock/mute mentions: ${totalBlocks}x (${youName}: ${blockBySpeaker.you}, ${partnerName}: ${blockBySpeaker.partner}) — ${blockEvents.slice(0, 3).map((e) => `[${e.date}] ${e.sender}: "${e.quote}"`).join(' | ')}`);
+  }
+  if (switchEvents.length || topHandles.length) {
+    lines.push(`- Account/handle/platform switches:${topHandles.length ? ` handles ${topHandles.join(', ')};` : ''} ${switchEvents.slice(0, 3).map((e) => `[${e.date}] ${e.sender}: "${e.quote}"`).join(' | ')}`);
+  }
+  if (totalUltimatums > 0) {
+    lines.push(`- Self-blame / dramatic ultimatum phrases: ${totalUltimatums}x (${youName}: ${ultimatumBySpeaker.you}, ${partnerName}: ${ultimatumBySpeaker.partner}) — ${ultimatumEvents.slice(0, 3).map((e) => `[${e.date}] ${e.sender}: "${e.quote}"`).join(' | ')}`);
+  }
+  if (boundaryFlips.length) {
+    lines.push(`- Boundary -> immediate reaction loops (${boundaryFlips.length} caught): ${boundaryFlips.slice(0, 3).map((b) => `[${b.date}] ${b.fromSender}: "${b.boundary}" -> ${b.replySender}: "${b.reply}"`).join(' | ')}`);
+  }
+  if (toolEvents.length) {
+    lines.push(`- Outside tools / screenshots cited: ${toolEvents.map((e) => `[${e.date}] ${e.sender}: "${e.quote}"`).join(' | ')}`);
+  }
+  if (capsSpikes.you + capsSpikes.partner >= 3) {
+    lines.push(`- ALL-CAPS shouting bursts: ${youName} ${capsSpikes.you}x, ${partnerName} ${capsSpikes.partner}x`);
+  }
+  if (repeatedPhrases.length) {
+    lines.push(`- Recurring short phrases across multiple days: ${repeatedPhrases.map((p) => `${p.sender} "${p.phrase}" (${p.count}x / ${p.days.size}d)`).join(' · ')}`);
+  }
+
+  return {
+    text: lines.length
+      ? `FULL-ARCHIVE PATTERN DETECTIVE SHEET (scanned across 100% of ${pool.length.toLocaleString()} usable messages — weave real receipts naturally, never dump raw counts like a spreadsheet!):\n${lines.join('\n')}`.slice(0, 1800)
+      : '',
+    counts: {
+      blocks: totalBlocks,
+      ultimatums: totalUltimatums,
+      switches: switchEvents.length,
+      boundaryFlips: boundaryFlips.length,
+      tools: toolEvents.length,
+      capsYou: capsSpikes.you,
+      capsPartner: capsSpikes.partner,
+    },
+    repeatedPhrases,
+  };
+}
+
 function buildEditorialDossier(messages, pool, days, meta) {
   const youName = meta?.youName || 'You';
   const partnerName = meta?.partnerName || 'Partner';
@@ -1359,6 +1506,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
   // Cast, pronouns (English + Hinglish grammar!) & side characters with relationship snippets
   const pronounClues = inferPronounClues(pool, youName, partnerName);
   const sideChars = detectSideCharactersAndMotifs(pool, new Set([youName, partnerName, youName.split(/\s+/)[0], partnerName.split(/\s+/)[0]]));
+  const patternSheet = buildPatternDetectiveSheet(pool, youName, partnerName);
 
   // Sample contiguous multi-turn scenes across the archive for the Architect call
   // Reserve Opening + Latest + Comeback first so the ending of a long chat is never chopped off!
@@ -1403,7 +1551,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     }
   }
 
-  const MAX_WINDOWS_CHARS = 34000;
+  const MAX_WINDOWS_CHARS = 56000;
   const chosenWindows = [...reserved];
   let usedWinChars = chosenWindows.reduce((n, w) => n + w.label.length + w.lines.join('\n').length + 12, 0);
   for (const w of extras) {
@@ -1442,6 +1590,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     peakDays.length ? `- Busiest days: ${peakDays.join(', ')}` : '',
     biggestGap.days >= 2 ? `- Longest silence inside the chat: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
     sideChars.length ? `- Side people / handles mentioned (with clues):\n${sideChars.map((c) => `  * ${c.name} (${c.days}d${c.relHints.length ? `, clues: ${c.relHints.join('/')}` : ''})${c.samples[0] ? ` — "${c.samples[0]}"` : ''}`).join('\n')}` : '',
+    patternSheet.text ? `\n${patternSheet.text}` : '',
     meta?.reportContext ? `- Reader's own note (trust this context!): "${String(meta.reportContext).slice(0, 240)}"` : '',
     pool.length ? `- EXACT OPENING LINES:\n${pool.slice(0, 5).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
     pool.length > 5 ? `- EXACT FINAL LINES:\n${pool.slice(-6).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
@@ -1451,7 +1600,7 @@ function buildEditorialDossier(messages, pool, days, meta) {
     windowsText = pool.slice(0, 80).map((m) => formatMessageLine(m, 165)).join('\n');
   }
 
-  return { dossierHeader, windowsText, pronounClues, sideChars };
+  return { dossierHeader, windowsText, pronounClues, sideChars, patternSheet };
 }
 
 function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000, globalUsedCenters = null } = {}) {
@@ -1692,7 +1841,7 @@ export async function generateEditorialReportAI(
     reportLang: meta?.reportLang || 'auto',
   });
   const quoteExists = buildQuoteVerifier(messages);
-  const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
+  const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS, tier: 'deep' };
 
   // Dedicated Cast & Pronoun Overclock Pass (spot he/she, real names & WHO every side person is!)
   let castBlock = String(resumeFrom?.castBlock || '');
@@ -1884,7 +2033,7 @@ export async function generateEditorialReportAI(
       // Partition the ENTIRE chat chronologically into non-overlapping slices so every chapter owns a fresh stretch!
       const sliceStart = Math.floor((pool.length * i) / Math.max(1, outline.length));
       const sliceEnd = Math.max(sliceStart + 1, Math.floor((pool.length * (i + 1)) / Math.max(1, outline.length)));
-      const sessionEvidence = buildEraSessionDigest(pool, sliceStart, sliceEnd, { maxChars: 28000 });
+      const sessionEvidence = buildEraSessionDigest(pool, sliceStart, sliceEnd, { maxChars: 48000 });
       const chapterPrompt = [
         `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,

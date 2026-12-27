@@ -103,7 +103,7 @@ test('worker blocks disallowed origins, non-JSON, oversized payloads, and sets s
   const tooBig = await worker.fetch(new Request('https://w.example/', {
     method: 'POST',
     headers: { Origin: 'https://omegaumbra.github.io', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ prompt: 'a'.repeat(100000) }),
+    body: JSON.stringify({ prompt: 'a'.repeat(210000) }),
   }), env);
   assert.equal(tooBig.status, 413);
 });
