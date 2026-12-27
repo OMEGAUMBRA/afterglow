@@ -12,12 +12,13 @@ import {
   parseWhatsAppStream,
   zipEntryToStream,
   validateUploadFile,
+  sniffFileKind,
   detectParticipants,
   runWorkerBuild,
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=183';
+} from './parser.js?v=253';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=183';
 import {
   generateAfterglowAI,
@@ -737,6 +738,7 @@ const state = {
   selectedDate: null,
   graphRange: 'all',
   urlBusy: false,
+  uploadError: null,
   engine: defaultEngine,
   workerUrl: localStorage.getItem('ag_worker_url') || DEFAULT_WORKER_URL,
   persistGeminiKey: persistSavedGemini,
@@ -1556,14 +1558,15 @@ async function ensureMessagesLoaded() {
 }
 
 async function handleFiles(fileList) {
+  state.uploadError = null;
   try {
     state.parsed?.mediaIndex?.revokeAll?.();
     const files = Array.from(fileList || []);
-    const hasZip = files.some((f) => f.name.toLowerCase().endsWith('.zip'));
-    const hasJson = files.some((f) => f.name.toLowerCase().endsWith('.json'));
-    const singleTxt = !hasZip && !hasJson ? files.find((f) => f.name.toLowerCase().endsWith('.txt')) : null;
+    if (!files.length) return;
+    const kinds = await Promise.all(files.map((f) => sniffFileKind(f)));
+    const singleTxt = files.length === 1 && kinds[0] === 'txt' ? files[0] : null;
     if (singleTxt && typeof singleTxt.stream === 'function') {
-      await validateUploadFile(singleTxt, { allowLargeTxt: true });
+      await validateUploadFile(singleTxt, { allowLargeTxt: true, kindHint: 'txt' });
       window.__afterglowIntro?.showProcessing?.(0);
       try {
         const parsedWa = await runWorkerParseStream({
@@ -1599,7 +1602,7 @@ async function handleFiles(fileList) {
       render();
       return;
     }
-    if (!state.parsed.messages.length) throw new Error('No messages detected in that export.');
+    if (!state.parsed.messages.length) throw new Error('No messages were detected in that export. Check that it contains real chat lines.');
     if (state.parsed.dateAmbiguity?.ambiguous) {
       render();
       return;
@@ -1607,7 +1610,9 @@ async function handleFiles(fileList) {
     state.participants = detectParticipants(state.parsed.messages);
     startSetupWizard();
   } catch (err) {
-    alert(err.message || 'Could not read that file.');
+    state.uploadError = { message: err?.message || 'Could not read that file. Try a WhatsApp .zip/.txt or Instagram/Snapchat/Telegram .json/.zip export.' };
+    render();
+    document.getElementById('upload-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 }
 
@@ -3169,7 +3174,17 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
             <button type="button" class="btn-secondary" id="btn-sample">Try sample chat</button>
             ${state.savedArchive?.skeleton ? `<button type="button" class="btn-ghost" id="btn-resume">Resume ${esc(state.savedArchive.skeleton.meta.youName)} &amp; ${esc(state.savedArchive.skeleton.meta.partnerName)} (${state.savedArchive.skeleton.meta.dayCount}d)</button>` : ''}
           </div>
-          <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm" />
+          <input type="file" id="file-input" class="hidden" multiple accept=".zip,.txt,.json,.html,.htm,application/zip,application/x-zip-compressed,text/plain,application/json,text/html" />
+          ${state.uploadError ? `<div class="upload-error-banner" id="upload-error-banner" role="alert">
+            <div class="upload-error-body">
+              <strong class="upload-error-title">Couldn’t open that file</strong>
+              <p class="upload-error-msg">${esc(state.uploadError.message)}</p>
+              <div class="upload-error-actions">
+                <button type="button" class="upload-error-link" id="btn-upload-err-guide">How to export</button>
+                <button type="button" class="upload-error-dismiss" id="btn-upload-err-dismiss">Dismiss</button>
+              </div>
+            </div>
+          </div>` : ''}
         </div>
 
         <div class="url-row"${pnRise(0.68, '16px', '0.85s')}>
@@ -3412,9 +3427,18 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     e.stopPropagation();
     popCandyBurst(e.currentTarget);
   });
+  document.getElementById('btn-upload-err-dismiss')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    state.uploadError = null;
+    render();
+  });
+  document.getElementById('btn-upload-err-guide')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.getElementById('export-guide')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
   document.getElementById('btn-choose')?.addEventListener('click', (e) => { e.stopPropagation(); fi?.click(); });
   dz?.addEventListener('click', () => fi?.click());
-  if (fi) fi.onchange = (e) => handleFiles(e.target.files);
+  if (fi) fi.onchange = (e) => { handleFiles(e.target.files); e.target.value = ''; };
   if (dz) {
     dz.ondragover = (e) => { e.preventDefault(); dz.classList.add('drag'); };
     dz.ondragleave = () => dz.classList.remove('drag');
@@ -3425,6 +3449,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     const url = document.getElementById('inp-chat-url')?.value.trim();
     if (!url || state.urlBusy) return;
     state.urlBusy = true;
+    state.uploadError = null;
     render();
     try {
       state.parsed?.mediaIndex?.revokeAll?.();
@@ -3443,10 +3468,13 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         }
       }
     } catch (err) {
-      alert(err.message || 'Could not load that link.');
+      state.uploadError = { message: err?.message || 'Could not load that link.' };
     } finally {
       state.urlBusy = false;
       render();
+      if (state.uploadError) {
+        document.getElementById('upload-error-banner')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
     }
   });
   document.getElementById('btn-resume')?.addEventListener('click', async (e) => {
