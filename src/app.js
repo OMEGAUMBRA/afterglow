@@ -3243,20 +3243,6 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
           </span>
           <div class="preview-visual-wrap">
             <video class="hero-visual" id="hero-preview-img" src="${previewVideoSrc}" poster="${previewPosterSrc}" autoplay loop muted playsinline preload="auto" aria-label="Afterglow live theme preview"></video>
-            <div class="preview-visual-scrim">
-              <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
-                <defs>
-                  <linearGradient id="pvGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stop-color="var(--accent)" stop-opacity="0.4"/>
-                    <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
-                  </linearGradient>
-                </defs>
-                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26L320 52L0 52Z" fill="url(#pvGrad)"/>
-                <path d="M0 38L44 34L86 24L128 32L172 10L214 28L258 18L320 26" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-                <circle cx="172" cy="10" r="6.5" fill="none" stroke="var(--photo-ring)" stroke-width="1.8" opacity="0.9"/>
-                <circle cx="172" cy="10" r="3.8" fill="#FFFFFF"/>
-              </svg>
-            </div>
           </div>
           <div class="preview-head">
             <div>
