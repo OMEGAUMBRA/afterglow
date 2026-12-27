@@ -407,7 +407,7 @@ a { color: var(--accent); }
 .bg-particles span:nth-child(16) { left: 90%; top: 78%; animation-duration: 14s; animation-delay: 1.2s; }
 
 /* Subtle Outer-Margin Editorial Linework Motifs */
-.ambient-stickers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; contain: strict; transform: translate3d(0, 0, 0); }
+.ambient-stickers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; transform: translate3d(0, 0, 0); }
 .amb-stk {
   position: absolute;
   display: inline-flex;
@@ -497,15 +497,34 @@ a { color: var(--accent); }
 .brand { display: inline-flex; align-items: center; gap: 9px; padding: 3px 6px 3px 3px; border-radius: 999px; transition: transform 0.2s ease; }
 .brand:hover { transform: scale(1.03); }
 .brand-mark {
+  position: relative;
+  overflow: hidden;
   width: 34px; height: 34px; border-radius: 11px;
   display: grid; place-items: center;
-  background: linear-gradient(135deg, #1b1024, #2a112d);
-  color: #ff6b9d;
-  border: 1px solid rgba(255, 107, 157, 0.38);
-  box-shadow: 0 0 18px rgba(255, 107, 157, 0.28);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 22%, #14101c) 0%, #0d0a12 100%);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 44%, rgba(255, 255, 255, 0.14));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.16);
   flex-shrink: 0;
 }
-.brand-mark svg { width: 22px; height: 22px; }
+[data-theme="bubblegum"] .brand-mark {
+  background: linear-gradient(145deg, #1d2438 0%, #10131e 100%);
+  color: #c96f98;
+  border-color: rgba(201, 111, 152, 0.44);
+  box-shadow: 0 0 18px rgba(91, 143, 217, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+[data-theme="cafe"] .brand-mark {
+  background: linear-gradient(145deg, #271a16 0%, #120d10 100%);
+  color: #f0a96b;
+  border-color: rgba(240, 169, 107, 0.48);
+  box-shadow: 0 0 18px rgba(240, 169, 107, 0.34), inset 0 1px 0 rgba(246, 217, 168, 0.22);
+}
+.brand-mark svg { position: relative; z-index: 1; width: 22px; height: 22px; }
+.brand-mark .ag-ecg-base { opacity: 0.48; }
+.brand-mark .ag-ecg-live {
+  stroke: #ffffff;
+  filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 5px rgba(255, 255, 255, 0.85));
+}
 .brand-name {
   font-family: 'Bricolage Grotesque', system-ui, sans-serif;
   font-weight: 800;
@@ -1337,7 +1356,9 @@ a { color: var(--accent); }
 }
 button.stat-card:hover { transform: translate3d(0, -2px, 0); border-color: var(--accent); box-shadow: var(--shadow-md); }
 button.stat-card:active { transform: translate3d(0, -1px, 0) scale(0.985); }
-.stat-icon { font-size: 22px; margin-bottom: 8px; display: inline-block; }
+.stat-icon { font-size: 22px; margin-bottom: 8px; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; position: relative; }
+.stat-icon-img { width: 36px; height: 36px; object-fit: contain; display: block; pointer-events: none; position: relative; z-index: 1; }
+.stat-icon-fb { display: inline-block; font-size: 24px; line-height: 1; }
 .stat-val { font-family: 'Space Grotesk', 'Plus Jakarta Sans', system-ui, sans-serif; font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; letter-spacing: -0.025em; line-height: 1.1; color: var(--text); }
 .stat-lbl { font-family: var(--font-body); font-size: 12.5px; font-weight: 500; color: var(--muted); margin-top: 4px; line-height: 1.35; }
 
@@ -7709,17 +7730,44 @@ html[data-theme="cafe"] .ag-rider-glass { color: #f6efe3; }
 }
 
 /* =========================================================================
-   v250 — Pitch-Black Obsidian Scanner Card (ALL themes: anime, bubblegum, cafe)
-   High-contrast dark card with crisp blue/coral scan accents and zero glare
+   v253 — Pitch-Black Obsidian Scanner Card (theme-matched accents & live logos)
+   Keeps deep obsidian background across ALL themes while every accent, beam,
+   ring, speaker bubble, progress bar, pill, and pulse logo follows the theme.
    ========================================================================= */
+html .ag-lens-card.ag-op-card {
+  --op-c1: #ec4899;
+  --op-c2: #60a5fa;
+  --op-c3: #f59e0b;
+  --op-hi: #ffe4f2;
+}
+html[data-theme="anime"] .ag-lens-card.ag-op-card {
+  --op-c1: #ec4899;
+  --op-c2: #60a5fa;
+  --op-c3: #f59e0b;
+  --op-hi: #ffe4f2;
+}
+html[data-theme="bubblegum"] .ag-lens-card.ag-op-card {
+  --op-c1: #5b8fd9;
+  --op-c2: #c96f98;
+  --op-c3: #f5c87a;
+  --op-hi: #e8f1ff;
+}
+html[data-theme="cafe"] .ag-lens-card.ag-op-card {
+  --op-c1: #f0a96b;
+  --op-c2: #c97b84;
+  --op-c3: #f6d9a8;
+  --op-hi: #fff3de;
+}
+
 html .ag-lens-card.ag-op-card,
 html[data-theme="anime"] .ag-lens-card.ag-op-card,
 html[data-theme="bubblegum"] .ag-lens-card.ag-op-card,
 html[data-theme="cafe"] .ag-lens-card.ag-op-card {
   background:
-    radial-gradient(120% 80% at 50% 0%, #0a0c12 0%, #050507 62%),
+    radial-gradient(110% 70% at 15% 0%, color-mix(in srgb, var(--op-c1) 12%, transparent) 0%, transparent 56%),
+    radial-gradient(100% 70% at 90% 100%, color-mix(in srgb, var(--op-c2) 10%, transparent) 0%, transparent 58%),
     #050507;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  border: 1px solid color-mix(in srgb, var(--op-c1) 24%, rgba(255, 255, 255, 0.09));
   color: #f8fafc;
   box-shadow:
     0 28px 70px -20px rgba(0, 0, 0, 0.82),
@@ -7729,31 +7777,67 @@ html[data-theme="cafe"] .ag-lens-card.ag-op-card {
   -webkit-backdrop-filter: none;
 }
 html .ag-lens-card.ag-op-card .ag-lens-head-badge {
-  background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(12, 15, 23, 0.96) 100%);
-  color: #60a5fa;
-  border: 1px solid rgba(96, 165, 250, 0.36);
-  box-shadow: 0 0 18px -4px rgba(96, 165, 250, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, color-mix(in srgb, var(--op-c1) 22%, #111018) 0%, #09080d 100%);
+  color: var(--op-c1);
+  border: 1px solid color-mix(in srgb, var(--op-c1) 52%, transparent);
+  box-shadow:
+    0 0 22px -4px color-mix(in srgb, var(--op-c1) 58%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+html .ag-lens-card.ag-op-card .ag-lens-head-badge svg {
+  position: relative; z-index: 1;
+}
+html .ag-lens-card.ag-op-card .ag-badge-sheen {
+  position: absolute; inset: -35%;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--op-hi) 24%, transparent) 46deg, transparent 102deg, color-mix(in srgb, var(--op-c2) 26%, transparent) 215deg, transparent 275deg);
+  animation: agArcCW 4.8s linear infinite;
+  pointer-events: none;
+}
+html .ag-lens-card.ag-op-card .ag-ecg-base {
+  stroke: var(--op-c1);
+  opacity: 0.42;
+}
+html .ag-lens-card.ag-op-card .ag-ecg-live {
+  stroke: var(--op-hi);
+  filter: drop-shadow(0 0 3px var(--op-c1)) drop-shadow(0 0 6px var(--op-hi));
+}
+html .ag-lens-card.ag-op-card .ag-ecg-dot {
+  fill: var(--op-hi);
+  filter: drop-shadow(0 0 4px var(--op-c1));
 }
 html .ag-lens-card.ag-op-card .ed-scan-title {
   color: #f8fafc;
 }
 html .ag-lens-card.ag-op-card .ed-scan-title .ed-mark {
-  color: #60a5fa;
-  background: none;
+  background: linear-gradient(90deg, var(--op-c1) 0%, var(--op-c2) 38%, var(--op-c3) 72%, var(--op-c1) 100%);
+  background-size: 200% 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
   box-shadow: none;
-  text-shadow: 0 0 18px rgba(96, 165, 250, 0.42);
+  text-shadow: none;
+  animation: agGradDrift 5.2s linear infinite;
 }
 html .ag-lens-card.ag-op-card .ed-scan-title .ed-mark::after {
   display: none;
 }
 html .ag-lens-card.ag-op-card .ed-scan-sub {
-  color: #94a3b8;
+  color: #9e969e;
 }
 html .ag-lens-card.ag-op-card .ed-signal-pill {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #e2e8f0;
+  background: color-mix(in srgb, var(--op-c1) 12%, rgba(255, 255, 255, 0.04));
+  border: 1px solid color-mix(in srgb, var(--op-c1) 34%, rgba(255, 255, 255, 0.08));
+  color: var(--op-hi);
   box-shadow: none;
+}
+html .ag-lens-card.ag-op-card .ed-sig-dot {
+  background: var(--op-c3);
+  box-shadow: 0 0 8px var(--op-c3);
 }
 html .ag-lens-card.ag-op-card .btn-secondary {
   background: rgba(255, 255, 255, 0.07);
@@ -7767,9 +7851,9 @@ html .ag-lens-card.ag-op-card .btn-secondary:hover {
 /* Obsidian chat viewport */
 html .ag-lens-card.ag-op-card .ag-op-viewport {
   background:
-    radial-gradient(85% 65% at 50% 50%, rgba(96, 165, 250, 0.07) 0%, transparent 72%),
+    radial-gradient(85% 65% at 50% 50%, color-mix(in srgb, var(--op-c1) 10%, transparent) 0%, transparent 72%),
     #07080d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid color-mix(in srgb, var(--op-c1) 18%, rgba(255, 255, 255, 0.07));
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), inset 0 0 36px rgba(0, 0, 0, 0.55);
 }
 html .ag-lens-card.ag-op-card .ag-op-ruler {
@@ -7777,7 +7861,7 @@ html .ag-lens-card.ag-op-card .ag-op-ruler {
   background-image: repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0px, rgba(255, 255, 255, 0.14) 1px, transparent 1px, transparent 14px);
 }
 
-/* Frosted dark bubbles on base layer + crisp luminous lit layer */
+/* Frosted dark bubbles on base layer + theme-luminous lit layer */
 html .ag-lens-card.ag-op-card .ag-lens-feed-base {
   opacity: 0.72;
 }
@@ -7787,103 +7871,106 @@ html .ag-lens-card.ag-op-card .ag-lbub {
   color: #cbd5e1;
 }
 html .ag-lens-card.ag-op-card .ag-lbub.ag-lside-b {
-  background: rgba(251, 146, 60, 0.075);
-  border-color: rgba(251, 146, 60, 0.18);
+  background: color-mix(in srgb, var(--op-c2) 10%, transparent);
+  border-color: color-mix(in srgb, var(--op-c2) 24%, transparent);
 }
 html .ag-lens-card.ag-op-card .ag-lwho {
-  color: #60a5fa;
+  color: var(--op-c1);
 }
 html .ag-lens-card.ag-op-card .ag-lbub.ag-lside-b .ag-lwho {
-  color: #fb923c;
+  color: var(--op-c2);
 }
 html .ag-lens-card.ag-op-card .ag-ltxt {
   color: #cbd5e1;
 }
 html .ag-lens-card.ag-op-card .ag-ltime {
-  color: #64748b;
+  color: #7c757d;
 }
 
 html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-lbub {
-  background: rgba(15, 20, 34, 0.92);
-  border-color: #fb923c;
+  background: color-mix(in srgb, var(--op-c2) 12%, #0d0b12);
+  border-color: var(--op-c2);
   box-shadow:
-    0 0 0 1.5px rgba(251, 146, 60, 0.75),
-    0 8px 24px -6px rgba(251, 146, 60, 0.42);
+    0 0 0 1.5px color-mix(in srgb, var(--op-c2) 78%, transparent),
+    0 8px 24px -6px color-mix(in srgb, var(--op-c2) 48%, transparent);
 }
 html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-lbub.ag-lside-a {
-  background: rgba(12, 18, 32, 0.92);
-  border-color: #60a5fa;
+  background: color-mix(in srgb, var(--op-c1) 12%, #0d0b12);
+  border-color: var(--op-c1);
   box-shadow:
-    0 0 0 1.5px rgba(96, 165, 250, 0.78),
-    0 8px 24px -6px rgba(96, 165, 250, 0.45);
+    0 0 0 1.5px color-mix(in srgb, var(--op-c1) 78%, transparent),
+    0 8px 24px -6px color-mix(in srgb, var(--op-c1) 48%, transparent);
 }
 html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-ltxt {
   color: #ffffff;
   font-weight: 600;
 }
 html .ag-lens-card.ag-op-card .ag-lens-feed-lit .ag-ltime {
-  color: #94a3b8;
+  color: #a69ea6;
 }
 
-/* Razor-sharp obsidian glass band + dual laser line (no white washout) */
+/* Razor-sharp obsidian glass band + dual theme laser line */
 html .ag-lens-card.ag-op-card .ag-op-glass-band {
   background: linear-gradient(
     180deg,
-    rgba(96, 165, 250, 0.16) 0%,
-    rgba(10, 14, 24, 0.24) 48%,
-    rgba(251, 146, 60, 0.14) 100%
+    color-mix(in srgb, var(--op-c1) 18%, transparent) 0%,
+    rgba(10, 10, 16, 0.24) 48%,
+    color-mix(in srgb, var(--op-c2) 16%, transparent) 100%
   );
-  border-top: 1px solid rgba(96, 165, 250, 0.44);
-  border-bottom: 1px solid rgba(251, 146, 60, 0.40);
+  border-top: 1px solid color-mix(in srgb, var(--op-c1) 48%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--op-c2) 44%, transparent);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.14),
     inset 0 -1px 0 rgba(255, 255, 255, 0.08),
-    0 -10px 24px -12px rgba(96, 165, 250, 0.42),
-    0 10px 24px -12px rgba(251, 146, 60, 0.38);
+    0 -10px 24px -12px color-mix(in srgb, var(--op-c1) 48%, transparent),
+    0 10px 24px -12px color-mix(in srgb, var(--op-c2) 44%, transparent);
 }
 html .ag-lens-card.ag-op-card .ag-op-glass-band::before {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(96, 165, 250, 0.08) 28%,
+    color-mix(in srgb, var(--op-c1) 10%, transparent) 28%,
     rgba(255, 255, 255, 0.20) 48%,
-    rgba(251, 146, 60, 0.08) 56%,
+    color-mix(in srgb, var(--op-c2) 10%, transparent) 56%,
     transparent 100%
   );
 }
 html .ag-lens-card.ag-op-card .ag-op-laser {
-  background: linear-gradient(90deg, transparent 0%, #60a5fa 14%, #e0f2fe 50%, #fb923c 86%, transparent 100%);
+  background: linear-gradient(90deg, transparent 0%, var(--op-c1) 14%, var(--op-hi) 50%, var(--op-c2) 86%, transparent 100%);
   box-shadow:
-    0 0 10px 1px rgba(96, 165, 250, 0.72),
-    0 0 22px 2px rgba(251, 146, 60, 0.34);
+    0 0 10px 1px color-mix(in srgb, var(--op-c1) 74%, transparent),
+    0 0 22px 2px color-mix(in srgb, var(--op-c2) 42%, transparent);
 }
-html .ag-lens-card.ag-op-card .ag-arc-outer { stroke: #60a5fa; }
-html .ag-lens-card.ag-op-card .ag-arc-inner { stroke: #fb923c; }
-html .ag-lens-card.ag-op-card .ag-orb-ripple { border-color: rgba(96, 165, 250, 0.55); }
-html .ag-lens-card.ag-op-card .ag-orb-ripple-2 { border-color: rgba(251, 146, 60, 0.50); }
+html .ag-lens-card.ag-op-card .ag-arc-outer { stroke: var(--op-c1); }
+html .ag-lens-card.ag-op-card .ag-arc-inner { stroke: var(--op-c2); }
+html .ag-lens-card.ag-op-card .ag-orb-ripple { border-color: color-mix(in srgb, var(--op-c1) 58%, transparent); }
+html .ag-lens-card.ag-op-card .ag-orb-ripple-2 { border-color: color-mix(in srgb, var(--op-c2) 52%, transparent); }
 html .ag-lens-card.ag-op-card .ag-op-core {
-  background: radial-gradient(120% 120% at 32% 24%, #182033 0%, #0b0e17 62%, #050507 100%);
-  border: 2px solid rgba(255, 255, 255, 0.90);
+  background: radial-gradient(120% 120% at 32% 24%, color-mix(in srgb, var(--op-c1) 24%, #110e16) 0%, #0a090e 62%, #050507 100%);
+  border: 2px solid color-mix(in srgb, var(--op-hi) 92%, #fff);
   box-shadow:
-    0 0 0 1.5px rgba(96, 165, 250, 0.75),
-    0 0 22px 2px rgba(96, 165, 250, 0.42),
+    0 0 0 1.5px color-mix(in srgb, var(--op-c1) 80%, transparent),
+    0 0 24px 2px color-mix(in srgb, var(--op-c1) 46%, transparent),
     0 10px 24px -8px rgba(0, 0, 0, 0.78);
+}
+html .ag-lens-card.ag-op-card .ag-core-sheen {
+  background: conic-gradient(from 0deg, transparent 0deg, color-mix(in srgb, var(--op-hi) 24%, transparent) 45deg, transparent 96deg, color-mix(in srgb, var(--op-c2) 28%, transparent) 210deg, transparent 270deg);
 }
 
 /* Telemetry waveform tray */
 html .ag-lens-card.ag-op-card .ag-op-telemetry {
-  background: #0c0f17;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #0b0a10;
+  border: 1px solid color-mix(in srgb, var(--op-c1) 14%, rgba(255, 255, 255, 0.08));
 }
 html .ag-lens-card.ag-op-card .ag-op-hcol {
   background: rgba(255, 255, 255, 0.12);
 }
 html .ag-lens-card.ag-op-card .ag-op-hcol.is-lit {
-  background: linear-gradient(180deg, #60a5fa 0%, #fb923c 100%);
-  box-shadow: 0 0 10px -1px rgba(96, 165, 250, 0.58);
+  background: linear-gradient(180deg, var(--op-c1) 0%, var(--op-c2) 100%);
+  box-shadow: 0 0 10px -1px color-mix(in srgb, var(--op-c1) 60%, transparent);
 }
-html .ag-lens-card.ag-op-card .ag-op-count { color: #cbd5e1; }
-html .ag-lens-card.ag-op-card .ag-op-pct { color: #fb923c; }
+html .ag-lens-card.ag-op-card .ag-op-count { color: #d6cfd6; }
+html .ag-lens-card.ag-op-card .ag-op-pct { color: var(--op-c1); }
 
 /* Progress track & bar */
 html .ag-lens-card.ag-op-card .ed-scan-progress {
@@ -7891,13 +7978,13 @@ html .ag-lens-card.ag-op-card .ed-scan-progress {
   border-color: transparent;
 }
 html .ag-lens-card.ag-op-card .ed-scan-bar {
-  background: linear-gradient(90deg, #60a5fa 0%, #818cf8 55%, #fb923c 100%);
-  box-shadow: 0 0 12px rgba(96, 165, 250, 0.48);
+  background: linear-gradient(90deg, var(--op-c2) 0%, var(--op-c1) 58%, var(--op-c3) 100%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--op-c1) 52%, transparent);
 }
 
 /* Stage checklist */
 html .ag-lens-card.ag-op-card .ag-op-stage {
-  color: #64748b;
+  color: #7c757d;
   opacity: 0.78;
 }
 html .ag-lens-card.ag-op-card .ag-op-stage.is-active,
@@ -7906,33 +7993,41 @@ html .ag-lens-card.ag-op-card .ag-op-stage.is-done {
   opacity: 1;
 }
 html .ag-lens-card.ag-op-card .ag-op-sdot {
-  border-color: #475569;
+  border-color: #524a54;
 }
 html .ag-lens-card.ag-op-card .ag-op-stage.is-active .ag-op-sdot {
-  border-color: #60a5fa;
-  background: #60a5fa;
-  box-shadow: 0 0 10px rgba(96, 165, 250, 0.78);
+  border-color: var(--op-c1);
+  background: var(--op-c1);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--op-c1) 80%, transparent);
 }
 html .ag-lens-card.ag-op-card .ag-op-stage.is-done .ag-op-sdot {
-  border-color: #34d399;
-  background: #34d399;
-  box-shadow: 0 0 8px rgba(52, 211, 153, 0.62);
+  border-color: var(--op-c3);
+  background: var(--op-c3);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--op-c3) 64%, transparent);
 }
 
 /* Discovery pills */
 html .ag-lens-card.ag-op-card .ag-op-pill {
   background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(96, 165, 250, 0.28);
-  color: #f1f5f9;
+  border: 1px solid color-mix(in srgb, var(--op-c1) 34%, transparent);
+  color: var(--op-hi);
 }
 html .ag-lens-card.ag-op-card .ag-op-pdot {
-  background: #60a5fa;
-  box-shadow: 0 0 8px rgba(96, 165, 250, 0.65);
+  background: var(--op-c1);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--op-c1) 70%, transparent);
 }
 
 /* Footer */
 html .ag-lens-card.ag-op-card .ed-scan-foot {
-  color: #64748b;
+  color: #7c757d;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark .ag-ecg-live,
+  .brand-mark .ag-ecg-dot,
+  html .ag-lens-card.ag-op-card .ag-badge-sheen {
+    animation: none !important;
+  }
+  .brand-mark .ag-ecg-live { stroke-dashoffset: 0; stroke-dasharray: none; }
 }
 
 /* =========================================================================
@@ -8213,7 +8308,7 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
   backdrop-filter: blur(12px) saturate(1.25);
   -webkit-backdrop-filter: blur(12px) saturate(1.25);
   box-shadow: var(--shadow-lg), inset 0 1px 0 rgba(255, 255, 255, 0.48);
-  animation: agWizSlideNext 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: agWizSlideNext 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 .ag-wiz-card.ag-wiz-prev {
   animation-name: agWizSlidePrev;
@@ -8356,12 +8451,10 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
   width: 170%;
   height: 270%;
   background:
-    radial-gradient(ellipse 46% 42% at 32% 36%, rgba(255, 255, 255, 0.24), transparent 64%),
-    radial-gradient(ellipse 44% 40% at 72% 62%, rgba(255, 218, 158, 0.30), transparent 64%),
-    radial-gradient(ellipse 40% 38% at 54% 26%, rgba(206, 134, 255, 0.20), transparent 66%);
+    radial-gradient(ellipse 46% 42% at 32% 36%, rgba(255, 255, 255, 0.22), transparent 64%),
+    radial-gradient(ellipse 44% 40% at 72% 62%, rgba(255, 218, 158, 0.26), transparent 64%);
   transform-origin: 50% 50%;
-  animation: agWizOrbSpin 26s linear infinite;
-  will-change: transform;
+  animation: agWizOrbSpin 28s linear infinite;
 }
 [data-theme="bubblegum"] .ag-wiz-fluid-bg {
   background: linear-gradient(135deg, #6366f1 0%, #a855f7 42%, #ec4899 88%);
@@ -8445,8 +8538,7 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 600;
-  background: rgba(255, 255, 255, 0.22);
-  backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.24);
 }
 .ag-wiz-confetti {
   position: absolute;
@@ -8803,12 +8895,6 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
   0%   { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.94); }
   100% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
 }
-@keyframes agWizCrestRide {
-  0%   { opacity: 0; transform: translate3d(0, 62px, 0) scale(0.85); }
-  12%  { opacity: 1; transform: translate3d(0, 54px, 0) scale(1); }
-  80%  { opacity: 1; transform: translate3d(0, -18px, 0) scale(1); }
-  100% { opacity: 0; transform: translate3d(0, -34px, 0) scale(0.72); }
-}
 @keyframes agWizSpin {
   to { transform: rotate(360deg); }
 }
@@ -8823,8 +8909,8 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
 .ag-wiz-speaker,
 .ag-wiz-name-row,
 .ag-wiz-focus {
-  animation: agWizItemIn 0.58s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--oi, 0) * 65ms + 80ms);
+  animation: agWizItemIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--oi, 0) * 28ms + 20ms);
 }
 .ag-wiz-coin {
   animation: agWizCoinFlip 0.78s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -8892,11 +8978,12 @@ html .ag-lens-card.ag-op-card .ed-scan-foot {
   animation: agWizSpin 0.9s linear infinite;
 }
 .ag-wiz-liquid.is-filling .ag-wiz-crest-spin {
-  animation: agWizCrestRide 2.15s cubic-bezier(0.28, 0.72, 0.32, 1) forwards;
+  display: none;
 }
-.ag-wiz-liquid.is-filling .ag-wiz-liquid-copy { opacity: 0; }
+.ag-wiz-liquid.is-filling .ag-wiz-liquid-copy,
 .ag-wiz-liquid.is-bursting .ag-wiz-liquid-copy {
-  animation: agWizCountPop 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+  animation: agWizCountPop 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Expanding hairline double ripple rings when fluid kisses top rim */
@@ -13026,13 +13113,40 @@ body.ag-tab-hidden .ag-wiz-bub {
 
 /* 3. Setup Wizard Apple-Grade Glass (Anime & Bubblegum) + Zero Mobile Overflow */
 :is([data-theme="anime"], [data-theme="bubblegum"]) .ag-wiz-card {
-  backdrop-filter: blur(28px) saturate(185%);
-  -webkit-backdrop-filter: blur(28px) saturate(185%);
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
   border: 1px solid rgba(255, 255, 255, 0.84);
-  background: linear-gradient(156deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.48) 100%);
+  background: linear-gradient(156deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.68) 100%);
   box-shadow:
-    0 24px 54px -26px rgba(29, 22, 36, 0.18),
+    0 20px 44px -22px rgba(29, 22, 36, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+@media (max-width: 780px) {
+  :is([data-theme="anime"], [data-theme="bubblegum"], [data-theme="cafe"]) .ag-wiz-card {
+    backdrop-filter: blur(8px) saturate(1.15);
+    -webkit-backdrop-filter: blur(8px) saturate(1.15);
+    animation: agWizItemIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .ag-wiz-opt,
+  .ag-wiz-speaker,
+  .ag-wiz-name-row,
+  .ag-wiz-focus {
+    animation-duration: 0.22s;
+    animation-delay: calc(var(--oi, 0) * 18ms);
+  }
+  .ag-wiz-fluid-bg::after,
+  .ag-wiz-wave-svg,
+  .ag-wiz-bubbles,
+  .ag-wiz-confetti,
+  .ag-wiz-crest-spin,
+  .ag-wiz-curtain {
+    animation: none !important;
+    display: none !important;
+  }
+  .ag-wiz-coin {
+    animation: agWizItemIn 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--oi, 0) * 28ms);
+  }
 }
 .ag-wiz-shell,
 .ag-wiz-card,
@@ -14074,8 +14188,8 @@ body.ag-tab-hidden .ag-wiz-bub {
 .vc-stk-8 { right: 22%;  top: 24px;   width: 36px; height: 36px; --rot: 14deg;  opacity: 0.32; animation-delay: 460ms, 3.4s; }
 
 @keyframes agAmbEnter {
-  from { opacity: 0; scale: 0.65; }
-  to   { scale: 1; }
+  from { opacity: 0; transform: scale(0.72); }
+  to   { transform: scale(1); }
 }
 
 @media (max-width: 560px) {

@@ -224,7 +224,7 @@ function renderAmbientStickers(themeId) {
       { code: '1f331', motion: 'stk-bob' },     // sprouting plant
       { code: '1f98a', motion: 'stk-wobble' },  // fox
       { code: '1f98b', motion: 'stk-bob' },     // butterfly
-      { code: '1f319', motion: 'stk-wobble' },  // crescent moon
+      { code: '1f31d', motion: 'stk-wobble' },  // moon
     ],
     bubblegum: [
       { code: '1f344', motion: 'stk-bob' },     // retro red mushroom
@@ -243,12 +243,12 @@ function renderAmbientStickers(themeId) {
       { code: '1f47e', motion: 'stk-bob' },     // pixel arcade invader
       { code: '1f989', motion: 'stk-bob' },     // night owl
       { code: '1f331', motion: 'stk-bob' },     // sprouting plant
-      { code: '1f950', motion: 'stk-wobble' },  // croissant
+      { code: '1f382', motion: 'stk-wobble' },  // cake (cafe vibe, HTTP 200 verified)
       { code: '2728',  motion: 'stk-flicker' }, // sparkles
     ],
   };
   const list = sideSets[themeId] || sideSets.anime;
-  ambientStickersEl.innerHTML = list.map((it, i) => `<span class="amb-stk amb-stk-live as-${i + 1}" aria-hidden="true"><img class="vc-stk-img ${it.motion}" src="${esc(notoAnim(it.code))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('');
+  ambientStickersEl.innerHTML = list.map((it, i) => `<span class="amb-stk amb-stk-live as-${i + 1}" aria-hidden="true"><img class="vc-stk-img ${it.motion}" src="${esc(notoAnim(it.code))}" alt="" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('');
 }
 
 function renderFrontPageFunStickers() {
@@ -261,7 +261,7 @@ function renderFrontPageFunStickers() {
     { code: '1f9cb', motion: 'stk-wobble',  cls: 'fp-stk-7' }, // boba
     { code: '1fa90', motion: 'stk-spin-slow', cls: 'fp-stk-8' }, // ringed planet
   ];
-  return `<div class="ag-front-stickers" aria-hidden="true">${picks.map((p) => `<span class="fp-stk ${p.cls}"><img class="vc-stk-img ${p.motion}" src="${esc(notoAnim(p.code))}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('')}</div>`;
+  return `<div class="ag-front-stickers" aria-hidden="true">${picks.map((p) => `<span class="fp-stk ${p.cls}"><img class="vc-stk-img ${p.motion}" src="${esc(notoAnim(p.code))}" alt="" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('')}</div>`;
 }
 
 function moodIconSvg(vId) {
@@ -536,7 +536,7 @@ function themeMiniStickersHtml(count = 2, cls = 'ag-theme-float-strip') {
   const list = (THEME_3D_STICKERS[state.theme] || THEME_3D_STICKERS.bubblegum).slice(0, count);
   return `<div class="${esc(cls)}" aria-hidden="true">${list.map((item, i) => {
     const fbSrc = item.fallback ? ` data-fallback-src="${esc(item.fallback)}"` : '';
-    return `<span class="ag-tf ag-tf-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
+    return `<span class="ag-tf ag-tf-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
   }).join('')}</div>`;
 }
 
@@ -590,7 +590,7 @@ function verdictCornerStickersHtml(verdictObj = null, theme = state.theme) {
   const list = resolveVerdictAmbientStickers(verdictObj, theme, 8);
   return `<div class="verdict-corner-stickers" aria-hidden="true">${list.map((item, i) => {
     const fbSrc = item.fallback ? ` data-fallback-src="${esc(item.fallback)}"` : '';
-    return `<span class="vc-stk vc-stk-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
+    return `<span class="vc-stk vc-stk-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
   }).join('')}</div>`;
 }
 
@@ -2668,7 +2668,7 @@ function renderSetupWizard() {
           wiz.dir = 1;
           wiz.step = 2;
           render();
-        }, 280);
+        }, 150);
       });
     });
   } else if (step === 2) {
@@ -2682,7 +2682,7 @@ function renderSetupWizard() {
         liquidEl?.classList.remove('is-filling');
         liquidEl?.classList.add('is-bursting');
         const start = performance.now();
-        const dur = 1350;
+        const dur = 760;
         const tick = (now) => {
           if (!document.body.contains(countEl)) return;
           const p = Math.min(1, (now - start) / dur);
@@ -2696,14 +2696,14 @@ function renderSetupWizard() {
             liquidEl.classList.remove('is-bursting');
             liquidEl.classList.add('is-settled');
           }
-        }, 2600);
+        }, 1150);
       };
       if (reduceMotion || totalMsgs === 0) {
         liquidEl?.classList.remove('is-filling');
         liquidEl?.classList.add('is-settled');
         if (countEl) countEl.textContent = totalMsgs.toLocaleString();
       } else {
-        setTimeout(startCount, 2120);
+        requestAnimationFrame(startCount);
       }
     }
     appEl.querySelectorAll('[data-wiz-you]').forEach((btn) => {
@@ -2968,9 +2968,11 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     <section class="ag-lens-card ag-op-card${compact ? ' is-compact' : ''}" role="status" aria-live="polite">
       <div class="ed-scan-head">
         <span class="ag-lens-head-badge" aria-hidden="true">
+          <span class="ag-badge-sheen" aria-hidden="true"></span>
           <svg viewBox="0 0 32 32" fill="none">
-            <path d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-            <circle cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
+            <path class="ag-ecg-base" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path class="ag-ecg-live" d="M3.5 17.5H8.2L11.2 11.2L14.4 23.2L18.4 8.8L22 20.8L24.5 17.5H28.5" stroke="#FFFFFF" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" />
+            <circle class="ag-ecg-dot" cx="18.4" cy="8.8" r="2.2" fill="#FFFFFF" />
           </svg>
         </span>
         <div style="min-width:0;flex:1">
@@ -4904,29 +4906,29 @@ function renderStory() {
     ${s.arc?.metrics ? `
       <section class="addictive-grid" aria-label="Chat highlights">
         <div class="stat-card">
-          <span class="stat-icon">🔥</span>
+          <span class="stat-icon" aria-hidden="true"><img class="vc-stk-img stat-icon-img stk-flicker" src="${esc(notoAnim('1f525'))}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="stat-icon-fb" data-fallback-emoji="🔥" /></span>
           <div class="stat-val">${s.arc.metrics.longestStreak}d</div>
           <div class="stat-lbl">Longest daily streak</div>
         </div>
         <button type="button" class="stat-card" data-jump="${esc(s.arc.metrics.biggestFlood.date)}">
-          <span class="stat-icon">💬</span>
+          <span class="stat-icon" aria-hidden="true"><img class="vc-stk-img stat-icon-img stk-bob" src="${esc(notoAnim('1f4ac'))}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="stat-icon-fb" data-fallback-emoji="💬" /></span>
           <div class="stat-val">${s.arc.metrics.biggestFlood.total}</div>
           <div class="stat-lbl">Busiest day (${esc(s.arc.metrics.biggestFlood.date)}) ↗</div>
         </button>
         <div class="stat-card">
-          <span class="stat-icon">🌙</span>
+          <span class="stat-icon" aria-hidden="true"><img class="vc-stk-img stat-icon-img stk-bob" src="${esc(notoAnim('1f31d'))}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="stat-icon-fb" data-fallback-emoji="🌙" /></span>
           <div class="stat-val">${s.arc.metrics.nightOwlAvg}%</div>
           <div class="stat-lbl">Late-night (00:00–04:59)</div>
         </div>
         ${s.arc.metrics.whiplash ? `
           <button type="button" class="stat-card" data-jump="${esc(s.arc.metrics.whiplash.date)}">
-            <span class="stat-icon">📉</span>
+            <span class="stat-icon" aria-hidden="true"><img class="vc-stk-img stat-icon-img stk-wobble" src="${esc(notoAnim('1f4c9'))}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="stat-icon-fb" data-fallback-emoji="📉" /></span>
             <div class="stat-val">${esc(s.arc.metrics.whiplash.drop)}</div>
             <div class="stat-lbl">Biggest dip (${esc(s.arc.metrics.whiplash.date)}) ↗</div>
           </button>
         ` : `
           <div class="stat-card">
-            <span class="stat-icon">⌨️</span>
+            <span class="stat-icon" aria-hidden="true"><img class="vc-stk-img stat-icon-img stk-bob" src="${esc(notoAnim('1f4da'))}" alt="" decoding="async" referrerpolicy="no-referrer" data-fallback-cls="stat-icon-fb" data-fallback-emoji="⌨️" /></span>
             <div class="stat-val">${st.youAvgChars ?? 0}/${st.partnerAvgChars ?? 0}</div>
             <div class="stat-lbl">Avg chars (you / them)</div>
           </div>
@@ -7730,15 +7732,15 @@ document.addEventListener('error', (e) => {
     img.src = next;
     return;
   }
-  if (img.dataset.hideOnError) {
-    img.remove();
-    return;
-  }
   if (img.dataset.fallbackEmoji) {
     const span = document.createElement('span');
     span.className = img.dataset.fallbackCls || 'verdict-3d-emoji-fallback';
     span.textContent = img.dataset.fallbackEmoji;
     img.replaceWith(span);
+    return;
+  }
+  if (img.dataset.hideOnError) {
+    img.remove();
   }
 }, true);
 
