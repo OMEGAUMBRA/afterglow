@@ -39,7 +39,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=265';
+} from './ai-engine.js?v=266';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';

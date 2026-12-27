@@ -1463,6 +1463,82 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000, globalUsed
   return blocks.join('\n\n');
 }
 
+function buildEraSessionDigest(pool, startIdx, endIdx, { maxChars = 28000 } = {}) {
+  const slice = pool.slice(Math.max(0, startIdx), Math.min(pool.length, endIdx));
+  if (!slice.length) return '';
+
+  // Group into real ~1-hour conversation sessions so the model sees the WHOLE stretch moving forward
+  const sessions = [];
+  let cur = [slice[0]];
+  for (let i = 1; i < slice.length; i++) {
+    const prev = slice[i - 1];
+    const m = slice[i];
+    const prevTs = Number.isFinite(prev?.ts) ? prev.ts : Date.parse(`${prev.date || ''}T${prev.time || '00:00'}:00Z`);
+    const curTs = Number.isFinite(m?.ts) ? m.ts : Date.parse(`${m.date || ''}T${m.time || '00:00'}:00Z`);
+    const gapMins = (Number.isFinite(prevTs) && Number.isFinite(curTs)) ? (curTs - prevTs) / 60000 : (m.date !== prev.date ? 999 : 5);
+    if (gapMins >= 60) {
+      sessions.push(cur);
+      cur = [m];
+    } else {
+      cur.push(m);
+    }
+  }
+  sessions.push(cur);
+
+  // Pick evenly spread + highest-substance sessions across the ENTIRE era (never just 5 messages!)
+  const maxSessions = Math.min(sessions.length, 26);
+  const pickedIdx = new Set();
+  if (sessions.length <= maxSessions) {
+    for (let i = 0; i < sessions.length; i++) pickedIdx.add(i);
+  } else {
+    pickedIdx.add(0);
+    pickedIdx.add(sessions.length - 1);
+    const step = (sessions.length - 1) / Math.max(1, maxSessions - 1);
+    for (let k = 1; k < maxSessions - 1; k++) pickedIdx.add(Math.round(k * step));
+    const heaviest = sessions
+      .map((s, idx) => ({ idx, w: s.length + s.reduce((a, m) => a + Math.min(30, String(m.text || '').length / 6), 0) }))
+      .sort((a, b) => b.w - a.w);
+    for (const h of heaviest) {
+      if (pickedIdx.size >= maxSessions) break;
+      pickedIdx.add(h.idx);
+    }
+  }
+
+  const ordered = [...pickedIdx].sort((a, b) => a - b);
+  const linesPerSession = Math.max(3, Math.min(7, Math.floor(110 / Math.max(1, ordered.length))));
+  const blocks = [];
+  let used = 0;
+  for (const si of ordered) {
+    const sess = sessions[si];
+    const startT = sess[0]?.time ? ` ${sess[0].time}` : '';
+    const endT = sess[sess.length - 1]?.time && sess[sess.length - 1].time !== sess[0]?.time ? `–${sess[sess.length - 1].time}` : '';
+    const starter = sess[0]?.sender || '';
+    const header = `[Session · ${sess[0]?.date || ''}${startT}${endT} · ${sess.length} msgs · started by ${starter}]`;
+
+    // Representative macro sweep of each session: opening, key substance, closing
+    let chosen;
+    if (sess.length <= linesPerSession) {
+      chosen = sess;
+    } else {
+      const idxSet = new Set([0, sess.length - 1]);
+      const ranked = sess
+        .map((m, idx) => ({ idx, sc: scoreMessageSubstance(m) }))
+        .sort((a, b) => b.sc - a.sc);
+      for (const r of ranked) {
+        if (idxSet.size >= linesPerSession) break;
+        idxSet.add(r.idx);
+      }
+      chosen = [...idxSet].sort((a, b) => a - b).map((idx) => sess[idx]);
+    }
+    const body = chosen.map((m) => `  ${m.sender}: ${cleanTextForPrompt(m.text, 165)}`).join('\n');
+    const chunk = `${header}\n${body}`;
+    if (used + chunk.length > maxChars && blocks.length >= 4) break;
+    blocks.push(chunk);
+    used += chunk.length + 2;
+  }
+  return blocks.join('\n\n');
+}
+
 function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {
   const toneLine = reportTone === 'warm'
     ? '- TONE: Warm, caring, and honest — like a close friend telling the real story kindly.'
@@ -1487,15 +1563,16 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     '  * Work / Study: clear and relatable about deadlines, stress, putting things off, and backing each other up.',
     '  * Romantic / Ex / Situationship: real, honest storytelling about mixed signals, who tries harder, silent gaps, accountability, and what actually shifted.',
     '',
-    'STYLE & SIMPLICITY RULES:',
-    '- Write like a smart, honest friend sitting across from "${youName}" telling the real story simply — NOT a professor, therapist, or chatbot.',
+    'BIG-PICTURE STORYTELLING RULES (CRITICAL):',
+    '- Write like a smart, honest friend stepping back and telling the BIG PICTURE of the whole conversation — NOT a textbook line-by-line summary of individual texts.',
+    '- NEVER paraphrase one text message sentence by sentence ("Sam admitted X. Sam didn\'t stop there, adding Y. There was an admission about typos..."). Zoom out to what the WHOLE conversation was actually about during that stretch and how things moved.',
+    '- Once you cover a moment, topic, or habit, move forward. NEVER repeat the same story, theme, or quote in another chapter.',
     '- Use simple everyday words a friend would say out loud. Easy to read on the first try even if English is a second language.',
-    '- Every point must be specific to what actually happened in THIS chat — real dates, real moments, exact quotes. Cut anything vague, repetitive, or filler.',
     '- Connect cause and effect ("this led to this") and point out promises/plans that faded or went nowhere — ONLY when the chat truly backs it up.',
-    '- Notice the small clues people miss: reply gaps, silence stretches, who reaches out first, sudden topic shifts, and Hinglish double-meanings.',
+    '- Notice big patterns across sessions: who keeps reaching out, where momentum speeds up or dies, recurring jokes or tension, sudden topic shifts, and long quiet gaps.',
     '- Never use numbered list transitions ("First, ... Second, ... Ninth, ...") or roadmap previews ("I\'m going to walk you through chapter by chapter").',
     '- Use **bold** sparingly (at most 1 short phrase when it truly matters). Do NOT wrap words or handles in backticks.',
-    '- Place 1–3 short exact `bubbles` stacks where they prove the point.',
+    '- Use 1–2 short exact `bubbles` stacks ONLY as quick proof of a bigger pattern — then keep moving.',
     '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO invented quotes, dates, or events.',
   ].filter(Boolean).join('\n');
 }
@@ -1535,16 +1612,20 @@ export async function generateEditorialReportAI(
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  // Focus on meaningful, distinct chapters — zero padding or repetitive overlap
-  const targetChapters = pool.length >= 5000
-    ? '7 to 9'
-    : pool.length >= 1500
-      ? '6 to 7'
-      : pool.length >= 400
-        ? '5 to 6'
-        : pool.length >= 100
-          ? '4 to 5'
-          : '3';
+  // Scale chapter count honestly with full chat size — even 100k–130k+ message archives get full room!
+  const targetChapters = pool.length >= 80000
+    ? '22 to 28'
+    : pool.length >= 35000
+      ? '16 to 22'
+      : pool.length >= 10000
+        ? '12 to 16'
+        : pool.length >= 2500
+          ? '8 to 12'
+          : pool.length >= 500
+            ? '5 to 7'
+            : pool.length >= 120
+              ? '4 to 5'
+              : '3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1563,11 +1644,10 @@ export async function generateEditorialReportAI(
       dossierHeader,
       '',
       'YOUR TASK FOR STAGE 1 (FULL BRIEFING + CHAPTER PLAN):',
-      `Plan ${targetChapters} rich, focused chapters — each covering ONE distinct real pattern or story in the chat (ZERO overlapping chapters, ZERO skipping important parts!).`,
-      'Also write a gripping, detailed, direct-to-you OPENING (`intro_blocks`) that speaks straight to "${youName}":',
-      '- Open right on the hardest truth, the turning point, the silence gap, or the defining pattern — NEVER a soft, generic, or listy intro. Speak straight to "${youName}".',
-      '- Write **4 to 6 tight, gripping, deep paragraphs** (4–7 crisp, natural sentences each) telling the core story in flowing prose. DO NOT use numbered transitions ("First:", "Second:", ..., "Twelfth:") and DO NOT preview the chapter list ("I\'m going to walk you through chapter by chapter"). Save chapter-specific scenes for the chapters themselves!',
-      '- Drop 2 to 4 short exact `bubbles` stacks right where they hit hardest.',
+      `Plan ${targetChapters} sequential chapters walking cleanly from the start of the chat all the way to the end. Each chapter covers its own non-overlapping stretch of time — ZERO repeating earlier moments, ZERO zooming into just 5 texts!`,
+      'Also write a gripping, big-picture OPENING (`intro_blocks`) speaking straight to "${youName}":',
+      '- Write **3 to 4 crisp, flowing paragraphs** capturing the BIG picture of the whole relationship from start to finish — what it actually became, how the energy changed, and the core truth underneath. NEVER dissect one text line by line, NEVER use numbered transitions ("First:", "Second:", ..., "Twelfth:"), and NEVER preview the chapter list.',
+      '- Drop 1 to 2 short exact `bubbles` stacks only as proof.',
       '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (5–7 ordered story beats).',
       '',
       'Return ONLY valid JSON matching this exact schema:',
@@ -1621,7 +1701,7 @@ export async function generateEditorialReportAI(
         beats: Array.isArray(ch?.beats) ? ch.beats.map((b) => String(b || '').trim()).filter(Boolean).slice(0, 6) : [],
       }))
       .filter((ch) => ch.title)
-      .slice(0, 16);
+      .slice(0, 30);
 
     if (!outline.length) {
       throw new Error('Returned an empty chapter plan. Please try again.');
@@ -1676,43 +1756,43 @@ export async function generateEditorialReportAI(
     const results = await Promise.allSettled(wave.map(async ({ bp, i }, slot) => {
       if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
       if (slot > 0) await abortableDelay(slot * 160, signal);
-      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 26000, globalUsedCenters });
+      // Partition the ENTIRE chat chronologically into non-overlapping slices so every chapter owns a fresh stretch!
+      const sliceStart = Math.floor((pool.length * i) / Math.max(1, outline.length));
+      const sliceEnd = Math.max(sliceStart + 1, Math.floor((pool.length * (i + 1)) / Math.max(1, outline.length)));
+      const sessionEvidence = buildEraSessionDigest(pool, sliceStart, sliceEnd, { maxChars: 28000 });
       const chapterPrompt = [
         `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,
         '',
         dossierHeader,
         '',
-        `FULL REPORT MAP (stay strictly in YOUR lane — do NOT steal or summarize other chapters!):`,
+        `FULL REPORT MAP (stay strictly in YOUR chapter — NEVER repeat moments, topics, or quotes from earlier chapters!):`,
         otherChaptersList,
-        livePrior.length ? `\nALREADY WRITTEN IN EARLIER CHAPTERS (connect back if relevant — do NOT repeat hooks or re-introduce the same cast):\n${livePrior.join('\n')}` : '',
+        livePrior.length ? `\nALREADY COVERED (move strictly FORWARD — do NOT re-tell or re-quote anything below):\n${livePrior.join('\n')}` : '',
         '',
-        `YOUR CHAPTER ASSIGNMENT:`,
+        `YOUR CHAPTER FOCUS:`,
         `- Title: ${bp.emoji} ${bp.title}`,
-        `- Core arc: ${bp.thesis}`,
-        bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
+        `- Big picture: ${bp.thesis}`,
         '',
-        'FULL DEPTH, DIRECT VOICE, QUALITY & QUANTITY:',
-        `- Write ${pool.length >= 120 ? '4 to 6' : '3 to 4'} crisp, natural, easy-to-read paragraphs (3–5 clear sentences each; around **400 to 750 words**). Every sentence must say something specific and new — zero fluff, zero padding, zero repeating earlier chapters.`,
-        '- Write smoothly like a human storyteller — NEVER use numbered transitions ("First,", "Second,", ..., "Tenth,").',
-        `- Speak directly TO "${youName}" throughout ("I'm pointing this out because...", "Look at what happened when you...", "You told yourself..."). Keep it personal, vivid, and impossible to shrug off.`,
-        '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
-        '- Catch the tiny facts most people miss: exact dates, reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
-        '- Weave **3 to 6 verbatim `bubbles` stacks** (1–5 consecutive lines each) right after the paragraph that sets them up.',
-        '- End on one sharp line that sticks with the reader (never "In conclusion").',
-        '- Every bubble quote MUST be copied word-for-word from the scene transcripts below.',
+        'HOW TO WRITE THIS CHAPTER (BIG PICTURE, NOT LINE-BY-LINE):',
+        '- You are given 1-hour conversation SESSIONS covering this ENTIRE stretch of the chat. Read the whole flow across sessions — NOT just one message!',
+        '- BAD (never write like this): "Sam took blame for acting impulsively, admitting it wasn\'t fair... Sam didn\'t stop there, adding that even the apology was drafted in a rush full of typos..." ← That is boring line-by-line text dissection!',
+        '- GOOD: Zoom out and tell what actually defined this stretch — how conversations were moving, what mood shifted from the early sessions to the later ones, what recurring habits/themes stood out across multiple days, and what happened as a result.',
+        `- Write ${pool.length >= 120 ? '4 to 6' : '3 to 4'} crisp, easy-to-read paragraphs (3–5 natural sentences each; around **400 to 700 words**). Zero filler, zero repeating earlier chapters, zero line-by-line paraphrasing.`,
+        '- Include **1 to 2 short verbatim `bubbles` stacks** (1–4 lines each) only as quick proof of a bigger pattern — every quote copied word-for-word from the sessions below.',
+        '- End on one clear takeaway line that hands off naturally to what comes next.',
         '',
         'Return ONLY valid JSON matching this exact schema:',
         '{',
-        '  "summary": "1 simple sentence noting what this chapter covered (for continuity with the next chapter)",',
+        '  "summary": "1 short sentence summarizing what this stretch covered (so the next chapter never repeats it)",',
         '  "blocks": [',
-        '    {"type":"p","text":"full 5-8 sentence paragraph speaking directly to the reader in simple everyday English with **bold** punchlines and *italics*..."},',
+        '    {"type":"p","text":"natural big-picture paragraph in simple everyday English with rare **bold** only where it truly lands"},',
         '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
         '  ]',
         '}',
         '',
-        `CONTIGUOUS SCENE TRANSCRIPTS FOR CHAPTER ${i + 1}:`,
-        sceneEvidence,
+        `CHRONOLOGICAL 1-HOUR CONVERSATION SESSIONS FOR CHAPTER ${i + 1} (move across the whole stretch):`,
+        sessionEvidence,
       ].filter(Boolean).join('\n');
 
       let parsedCh = null;
