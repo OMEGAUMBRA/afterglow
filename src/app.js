@@ -211,6 +211,8 @@ function renderAmbientStickers(themeId) {
       { code: '1f31f', motion: 'stk-flicker' }, // super star
       { code: '1f331', motion: 'stk-bob' },     // sprouting plant
       { code: '1f98a', motion: 'stk-wobble' },  // fox
+      { code: '1f98b', motion: 'stk-bob' },     // butterfly
+      { code: '1f319', motion: 'stk-wobble' },  // crescent moon
     ],
     bubblegum: [
       { code: '1f344', motion: 'stk-bob' },     // retro red mushroom
@@ -219,6 +221,8 @@ function renderAmbientStickers(themeId) {
       { code: '1f31f', motion: 'stk-flicker' }, // super star
       { code: '1f388', motion: 'stk-bob' },     // balloon
       { code: '1f984', motion: 'stk-bob' },     // unicorn
+      { code: '1f9cb', motion: 'stk-wobble' },  // boba
+      { code: '1fa90', motion: 'stk-spin-slow' }, // ringed planet
     ],
     cafe: [
       { code: '1f344', motion: 'stk-bob' },     // retro red mushroom
@@ -227,6 +231,8 @@ function renderAmbientStickers(themeId) {
       { code: '1f47e', motion: 'stk-bob' },     // pixel arcade invader
       { code: '1f989', motion: 'stk-bob' },     // night owl
       { code: '1f331', motion: 'stk-bob' },     // sprouting plant
+      { code: '1f950', motion: 'stk-wobble' },  // croissant
+      { code: '2728',  motion: 'stk-flicker' }, // sparkles
     ],
   };
   const list = sideSets[themeId] || sideSets.anime;
