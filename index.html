@@ -24,7 +24,7 @@
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Afterglow","url":"https://omegaumbra.github.io/afterglow/","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","description":"Explore WhatsApp, Instagram, Telegram, and Snapchat chat exports through timelines, daily readings, and real quotes.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="preload" as="image" href="assets/bg-bubblegum.webp?v=228" />
   <link rel="preload" as="image" href="assets/pop-hero.webp" />
-  <link rel="modulepreload" href="src/app.js?v=260" />
+  <link rel="modulepreload" href="src/app.js?v=261" />
   <link rel="modulepreload" href="src/export-tutorial.js?v=257" />
   <link rel="modulepreload" href="src/story-walkthrough.js?v=242" />
   <link rel="modulepreload" href="src/parser.js?v=259" />
@@ -346,9 +346,9 @@
       html:has(.ag-veil) { overflow: auto; }
     }
   </style>
-  <link rel="stylesheet" href="styles.css?v=260" />
+  <link rel="stylesheet" href="styles.css?v=261" />
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js" integrity="sha384-+mbV2IY1Zk/X1p/nWllGySJSUN8uMs+gUAN10Or95UBH0fpj6GfKgPmgC5EXieXG" crossorigin="anonymous" referrerpolicy="no-referrer" defer></script>
-  <script type="module" src="src/app.js?v=260"></script>
+  <script type="module" src="src/app.js?v=261"></script>
 </head>
 <body>
   <a href="#app" class="skip-link">Skip to content</a>
@@ -385,7 +385,7 @@
           </button>
           <button type="button" class="mini-splash" id="dock-splash" title="Click for another fact">
             <span class="stk-dot" aria-hidden="true"></span>
-            <span class="stk-text">No sign-up, no server uploads</span>
+            <span class="stk-text">Raw file stays on device · No sign-up</span>
           </button>
         </div>
 
@@ -566,6 +566,15 @@
       <p style="margin:0;color:#655373;font-size:14px;">JavaScript is required to open chat exports. Please enable JavaScript and reload this page to use Afterglow.</p>
     </div>
   </noscript>
-  <footer class="ag-attrib" style="text-align:center;font-size:11px;opacity:.48;padding:10px 16px 26px;pointer-events:none">Animated emojis: Google Fonts Noto Emoji Animation (CC BY 4.0)</footer>
+  <footer class="ag-attrib">
+    <div class="ag-attrib-links">
+      <a href="https://github.com/OMEGAUMBRA/afterglow/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">Privacy</a>
+      <a href="https://github.com/OMEGAUMBRA/afterglow/blob/main/TERMS.md" target="_blank" rel="noopener noreferrer">Terms</a>
+      <a href="https://github.com/OMEGAUMBRA/afterglow/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">Security</a>
+      <span>Emojis: <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Noto Emoji Animation (CC BY 4.0)</a> &amp; Fluent UI Emoji (MIT)</span>
+      <span>Pixel pet: oneko.js (MIT, © 2022 adryd)</span>
+    </div>
+    <div class="ag-attrib-note">Not affiliated with, endorsed by, or sponsored by WhatsApp, Meta, Instagram, Telegram, Snapchat, Discord, Spotify, Google, or Apple. Summaries are informational only — not therapy or legal advice.</div>
+  </footer>
 </body>
 </html>

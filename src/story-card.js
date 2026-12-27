@@ -346,7 +346,7 @@ function renderWrapCard(ctx, s, pal, opts) {
   const topEmoji = s.story?.top_emojis_you?.[0]?.e || s.story?.top_emojis_partner?.[0]?.e || '✨';
 
   drawBackdrop(ctx, pal);
-  drawStoryChrome(ctx, pal, 'Chat Wrapped');
+  drawStoryChrome(ctx, pal, 'Chat Recap');
 
   // Names & date range
   ctx.textAlign = 'left';

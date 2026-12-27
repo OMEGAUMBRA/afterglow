@@ -1648,31 +1648,60 @@ button.stat-card:active { transform: translate3d(0, -1px, 0) scale(0.985); }
 .ripcord-wrap:active:not(:disabled) { transform: scale(0.97); }
 .ripcord-wrap:disabled { opacity: 0.72; cursor: progress; }
 .ripcord-emblem {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
   display: grid;
   place-items: center;
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: 0 3px 10px -3px rgba(0, 0, 0, 0.28);
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, var(--accent) 0%, var(--accent-2) 100%);
+  color: var(--accent-ink, #fff);
+  box-shadow:
+    0 8px 18px -6px color-mix(in srgb, var(--accent) 62%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.16);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease, filter 0.22s ease;
+}
+.ripcord-emblem::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0) 48%);
+  pointer-events: none;
 }
 [data-theme="cafe"] .ripcord-emblem {
-  background: linear-gradient(145deg, #f6d9a8 0%, #f0a96b 100%);
+  background: linear-gradient(145deg, #f8e1b6 0%, #e59652 100%);
   color: #181110;
+  box-shadow: 0 8px 20px -6px rgba(240, 169, 107, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.6);
 }
 .ripcord-wrap:hover:not(:disabled) .ripcord-emblem {
-  background: var(--accent);
-  color: var(--accent-ink, #fff);
-  transform: rotate(12deg) scale(1.04);
+  transform: rotate(-10deg) scale(1.07);
+  filter: saturate(1.1) brightness(1.05);
+  box-shadow: 0 12px 24px -6px color-mix(in srgb, var(--accent-2) 60%, transparent), inset 0 1px 0 rgba(255, 255, 255, 0.56);
 }
-.surprise-mark { width: 17px; height: 17px; display: block; overflow: visible; }
-.surprise-mark .sp-spark { transform-origin: 12px 12px; transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
-.ripcord-wrap.is-thinking .surprise-mark .sp-spark { animation: agSurpriseOrbit 1.4s ease-in-out infinite; }
-.ripcord-wrap.is-thinking .surprise-mark .sp-dot { animation: agSurprisePulse 0.9s ease-in-out infinite alternate; }
-@keyframes agSurpriseOrbit { 0% { transform: rotate(0deg) scale(0.95); } 50% { transform: rotate(90deg) scale(1.06); } 100% { transform: rotate(180deg) scale(0.95); } }
-@keyframes agSurprisePulse { from { opacity: 0.45; } to { opacity: 1; } }
+.surprise-mark { width: 20px; height: 20px; display: block; overflow: visible; position: relative; z-index: 1; }
+.surprise-mark .sp-die { transform-origin: 12px 12px; transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1); }
+.ripcord-wrap:hover:not(:disabled) .surprise-mark .sp-die { transform: rotate(14deg); }
+.ripcord-wrap.is-thinking .surprise-mark { animation: agSurpriseOrbit 1.15s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.ripcord-wrap.is-thinking .surprise-mark .sp-pip { animation: agSurprisePulse 0.7s ease-in-out infinite alternate; }
+@keyframes agSurpriseOrbit { 0% { transform: rotate(0deg) scale(0.95); } 50% { transform: rotate(180deg) scale(1.06); } 100% { transform: rotate(360deg) scale(0.95); } }
+@keyframes agSurprisePulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+/* Subtle legal, credits & non-affiliation footer */
+.ag-attrib {
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--muted);
+  opacity: 0.72;
+  padding: 14px 16px 32px;
+  max-width: 780px;
+  margin: 0 auto;
+}
+.ag-attrib a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ag-attrib-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-bottom: 4px; }
+.ag-attrib-note { opacity: 0.8; }
 .ripcord-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .ripcord-lbl { font-family: var(--font-body); font-size: 13px; font-weight: 650; color: var(--text); letter-spacing: -0.015em; }
 .ripcord-sub { font-family: var(--font-body); font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 1px; }

@@ -764,6 +764,7 @@ function renderMenu() {
       </div>
       <div class="ag-tut-menu-foot">
         <span>On Android: open the chat → tap <strong>⋮</strong> → <strong>More</strong> → <strong>Export chat</strong> → <strong>Without media</strong>.</span>
+        <span style="display:block;margin-top:6px;opacity:.68;font-size:11px">Unofficial illustrative walkthrough — not affiliated with WhatsApp/Meta or Apple.</span>
       </div>
     </div>
   `;

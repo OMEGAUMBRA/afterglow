@@ -605,7 +605,7 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
   const evidence = collectVerdictEvidence(days, 3);
   const caveat = days.length < 7
     ? `Short ${days.length}-day sample — playful snapshot only; longer chats sharpen the read.`
-    : 'Playful Wrapped-style lens based on your chat timing, wording, and balance — not a diagnosis.';
+    : 'Playful recap-style lens based on your chat timing, wording, and balance — not a diagnosis.';
 
   if (mode === 'solo') {
     return {

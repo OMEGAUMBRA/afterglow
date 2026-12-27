@@ -133,7 +133,7 @@ const THEME_SIDE_STICKERS = {
 
 const SPLASH_FACTS = [
   { code: 'REAL-QUOTES', text: 'Every quote pulled word-for-word' },
-  { code: 'ZERO-CLOUD',  text: 'No sign-up, no server uploads' },
+  { code: 'ON-DEVICE',   text: 'Raw file stays on device · No sign-up' },
   { code: '4-PLATFORMS', text: 'WhatsApp · IG · Snap · Telegram' },
   { code: 'COMPANION',   text: 'Enable pixel pet anytime' },
   { code: 'FULL-ARC',    text: 'First text to the latest message' },
@@ -302,8 +302,12 @@ function moodIconSvg(vId) {
 let _spGradSeq = 0;
 function surpriseMarkSvg() {
   return `<svg class="surprise-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <path class="sp-spark" d="M12 3.2c.65 4.3 4.5 8.15 8.8 8.8-4.3.65-8.15 4.5-8.8 8.8-.65-4.3-4.5-8.15-8.8-8.8 4.3-.65 8.15-4.5 8.8-8.8Z" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" fill="currentColor" fill-opacity="0.14"/>
-    <circle class="sp-dot" cx="18.6" cy="5.4" r="1.25" fill="currentColor"/>
+    <rect class="sp-die" x="3.5" y="3.5" width="17" height="17" rx="4.5" stroke="currentColor" stroke-width="1.8" fill="currentColor" fill-opacity="0.14"/>
+    <circle class="sp-pip sp-p1" cx="8.7" cy="8.7" r="1.45" fill="currentColor"/>
+    <circle class="sp-pip sp-p2" cx="12" cy="12" r="1.55" fill="currentColor"/>
+    <circle class="sp-pip sp-p3" cx="15.3" cy="15.3" r="1.45" fill="currentColor"/>
+    <circle class="sp-pip sp-p4" cx="15.3" cy="8.7" r="1.15" fill="currentColor" fill-opacity="0.6"/>
+    <circle class="sp-pip sp-p5" cx="8.7" cy="15.3" r="1.15" fill="currentColor" fill-opacity="0.6"/>
   </svg>`;
 }
 
@@ -2606,7 +2610,7 @@ function renderSetupWizard() {
   } else {
     bodyHtml = `
       <h2 class="ag-wiz-title">How should Afterglow read it?</h2>
-      <p class="ag-wiz-sub">Pick the lens you care about most — no sign-up, no server uploads.</p>
+      <p class="ag-wiz-sub">Pick the lens you care about most — no sign-up, raw file stays on device.</p>
       <div class="ag-wiz-focus-grid">
         ${SETUP_FOCUS_OPTIONS.map((f, i) => `
           <button type="button" class="ag-wiz-focus ${wiz.focus === f.id ? 'is-selected' : ''}" data-wiz-focus="${f.id}" style="--oi:${i}">
@@ -2944,7 +2948,7 @@ function buildLensPreviewRows(msgs = []) {
     { sender: 'You', time: '00:02', text: 'Mapping silences, replies, and who starts', side: 'b' },
     { sender: 'Afterglow', time: '00:03', text: 'Checking late-night shifts and bursts', side: 'a' },
     { sender: 'You', time: '00:04', text: 'Catching inside words and rituals…', side: 'b' },
-    { sender: 'Afterglow', time: '00:05', text: 'No sign-up, no server uploads.', side: 'a' },
+    { sender: 'Afterglow', time: '00:05', text: 'Raw file stays on your device.', side: 'a' },
     { sender: 'You', time: '00:06', text: 'Building your deep story report…', side: 'b' },
   ];
   const base = previews.length >= 4 ? previews : fallback;
@@ -3308,7 +3312,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         <div class="trust-strip" role="list" aria-label="Privacy guarantees">
           <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No sign-up needed</span>
           <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Raw file stays on device</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Local-only AI option</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Optional offline mode</span>
           <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Delete anytime in one click</span>
         </div>
       </section>
@@ -6879,7 +6883,7 @@ function bindDashboardEvents() {
         ? state.skeleton.meta.editorialReport
         : null;
       const edRep = await generateEditorialReportAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
-        engine: state.engine === 'local' ? 'auto' : (state.engine || 'auto'),
+        engine: state.engine || 'auto',
         workerUrl: state.workerUrl || DEFAULT_WORKER_URL,
         geminiKey: state.geminiKey,
         resumeFrom: prevRep,

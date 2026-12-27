@@ -9,9 +9,15 @@ Afterglow parses and stores exported WhatsApp, Instagram, Telegram, and Snapchat
 - Optional on-device AI modes (Chrome built-in Gemini Nano / WebLLM in a Web Worker) keep chat text on your device.
 - No server-side user database exists on GitHub Pages.
 
-## 2. AI Processing & API Keys
-- **Default AI routing (`auto`):** After parsing locally, Afterglow automatically sends **selected excerpts/summaries** (never your full raw export) over HTTPS to `afterglow-ai-worker.afterglow-web.workers.dev` (Cloudflare Worker, `Cache-Control: no-store`, CORS locked to `https://omegaumbra.github.io`), which forwards the prompt to **Google Gemini (`gemini-3.5-flash-lite`)** to recover placeholder names (like `Instagram user`) and generate the quote-verified Deep AI Mirror. Note that Google's free-tier Gemini API terms may allow Google to use prompts to improve its models.
-- **Switching to 100% offline:** Open **AI & privacy** and select **Local** to keep every request strictly on your device with zero external network calls (or use on-device Chrome AI / WebLLM where available).
+## 2. Automated Readings, Upstream Providers & API Keys
+- **Default routing (`auto`):** After parsing locally, Afterglow automatically sends **selected excerpts/summaries** (never your full raw export) over HTTPS to `afterglow-ai-worker.afterglow-web.workers.dev` (Cloudflare Worker, `Cache-Control: no-store`, CORS locked to `https://omegaumbra.github.io`, basic `[observability]` request logging enabled without logging chat prompts), which routes requests to upstream providers:
+  - **Google Gemini** (`gemini-3.5-flash-lite`, fallback `gemini-3.1-flash-lite`)
+  - **Groq** (`llama-3.3-70b-versatile`) — optional fallback if configured
+  - **OpenRouter** (`meta-llama/llama-3.3-70b-instruct:free`) — optional fallback if configured
+  - Note: free-tier provider terms (including Google Gemini's free tier) may allow the provider to use submitted prompts to improve its models. These providers operate outside your device (cross-border processing).
+- **Optional email delivery (when enabled):** If you request a report by email, your email address and report summary fields (headline, relationship label, verdict, summary, themes) are transmitted over HTTPS through the Worker to **Resend** (`api.resend.com`).
+- **CDN requests:** Loading Google Fonts (`fonts.googleapis.com` / `fonts.gstatic.com`), JSZip (`cdn.jsdelivr.net`), animated/3D emoji assets, or optional on-device WebLLM weights (`esm.run` / `huggingface.co`) exposes your IP address to those CDNs under their own privacy policies.
+- **Switching to 100% offline:** Open **AI & privacy** and select **Local** to keep every request strictly on your device with zero external network calls (including Editorial Report generation).
 - **No hardcoded secrets:** Zero API keys or database secrets live in frontend code. The Worker stores provider keys strictly as encrypted Cloudflare Worker secrets (`npx wrangler secret put ...`). Any optional personal Gemini key stays in memory only unless you explicitly tick *"Keep this key saved on this device"* (unchecked by default).
 
 ## 3. Security Hygiene & Incident Response (DPDP §8(5)–(6))
