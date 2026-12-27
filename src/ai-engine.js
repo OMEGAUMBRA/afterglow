@@ -606,6 +606,30 @@ function normalizeThemes(rawThemes) {
   return { structured, list };
 }
 
+const REPORT_LANG_LABELS = {
+  auto: '',
+  en: 'English',
+  hinglish: 'Hinglish (natural Hindi written in Latin/English script)',
+  hi: 'Hindi (हिन्दी, Devanagari script)',
+  bn: 'Bengali (বাংলা)',
+  ta: 'Tamil (தமிழ்)',
+  te: 'Telugu (తెలుగు)',
+  mr: 'Marathi (मराठी)',
+  es: 'Spanish (Español)',
+  pt: 'Portuguese (Português)',
+  fr: 'French (Français)',
+  id: 'Indonesian (Bahasa Indonesia)',
+  de: 'German (Deutsch)',
+  ar: 'Arabic (العربية)',
+};
+
+function formatReportLangRule(langId) {
+  const key = String(langId || 'auto').trim().toLowerCase();
+  const label = REPORT_LANG_LABELS[key] || (key && key !== 'auto' ? key : '');
+  if (!label) return '';
+  return `- OUTPUT LANGUAGE (IMPORTANT): Write all prose, titles, summaries, traits, and advice in ${label}. Keep verbatim quotes strictly in their original wording and script from the chat. Keep JSON keys in English exactly as specified.`;
+}
+
 function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
   const youName = meta?.youName || 'You';
   const partnerName = meta?.partnerName || 'Partner';
@@ -613,11 +637,13 @@ function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
   const avgMsgs = days.length ? Math.round(days.reduce((a, d) => a + (d.total || 0), 0) / days.length) : 0;
   const dateRange = days.length ? `${days[0].date} to ${days[days.length - 1].date}` : 'unknown range';
 
+  const langRule = formatReportLangRule(meta?.reportLang);
   return [
     `You are Afterglow's candid, warm, magazine-grade editor writing a thorough, deeply human portrait of the conversation between "${youName}" and "${partnerName}" (${days.length} active days, ${dateRange}, around ${avgMsgs} messages on an average day — quiet background context only, do NOT recite counts).`,
     'Let the prose breathe. Take your time to paint a vivid, specific, genuinely insightful picture grounded in real moments from the chat.',
     'RULES:',
     ...SHARED_EDITORIAL_RULES,
+    langRule,
     needName ? `- Try to recover the real first name of the placeholder speaker ("${isPlaceholderName(partnerName) ? partnerName : youName}") if clearly supported by direct address or self-intro.` : '- Set "recovered_name" to null.',
     'Return ONLY valid JSON matching this exact shape:',
     '{',
@@ -816,6 +842,7 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     meta?.reportContext ? `Reader note (trust this context): "${String(meta.reportContext).slice(0, 240)}"` : '',
     'RULES:',
     ...AMPLIFIER_RULES,
+    formatReportLangRule(meta?.reportLang),
     '- Return ONLY valid JSON matching this exact shape:',
     '{"title":"original unforgettable 2-5 word title","category":"family|friends|work|romantic|ex|solo|other","emoji":"1 fitting emoji","tagline":"1-2 razor-sharp sentences summing up what this actually is","full_read":"2-3 vivid, simple-English paragraphs (separated by \\n\\n) compiling the ENTIRE chat from first message to last — the real bond, the vibe underneath the routine, the shifts, and what makes these two specifically them","unspoken_truth":"1 jaw-dropping, honest sentence naming the quiet pattern neither person says out loud","arc":[{"phase":"How it started","date":"YYYY-MM-DD","text":"1-2 crisp sentences"},{"phase":"The shift","date":"YYYY-MM-DD","text":"1-2 crisp sentences"},{"phase":"Where it sits now","date":"YYYY-MM-DD","text":"1-2 crisp sentences"}],"dynamic":{"effort":"1-2 honest sentences on who carries, checks in, restarts, or pulls back","pattern":"1-2 sharp sentences on the repeating loop between these two"},"traits":["hyper-specific trait 1","hyper-specific trait 2","hyper-specific trait 3","hyper-specific trait 4","hyper-specific trait 5"],"evidence":[{"date":"YYYY-MM-DD","sender":"exact name","quote":"exact verbatim line copied word-for-word from below","note":"sharp 1-line reason why this line nails the whole dynamic"}],"caveat":"1 warm honest sentence reminding them texts are only part of real life"}',
     '',
@@ -1291,7 +1318,7 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
   return blocks.join('\n\n');
 }
 
-function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '' }) {
+function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {
   const toneLine = reportTone === 'warm'
     ? '- TONE: Warm, caring, and gentle — speak directly to them like a trusted friend who loves them enough to tell the whole truth without sounding harsh.'
     : reportTone === 'funny'
@@ -1308,6 +1335,7 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     `RELATIONSHIP CONTEXT: ${relHint}`,
     reportContext ? `EXTRA NOTE FROM READER: "${String(reportContext).slice(0, 240)}" (use this to understand the real story behind the texts).` : '',
     toneLine,
+    formatReportLangRule(reportLang),
     '- Fit the true relationship completely:',
     '  * Family / Parent-Child / Siblings: warm and lightly funny about check-ins, meals, exams, worry, and family habits. NEVER imply romance.',
     '  * Best friends / Friend group: honest, funny, real talk about running jokes, plans, chaos, and loyalty.',
@@ -1360,6 +1388,7 @@ export async function generateEditorialReportAI(
     readerConfirmed,
     reportTone: meta?.reportTone || 'direct',
     reportContext: meta?.reportContext || '',
+    reportLang: meta?.reportLang || 'auto',
   });
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };

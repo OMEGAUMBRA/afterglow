@@ -39,7 +39,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=258';
+} from './ai-engine.js?v=262';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';
@@ -56,7 +56,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=242';
+} from './mirror-report.js?v=262';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1647,6 +1647,17 @@ const SETUP_LANG_OPTIONS = [
   { id: 'auto', label: 'Auto-match' },
   { id: 'en', label: 'English' },
   { id: 'hinglish', label: 'Hinglish' },
+  { id: 'hi', label: 'हिन्दी' },
+  { id: 'bn', label: 'বাংলা' },
+  { id: 'ta', label: 'தமிழ்' },
+  { id: 'te', label: 'తెలుగు' },
+  { id: 'mr', label: 'मराठी' },
+  { id: 'es', label: 'Español' },
+  { id: 'pt', label: 'Português' },
+  { id: 'fr', label: 'Français' },
+  { id: 'id', label: 'Indonesia' },
+  { id: 'de', label: 'Deutsch' },
+  { id: 'ar', label: 'العربية' },
 ];
 
 const SETUP_COIN_COLORS = [

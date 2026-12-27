@@ -1153,9 +1153,26 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
           ? 'MODE LOCK — ROMANTIC: Read warmth, pacing, reciprocity, repair, and friction honestly without diagnosing attachment styles.'
           : 'MODE LOCK — FRIENDS: This is a friendship. Keep framing platonic unless explicit verbatim quotes say otherwise.';
 
-  const langHint = packet?.reportLang && packet.reportLang !== 'auto'
-    ? `LANGUAGE: Write prose in ${packet.reportLang} while keeping quoted receipts verbatim in their original script/words.`
-    : 'LANGUAGE: Understand English and Hinglish (Hindi in Latin script) natively. Write prose in clear, natural English and keep quoted receipts verbatim in the original wording.';
+  const LANG_NAMES = {
+    en: 'English',
+    hinglish: 'Hinglish (natural Hindi written in Latin/English script)',
+    hi: 'Hindi (हिन्दी, Devanagari script)',
+    bn: 'Bengali (বাংলা)',
+    ta: 'Tamil (தமிழ்)',
+    te: 'Telugu (తెలుగు)',
+    mr: 'Marathi (मराठी)',
+    es: 'Spanish (Español)',
+    pt: 'Portuguese (Português)',
+    fr: 'French (Français)',
+    id: 'Indonesian (Bahasa Indonesia)',
+    de: 'German (Deutsch)',
+    ar: 'Arabic (العربية)',
+  };
+  const langKey = String(packet?.reportLang || 'auto').trim().toLowerCase();
+  const langName = LANG_NAMES[langKey] || (langKey !== 'auto' ? packet.reportLang : '');
+  const langHint = langName
+    ? `LANGUAGE: Write all prose, headings, and advice in ${langName} while keeping quoted receipts verbatim in their original script/words. Keep JSON keys in English.`
+    : 'LANGUAGE: Understand English, Hinglish (Hindi in Latin script), and multilingual chats natively. Write prose in clear, natural English and keep quoted receipts verbatim in the original wording.';
 
   const focusHint = packet?.reportFocus && packet.reportFocus !== 'balanced'
     ? `USER FOCUS: Emphasize "${packet.reportFocus}" in your reading without losing honesty or balance.`
