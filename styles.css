@@ -14651,9 +14651,6 @@ body.ag-tab-hidden .br-amb-stk {
   .date-chip {
     will-change: auto !important;
   }
-  html, body {
-    overscroll-behavior-y: contain;
-  }
 }
 
 /* Privacy Trust Strip & Modal */
