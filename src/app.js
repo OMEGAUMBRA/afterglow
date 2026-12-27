@@ -1,4 +1,11 @@
 import { getLocalModelCapabilities } from './local-model.js?v=141';
+import {
+  STORY_CARD_STYLES,
+  renderStoryCardCanvas,
+  canvasToPngBlob,
+  downloadBlob,
+  shareOrDownloadStoryCard,
+} from './story-card.js?v=260';
 import { runLocalReadings } from './local-reading-runner.js?v=184';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=183';
 import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=183';
@@ -3300,8 +3307,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         </div>
         <div class="trust-strip" role="list" aria-label="Privacy guarantees">
           <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No sign-up needed</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>No servers storing chats</span>
-          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Your files stay private</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Raw file stays on device</span>
+          <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Local-only AI option</span>
           <span class="trust-item" role="listitem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>Delete anytime in one click</span>
         </div>
       </section>
@@ -3676,185 +3683,139 @@ function saveDayStamps(map, s) {
 async function downloadSharePosterPng(kind = 'receipt') {
   try {
     const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
-    const st = s.psychStats || {};
-    const peakHr = peakArchiveHour(s.story.hourly);
-    const v = s.verdict || {};
-    const styles = getComputedStyle(document.documentElement);
-    const bg = styles.getPropertyValue('--bg').trim() || '#fff8f0';
-    const ink = styles.getPropertyValue('--text').trim() || '#1d1624';
-    const muted = styles.getPropertyValue('--muted').trim() || '#52435e';
-    const acc = styles.getPropertyValue('--accent').trim() || '#ff6b2b';
-    const acc2 = styles.getPropertyValue('--accent-2').trim() || '#3b82f6';
-    const isDark = state.theme === 'cafe';
-
-    if (document.fonts?.ready) {
-      await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 900))]);
-    }
-
-    const W = 1080;
-    const H = 1350;
-    const canvas = document.createElement('canvas');
-    canvas.width = W;
-    canvas.height = H;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
+    const theme = state.theme === 'cafe' ? 'cafe' : (state.theme === 'anime' ? 'anime' : 'bubblegum');
+    const canvas = await renderStoryCardCanvas(s, { style: kind, theme, hideNames: false });
+    if (!canvas) {
       showToast('Could not save that card on this browser right now.', 'info');
       return;
     }
-    const drawRounded = (x, y, w, h, r) => {
-      ctx.beginPath();
-      if (typeof ctx.roundRect === 'function') {
-        ctx.roundRect(x, y, w, h, r);
-      } else {
-        const rr = Math.min(r, w / 2, h / 2);
-        ctx.moveTo(x + rr, y);
-        ctx.arcTo(x + w, y, x + w, y + h, rr);
-        ctx.arcTo(x + w, y + h, x, y + h, rr);
-        ctx.arcTo(x, y + h, x, y, rr);
-        ctx.arcTo(x, y, x + w, y, rr);
-        ctx.closePath();
-      }
-    };
-
-    // Vibrant two-tone backdrop
-    const grad = ctx.createLinearGradient(0, 0, W, H);
-    grad.addColorStop(0, bg);
-    grad.addColorStop(1, isDark ? '#2d211b' : '#ffeef7');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, W, H);
-
-    // Soft glow blobs
-    const g1 = ctx.createRadialGradient(200, 200, 10, 200, 200, 380);
-    g1.addColorStop(0, acc + '44');
-    g1.addColorStop(1, 'transparent');
-    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
-    const g2 = ctx.createRadialGradient(900, 1140, 10, 900, 1140, 420);
-    g2.addColorStop(0, acc2 + '3b');
-    g2.addColorStop(1, 'transparent');
-    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
-
-    // Main rounded poster card
-    const pad = 74;
-    const paper = isDark ? '#f4eadb' : '#fffdf9';
-    const pInk = '#1d1624';
-    ctx.fillStyle = paper;
-    drawRounded(pad, 92, W - pad * 2, H - 184, 42);
-    ctx.fill();
-    ctx.strokeStyle = isDark ? '#d4a373' : 'rgba(29,22,36,0.12)';
-    ctx.lineWidth = 4;
-    ctx.stroke();
-
-    // Header brand strip
-    ctx.fillStyle = acc;
-    drawRounded(pad + 64, 158, 220, 48, 24);
-    ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = '700 22px "DM Sans", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText('AFTERGLOW', pad + 174, 190);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#6b5b73';
-    ctx.font = '600 24px "DM Sans", system-ui, sans-serif';
-    ctx.fillText(`${s.meta.startDate}  →  ${s.meta.endDate}`, pad + 64, 260);
-
-    // Main Title
-    ctx.fillStyle = pInk;
-    ctx.font = '800 66px "Bricolage Grotesque", system-ui, sans-serif';
-    const headline = kind === 'verdict' ? (v.title || 'Your Chat Match') : `${s.meta.youName} & ${s.meta.partnerName}`;
-    ctx.fillText(headline.slice(0, 26), pad + 64, 344);
-
-    if (kind === 'verdict' && v.tagline) {
-      ctx.fillStyle = '#52435e';
-      ctx.font = '500 30px "DM Sans", system-ui, sans-serif';
-      const words = v.tagline.split(' ');
-      let line = '', y = 408;
-      for (const w of words) {
-        const test = line ? `${line} ${w}` : w;
-        if (ctx.measureText(test).width > W - pad * 2 - 128) {
-          ctx.fillText(line, pad + 64, y);
-          line = w; y += 42;
-          if (y > 510) break;
-        } else line = test;
-      }
-      if (line && y <= 510) ctx.fillText(line, pad + 64, y);
-    }
-
-    // Dashed divider
-    const divY = kind === 'verdict' ? 548 : 408;
-    ctx.setLineDash([12, 10]);
-    ctx.strokeStyle = 'rgba(29,22,36,0.22)';
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(pad + 64, divY); ctx.lineTo(W - pad - 64, divY); ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Itemized receipt rows
-    const topEmoji = (s.story.top_emojis_you?.[0]?.e || s.story.top_emojis_partner?.[0]?.e || '✨');
-    const pages = s.arc?.metrics?.approxBookPages || Math.max(1, Math.round((s.meta.messageCount * 6) / 250));
-    const rows = kind === 'verdict'
-      ? [
-          ['MATCH', `${v.category || 'friends'}`.toUpperCase()],
-          ['MESSAGES', s.meta.messageCount.toLocaleString()],
-          ['ACTIVE DAYS', `${s.meta.dayCount}`],
-          ['TYPICAL REPLY', st.medianReplyMins ? `${st.medianReplyMins} min` : '—'],
-          ['PEAK HOUR', peakHr.label],
-          ['TOP EMOJI', topEmoji],
-        ]
-      : [
-          ['TOTAL MESSAGES', s.meta.messageCount.toLocaleString()],
-          ['ACTIVE DAYS', `${s.meta.dayCount} days`],
-          ['YOU / THEM', `${s.story.you_total.toLocaleString()} / ${s.story.partner_total.toLocaleString()}`],
-          ['PEAK HOUR', `${peakHr.label} (${peakHr.total} msgs)`],
-          ['TYPICAL REPLY', st.medianReplyMins ? `${st.medianReplyMins} min` : '—'],
-          ['BOOK PAGES', `~${pages} pages`],
-          ['LONGEST STREAK', `${s.arc?.metrics?.longestStreak || 1} days`],
-          ['SIGNATURE EMOJI', topEmoji],
-        ];
-
-    let ry = divY + 64;
-    for (const [k, val] of rows) {
-      ctx.fillStyle = '#6b5b73';
-      ctx.font = '600 24px "JetBrains Mono", monospace';
-      ctx.textAlign = 'left';
-      ctx.fillText(k, pad + 64, ry);
-      ctx.fillStyle = pInk;
-      ctx.font = '700 30px "DM Sans", system-ui, sans-serif';
-      ctx.textAlign = 'right';
-      ctx.fillText(String(val), W - pad - 64, ry);
-      ry += 68;
-    }
-
-    // Barcode footer
-    const bcY = H - 236;
-    ctx.fillStyle = pInk;
-    for (let x = pad + 180; x < W - pad - 180; x += 12) {
-      const w = ((x * 7 + s.meta.messageCount) % 5 === 0) ? 7 : 3;
-      ctx.fillRect(x, bcY, w, 68);
-    }
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#6b5b73';
-    ctx.font = '600 20px "JetBrains Mono", monospace';
-    ctx.fillText(`ORDER #${String(s.meta.dayCount).padStart(4, '0')} · AFTERGLOW`, W / 2, bcY + 104);
-
-    // Trigger download
-    const blob = await new Promise((res) => {
-      try { canvas.toBlob(res, 'image/png'); } catch { res(null); }
-    });
+    const blob = await canvasToPngBlob(canvas);
     if (!blob) {
       showToast('Could not save that card right now — try again in a moment.', 'info');
       return;
     }
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `afterglow-${kind}-${s.meta.startDate || 'chat'}.png`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    downloadBlob(blob, `afterglow-${kind}-${s.meta.startDate || 'chat'}.png`);
   } catch (e) {
     console.warn('Poster export skipped:', e);
     showToast('Could not save that card right now — try again in a moment.', 'info');
+  }
+}
+
+async function openStoryShareSheet(initialStyle = 'wrap') {
+  try {
+    const existing = document.getElementById('ag-share-sheet');
+    if (existing) existing.remove();
+    const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
+    if (!s?.meta) {
+      showToast('Open a chat first to create your Story card.', 'info');
+      return;
+    }
+    const theme = state.theme === 'cafe' ? 'cafe' : (state.theme === 'anime' ? 'anime' : 'bubblegum');
+    let currentStyle = STORY_CARD_STYLES.some((st) => st.id === initialStyle) ? initialStyle : 'wrap';
+    let hideNames = false;
+    let activeCanvas = null;
+    let renderToken = 0;
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'ag-share-sheet';
+    backdrop.className = 'ag-share-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-label', 'Share Afterglow Story Card');
+    backdrop.innerHTML = `
+      <div class="ag-share-modal">
+        <div class="ag-share-head">
+          <div>
+            <h3>Share to Story</h3>
+            <p>1080×1920 · Sized for Instagram Stories &amp; Status</p>
+          </div>
+          <button type="button" class="ag-share-close" id="ag-share-close" aria-label="Close">×</button>
+        </div>
+        <div class="ag-share-tabs" role="tablist" aria-label="Card style">
+          ${STORY_CARD_STYLES.map((st) => `<button type="button" role="tab" class="ag-share-tab${st.id === currentStyle ? ' is-active' : ''}" data-card-style="${st.id}" aria-selected="${st.id === currentStyle}">${esc(st.label)}</button>`).join('')}
+        </div>
+        <div class="ag-share-stage">
+          <div class="ag-share-preview-wrap" id="ag-share-preview-wrap">
+            <span class="ag-share-loading">Rendering card…</span>
+          </div>
+        </div>
+        <label class="ag-share-toggle">
+          <input type="checkbox" id="ag-share-hide-names" />
+          <span>Hide real names (show <strong>You &amp; Them</strong>)</span>
+        </label>
+        <div class="ag-share-actions">
+          <button type="button" class="btn-primary ag-share-primary" id="ag-share-go">Share to Story</button>
+          <button type="button" class="btn-secondary" id="ag-share-save">Save PNG</button>
+        </div>
+      </div>`;
+    document.body.appendChild(backdrop);
+
+    const previewWrap = backdrop.querySelector('#ag-share-preview-wrap');
+    const close = () => {
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    backdrop.querySelector('#ag-share-close')?.addEventListener('click', close);
+
+    const updatePreview = async () => {
+      const token = ++renderToken;
+      previewWrap.innerHTML = '<span class="ag-share-loading">Rendering card…</span>';
+      const canvas = await renderStoryCardCanvas(s, { style: currentStyle, theme, hideNames });
+      if (token !== renderToken) return;
+      if (!canvas) {
+        previewWrap.innerHTML = '<span class="ag-share-loading">Could not render preview.</span>';
+        return;
+      }
+      activeCanvas = canvas;
+      canvas.className = 'ag-share-canvas';
+      previewWrap.innerHTML = '';
+      previewWrap.appendChild(canvas);
+    };
+
+    backdrop.querySelectorAll('[data-card-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentStyle = btn.getAttribute('data-card-style') || 'wrap';
+        backdrop.querySelectorAll('[data-card-style]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('is-active', active);
+          b.setAttribute('aria-selected', String(active));
+        });
+        updatePreview();
+      });
+    });
+
+    backdrop.querySelector('#ag-share-hide-names')?.addEventListener('change', (e) => {
+      hideNames = Boolean(e.target.checked);
+      updatePreview();
+    });
+
+    backdrop.querySelector('#ag-share-go')?.addEventListener('click', async () => {
+      if (!activeCanvas) return;
+      await shareOrDownloadStoryCard(activeCanvas, {
+        style: currentStyle,
+        startDate: s.meta.startDate || 'chat',
+        onToast: showToast,
+      });
+    });
+
+    backdrop.querySelector('#ag-share-save')?.addEventListener('click', async () => {
+      if (!activeCanvas) return;
+      const blob = await canvasToPngBlob(activeCanvas);
+      if (!blob) {
+        showToast('Could not save that card right now.', 'info');
+        return;
+      }
+      downloadBlob(blob, `afterglow-${currentStyle}-${s.meta.startDate || 'chat'}.png`);
+      showToast('Saved 1080×1920 PNG — ready for Stories!');
+    });
+
+    await updatePreview();
+  } catch (e) {
+    console.warn('Share sheet skipped:', e);
+    showToast('Could not open the Story card right now.', 'info');
   }
 }
 
@@ -4662,6 +4623,7 @@ function renderStory() {
           ${recoveredName ? `<p class="name-recovery-note">Suggested name: <strong>${esc(recoveredName.sender)}</strong> · from ${esc(recoveredName.nameRecoveryReason)}. You can edit it below.</p>` : ''}
           <div class="mode-strip">
             <button type="button" class="btn-primary" id="btn-goto-report" style="padding:5px 13px;font-size:12px">📝 Open Report</button>
+            <button type="button" class="btn-secondary" id="btn-share-story-wrap" style="padding:5px 13px;font-size:12px">↗ Share Story</button>
             <button type="button" class="btn-secondary" id="btn-goto-verdict" style="padding:5px 12px;font-size:12px">🔮 What are we?</button>
             <button type="button" class="btn-ghost" id="btn-goto-quiz" style="padding:5px 12px;font-size:12px">✨ Take Quiz</button>
             <button type="button" class="btn-ghost" id="btn-replay-walkthrough" style="padding:5px 12px;font-size:12px">▶ Story recap</button>
@@ -5062,7 +5024,7 @@ function renderStory() {
               <div class="rcpt-barcode" aria-hidden="true"></div>
               <div class="rcpt-foot">AFTERGLOW · THANK YOU FOR CHATTING</div>
             </article>
-            <button type="button" class="btn-primary" id="btn-dl-receipt" style="margin-top:16px">Download Story Poster (PNG)</button>
+            <button type="button" class="btn-primary" id="btn-dl-receipt" style="margin-top:16px">↗ Share Story Card</button>
           </div>
         </section>`;
     })()}
@@ -5703,6 +5665,7 @@ function renderVerdict() {
             <span class="verdict-kicker" style="opacity:.82">${esc(v.themeLabel)} vibe</span>
           </div>
           <div class="row-gap">
+            <button type="button" class="btn-xs" id="btn-share-verdict-card">↗ Share Story</button>
             ${themeActive
               ? `<button type="button" class="btn-xs" id="btn-reset-base-theme">Back to ${esc(THEME_MAP[state.baseTheme]?.name || state.baseTheme)}</button>`
               : `<button type="button" class="btn-xs" id="btn-apply-verdict-theme">Apply ${esc(v.themeLabel)} theme</button>`}
@@ -7015,7 +6978,9 @@ function bindDashboardEvents() {
     } catch {}
   });
 
-  document.getElementById('btn-dl-receipt')?.addEventListener('click', () => downloadSharePosterPng('receipt'));
+  document.getElementById('btn-dl-receipt')?.addEventListener('click', () => openStoryShareSheet('receipt'));
+  document.getElementById('btn-share-story-wrap')?.addEventListener('click', () => openStoryShareSheet('wrap'));
+  document.getElementById('btn-share-verdict-card')?.addEventListener('click', () => openStoryShareSheet('verdict'));
 
   // Email My Report + Colorful 6-Digit OTP + Flowing RGB Beam
   const buildEmailReportPayload = () => {
