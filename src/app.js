@@ -39,7 +39,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=262';
+} from './ai-engine.js?v=263';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';
@@ -935,7 +935,7 @@ function renderNarrativeWithQuotes(text, dateStr, contexts, opts = {}) {
     });
   const restore = (s) => hl(s).replace(/\u0000Q(\d+)\u0000/g, (_m, i) => tokens[Number(i)] || '');
   if (!splitBeats) return restore(withTokens);
-  const sentences = withTokens.match(/[^.!?]+[.!?]+(?:\s|$)/g) || [withTokens];
+  const sentences = withTokens.match(/[^.!?]+(?:[.!?]+(?:\s|$)|$)/g) || [withTokens];
   if (sentences.length <= 2) return restore(withTokens);
   const beats = [];
   for (let i = 0; i < sentences.length; i += 2) {
@@ -2135,7 +2135,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         signal: ac.signal,
         messages: rawMsgs,
         maxBatches: 0,
-        batchSize: 8,
+        batchSize: 3,
         concurrency: 2,
         maxTotalMs: 55000,
         onProgress: (msg, pct) => {
@@ -5444,7 +5444,7 @@ function renderTimeline() {
             <div class="day-head">
               <div>
                 <div class="day-date">${esc(d.date)}</div>
-                <div class="day-tone">${esc(d.aiEnriched ? d.tone_tag : (d.scenes?.[0]?.title || d.tone_tag))}</div>
+                <div class="day-tone">${esc(d.aiEnriched ? d.tone_tag : ((d.scenes?.[0]?.title && !/^(?:A moment from the chat|A personal story surfaces|An attempt to clear the air)$/i.test(d.scenes[0].title)) ? d.scenes[0].title : d.tone_tag))}</div>
               </div>
               <div class="row-gap">${localDayButton(d)}<span class="score-pill" style="border-color:${scoreColor(d.score)}">${d.score} / 10</span></div>
             </div>
@@ -5456,6 +5456,16 @@ function renderTimeline() {
                 <div class="persp-col is-partner"><div class="persp-lbl">${esc(s.meta.partnerName)}<span class="ag-m-colon" aria-hidden="true">:</span></div><div class="persp-body">${renderNarrativeWithQuotes(d.partner_text, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName, splitBeats: true })}</div></div>
               </div>
               <p class="reading-p"><span class="ag-m-reading-lbl" aria-hidden="true">READING:</span>${renderNarrativeWithQuotes(d.reading, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName, splitBeats: true })}</p>
+              ${(d.aiEnriched && Array.isArray(d.takeaways) && d.takeaways.length) ? `
+                <ul class="day-takeaways" aria-label="What stood out on this day">
+                  ${d.takeaways.map((t) => `<li>${renderNarrativeWithQuotes(t, d.date, d.contexts, { youName: s.meta.youName, partnerName: s.meta.partnerName })}</li>`).join('')}
+                </ul>
+              ` : ''}
+              ${(d.aiEnriched && Array.isArray(d.topics) && d.topics.length) ? `
+                <div class="day-topics" aria-label="Topics from this day">
+                  ${d.topics.map((tp) => `<span class="day-topic-pill">${esc(tp)}</span>`).join('')}
+                </div>
+              ` : ''}
               <div class="ctx-drawer hidden" id="qctx-${esc(d.date)}"></div>
             `)}
             <details class="day-data"><summary>Day breakdown</summary>
@@ -6511,6 +6521,8 @@ function bindDashboardEvents() {
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
         signal: state.aiAbort.signal,
+        messages: rawMsgs,
+        batchSize: 3,
         onProgress: (msg, pct) => {
           state.aiStatus = msg;
           state.aiPct = pct;

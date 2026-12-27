@@ -937,64 +937,160 @@ function getCleanDayMessages(day, byDateMsgs) {
   return (byDateMsgs.get(day.date) || []).filter(isUsableConversationMessage);
 }
 
-function buildDayDigestFromMessages(day, byDateMsgs, avgDaily) {
+const SAMPLING_FILLER_RE = /^(?:lol+|lmao+|rofl+|accha+|acha+|theek+|thik+|hn+|oh+|ah+|uh+|umm+|gm|gn|good\s*morning|good\s*night|bye+|same|true|nice|cool|ok+|k+|kk+|hm+|hmm+|ha+n?|bro|dude|ya+|yup|nope|yeah|yes|no)$/i;
+
+function scoreMessageSubstance(m) {
+  const txt = String(m?.text || '').trim();
+  if (!txt || SAMPLING_FILLER_RE.test(txt)) return 0;
+  let score = Math.min(40, Math.floor(txt.length / 8));
+  if (/\?/.test(txt)) score += 14;
+  if (/\b(?:miss|love|sorry|promise|angry|hurt|upset|scared|worried|tired|happy|proud|cry|cried|fight|argue|exam|result|job|money|plan|meet|flight|hospital|doctor|family|mom|mum|dad|papa|bhai|didi|home|sleep|dream|remember|feel|feeling|truth|honest|why|please)\b/i.test(txt)) score += 22;
+  if (/\b(?:yaad|gussa|pyaar|dukhi|pareshan|tension|chinta|ghar|neend|milna|plan|maa|mummy|papa|khana|tabiyat|paisa|result|exam|bhai|behen|sach|batao|suno)\b/i.test(txt)) score += 22;
+  if (/[😭😢❤️💔🥺😤😠😡😂🥲🫂🙏]/.test(txt)) score += 8;
+  return score;
+}
+
+function parseDateGapDays(prevDate, currDate) {
+  if (!prevDate || !currDate) return null;
+  const a = Date.parse(`${prevDate}T00:00:00Z`);
+  const b = Date.parse(`${currDate}T00:00:00Z`);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
+  return Math.max(0, Math.round((b - a) / 86400000));
+}
+
+function parseMinOfDay(timeStr) {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(timeStr || ''));
+  if (!m) return null;
+  return Number(m[1]) * 60 + Number(m[2]);
+}
+
+function buildDayDigestFromMessages(day, byDateMsgs, avgDaily, prevDay = null) {
   const raw = getCleanDayMessages(day, byDateMsgs);
   if (raw.length) {
-    const pick = raw.length <= 20 ? raw : [
-      ...raw.slice(0, 6),
-      ...raw.slice(Math.max(6, Math.floor(raw.length / 2) - 4), Math.max(6, Math.floor(raw.length / 2) - 4) + 8),
-      ...raw.slice(-6),
-    ];
-    // Deduplicate while preserving chronological order
+    const MAX_LINES = 48;
+    const MAX_PER_DAY_CHARS = 8200;
+    const substantive = raw.filter((m) => !SAMPLING_FILLER_RE.test(String(m?.text || '').trim()));
+    const source = substantive.length >= 4 ? substantive : raw;
+    let chosenIdx = new Set();
+
+    if (source.length <= MAX_LINES) {
+      for (let i = 0; i < source.length; i++) chosenIdx.add(i);
+    } else {
+      for (let i = 0; i < Math.min(7, source.length); i++) chosenIdx.add(i);
+      for (let i = Math.max(0, source.length - 7); i < source.length; i++) chosenIdx.add(i);
+
+      for (let i = 1; i < source.length; i++) {
+        const prevT = parseMinOfDay(source[i - 1].time);
+        const curT = parseMinOfDay(source[i].time);
+        if (prevT !== null && curT !== null && (curT - prevT) >= 120) {
+          chosenIdx.add(i - 1);
+          chosenIdx.add(i);
+          if (i + 1 < source.length) chosenIdx.add(i + 1);
+        }
+      }
+
+      const ranked = source
+        .map((m, idx) => ({ idx, score: scoreMessageSubstance(m) }))
+        .sort((a, b) => b.score - a.score);
+      for (const { idx } of ranked) {
+        if (chosenIdx.size >= MAX_LINES) break;
+        chosenIdx.add(idx);
+        if (idx > 0 && chosenIdx.size < MAX_LINES) chosenIdx.add(idx - 1);
+        if (idx + 1 < source.length && chosenIdx.size < MAX_LINES) chosenIdx.add(idx + 1);
+      }
+    }
+
+    const ordered = [...chosenIdx].sort((a, b) => a - b);
     const seen = new Set();
-    const chosen = [];
-    for (const m of pick) {
+    const linesArr = [];
+    let usedChars = 0;
+    for (const idx of ordered) {
+      const m = source[idx];
       const k = `${m.time || ''}|${m.sender}|${String(m.text).slice(0, 32)}`;
       if (seen.has(k)) continue;
       seen.add(k);
-      chosen.push(m);
-    }
-    const lines = chosen.map((m) => {
       const cue = dayPartCue(m.time);
-      return `${cue ? `[${cue}] ` : ''}${m.sender}: ${cleanTextForPrompt(m.text, 150)}`;
-    }).join('\n');
+      const line = `${cue ? `[${cue}] ` : ''}${m.sender}: ${cleanTextForPrompt(m.text, 260)}`;
+      if (usedChars + line.length + 1 > MAX_PER_DAY_CHARS && linesArr.length >= 6) break;
+      linesArr.push(line);
+      usedChars += line.length + 1;
+    }
+
     const pace = raw.length <= 5
       ? 'very quiet'
-      : day.total >= avgDaily * 1.4
-        ? 'busy'
-        : day.total <= avgDaily * 0.5
-          ? 'quiet'
-          : 'normal';
+      : day.total >= avgDaily * 2.0
+        ? 'huge'
+        : day.total >= avgDaily * 1.35
+          ? 'busy'
+          : day.total <= avgDaily * 0.5
+            ? 'quiet'
+            : 'normal';
+    const gapDays = prevDay ? parseDateGapDays(prevDay.date, day.date) : null;
+    const gapNote = gapDays && gapDays >= 2 ? `, follows a ${gapDays}-day silence` : '';
+    const prevToneNote = prevDay?.tone_tag ? `, previous active day was "${cleanTextForPrompt(prevDay.tone_tag, 70)}"` : '';
+    const opener = raw[0]?.sender ? `, opened by ${raw[0].sender}` : '';
+    const closer = raw.length > 1 && raw[raw.length - 1]?.sender ? `, closed by ${raw[raw.length - 1].sender}` : '';
     const mediaHint = (day.mediaCount || 0) > 0 ? ', includes shared media' : '';
-    return `DATE ${day.date} (context: ${pace} day${mediaHint}; ${raw.length} written lines shown from ${day.total} total — do NOT recite counts):\n${lines}`;
+    return `DATE ${day.date} (context: ${pace} day${gapNote}${prevToneNote}${opener}${closer}${mediaHint}; ${linesArr.length} key lines from ${raw.length} written / ${day.total} total — do NOT recite raw counts):\n${linesArr.join('\n')}`;
   }
   return String(day.digest || `DATE ${day.date} (quiet day)`)
     .replace(/\[\d{1,2}:\d{2}\]/g, '')
     .replace(/https?:\/\/\S+/g, '')
-    .slice(0, 1200);
+    .slice(0, 1800);
 }
 
-function buildBatchPrompt(batchDays, youName, partnerName, { mode = '', avgDaily = 20, byDateMsgs = new Map() } = {}) {
-  const digests = batchDays.map((d) => buildDayDigestFromMessages(d, byDateMsgs, avgDaily)).join('\n\n').slice(0, 34000);
+function buildBatchPrompt(
+  batchDays,
+  youName,
+  partnerName,
+  {
+    mode = '',
+    inferredLabel = '',
+    avgDaily = 20,
+    byDateMsgs = new Map(),
+    reportLang = 'auto',
+    reportTone = 'direct',
+    reportContext = '',
+    readerConfirmed = false,
+    prevDayByDate = new Map(),
+  } = {},
+) {
+  const digests = batchDays
+    .map((d) => buildDayDigestFromMessages(d, byDateMsgs, avgDaily, prevDayByDate.get(d.date) || null))
+    .join('\n\n')
+    .slice(0, 39000);
+  const relCtx = inferredLabel || mode || '';
+  const toneLine = reportTone === 'warm'
+    ? '- TONE: Warm, caring, and observant — speak with empathy and closeness while staying honest about what happened.'
+    : reportTone === 'funny'
+      ? '- TONE: Witty, sharp, and human — catch the genuinely funny habits, banter, and timing without flattening real emotions.'
+      : '- TONE: Candid, perceptive, and personal — tell the real truth of the day with zero fluff, zero vague filler, and zero robotic summaries.';
+  const langRule = formatReportLangRule(reportLang);
+
   return [
-    `You are Afterglow writing rich, warm, plain-English daily diary entries for "${youName}" and "${partnerName}".`,
-    mode ? `Detected relationship context: ${mode} (never assume romance unless the chat itself clearly shows it).` : 'Infer the real relationship from tone and topics — never assume romance for family, friends, or work.',
+    `You are Afterglow writing deeply specific, personal, magazine-quality daily entries for "${youName}"${readerConfirmed ? ' (the reader)' : ''} and "${partnerName}".`,
+    relCtx ? `Relationship context: ${relCtx} (never assume romance unless the chat itself clearly shows it).` : 'Infer the real relationship from tone and topics — never assume romance for family, friends, or work.',
+    reportContext ? `Reader note (trust this real-life context): "${String(reportContext).slice(0, 240)}"` : '',
     `For quiet background calibration only: a typical day in this chat averages around ${Math.max(1, Math.round(avgDaily))} messages. Score each day (0.0–10.0) relative to THEIR normal.`,
-    'Voice & depth rules (critical):',
-    '- Write like a caring, observant friend telling the story of the day in order: how it started -> what shifted -> how it ended, connecting action and reply naturally.',
-    '- Busy or normal days: give real room to breathe — "you_text": 4-6 vivid plain sentences (~450-650 chars), "partner_text": 4-6 vivid plain sentences (~450-650 chars), "reading": 4-5 flowing sentences (~380-550 chars) explaining what connects the day AND why the score matches this chat\'s normal.',
-    '- Very quiet days (1-5 short written lines): stay completely honest in 2-3 crisp sentences per field. NEVER pad or invent fiction.',
-    '- "tone_tag": a vivid, warm 4-7 word headline showing how the day MOVED (e.g. "Quick errand turns into warm check-in").',
-    '- "takeaways": 2-4 sharp, plain-English insights.',
-    '- "topics": 2-4 REAL conversation topics only (never Hinglish helper verbs like "dena", "bhej", "karna", "lena", "hona", never URLs, never attachments or metadata).',
-    '- Weave 1-2 short exact quotes inside double quotes when helpful (never invent quotes or narrate "Liked a message", "sent an attachment", Spotify Blend invites, or bare URLs).',
-    '- ZERO robotic stat dumps ("2 texts (67%)", "Peak window 10:00–12:00", "Recurring words:"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early on", "later that afternoon", "that evening", "late at night").',
-    '- Native English & Hinglish (Romanised Hindi): understand phrases like "khana khaya", "code bhej dena", "exam dena" naturally.',
+    'Voice, specificity & depth rules (CRITICAL — do NOT generalize or compress!):',
+    '- Read the actual SITUATION of each day like someone who was sitting right next to them: what started the day, what concrete topic/event/mood drove it, who pushed or pulled back, where the energy shifted, what joke/frustration/care showed up underneath the surface, and how the conversation landed.',
+    '- NEVER write vague filler that could apply to any two people on earth (banned: "they chatted casually", "shared updates", "kept the conversation going", "friendly banter", "checking in on daily life"). Every sentence must name something SPECIFIC that actually happened on THAT date.',
+    '- NO artificial word ceiling: write as richly and thoroughly as the day deserves. On rich/normal/busy days, let "you_text", "partner_text", and "reading" breathe into full, vivid, flowing multi-sentence portraits (6–10+ sentences when the day has real substance — do NOT cut the story short!).',
+    '- On genuinely tiny quiet days (1–5 short written lines), stay completely honest and grounded in 2–4 sharp sentences — never pad or invent things that did not happen.',
+    '- If there was a silence gap before this day or a mood shift from the previous active day, weave that naturally into the story.',
+    toneLine,
+    langRule,
+    '- "tone_tag": a sharp, vivid 5–9 word headline naming the specific event or shift of THAT day (e.g. "Late-night exam panic turns into calm reassurance").',
+    '- "takeaways": 3–6 sharp, specific, genuinely insightful observations about THIS day.',
+    '- "topics": 2–6 REAL specific topics only (never Hinglish helper verbs like "dena", "bhej", "karna", "lena", "hona", never URLs, attachments, or metadata).',
+    '- Weave exact short quotes inside double quotes right into the narrative when they capture the voice or turning point. NEVER invent quotes or narrate "Liked a message", "sent an attachment", Spotify Blend invites, or bare URLs.',
+    '- ZERO robotic stat dumps ("2 texts (67%)", "Peak window 10:00–12:00", "Recurring words:"). ZERO timestamp spam ("at 20:08... at 22:13..."). Use natural cues ("early on", "later that afternoon", "after a long quiet stretch", "late at night").',
+    '- Native English & Hinglish (Romanised Hindi): understand everyday phrases like "khana khaya", "code bhej dena", "exam dena", "tabiyat kaisi hai" effortlessly.',
     '- Return ONLY a valid JSON array with one object per date requested:',
-    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"warm evocative 4-7 word headline","you_text":"4-6 rich plain sentences about ' + youName + '","partner_text":"4-6 rich plain sentences about ' + partnerName + '","reading":"4-5 flowing sentences covering the story arc and score rationale","takeaways":["plain insight 1","plain insight 2"],"topics":["real topic 1","real topic 2"]}]',
+    '[{"date":"YYYY-MM-DD","score":0.0,"tone_tag":"specific vivid 5-9 word headline","you_text":"rich, specific, unhurried story of ' + youName + ' on this exact day","partner_text":"rich, specific, unhurried story of ' + partnerName + ' on this exact day","reading":"deep, flowing synthesis explaining what actually happened, the emotional undercurrent, how it connects to surrounding days, and why the score fits","takeaways":["specific insight 1","specific insight 2","specific insight 3"],"topics":["specific topic 1","specific topic 2","specific topic 3"]}]',
     '',
     digests,
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 function buildMediaOnlyDayNote(day) {
@@ -1629,11 +1725,19 @@ export function buildClipboardPacket(skeleton, messages = []) {
   const avgDaily = skeleton.days.length
     ? skeleton.days.reduce((a, d) => a + (d.total || 0), 0) / skeleton.days.length
     : 20;
-  const sampleDays = skeleton.days.slice(0, 12);
+  const sampleDays = skeleton.days.slice(0, 8);
+  const prevDayByDate = new Map();
+  for (let i = 1; i < skeleton.days.length; i++) prevDayByDate.set(skeleton.days[i].date, skeleton.days[i - 1]);
   return buildBatchPrompt(sampleDays, skeleton.meta.youName, skeleton.meta.partnerName, {
     mode: skeleton.meta.mode || '',
+    inferredLabel: skeleton.meta.inferredLabel || '',
     avgDaily,
     byDateMsgs,
+    reportLang: skeleton.meta.reportLang || 'auto',
+    reportTone: skeleton.meta.reportTone || 'direct',
+    reportContext: skeleton.meta.reportContext || '',
+    readerConfirmed: Boolean(skeleton.meta.readerPerspectiveConfirmed),
+    prevDayByDate,
   });
 }
 
@@ -1653,14 +1757,14 @@ export function applyAiDayReadings(skeleton, readings) {
     if (r.partner_text) day.partner_text = String(r.partner_text).trim();
     if (r.reading) day.reading = String(r.reading).trim();
     if (Array.isArray(r.takeaways)) {
-      const cleanTakeaways = r.takeaways.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4);
+      const cleanTakeaways = r.takeaways.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 8);
       if (cleanTakeaways.length) day.takeaways = cleanTakeaways;
     }
     if (Array.isArray(r.topics)) {
       const cleanTopics = r.topics
         .map((s) => String(s || '').replace(/https?:\/\/\S+/g, '').trim())
         .filter((s) => s.length >= 2 && !BAD_TOPIC_RE.test(s))
-        .slice(0, 4);
+        .slice(0, 6);
       if (cleanTopics.length) day.topics = cleanTopics;
     }
     day.aiEnriched = true;
@@ -1680,7 +1784,7 @@ export async function generateAfterglowAI(
     onCheckpoint,
     messages = [],
     maxBatches = 0,
-    batchSize = 8,
+    batchSize = 3,
     concurrency = 2,
     maxTotalMs = 0,
   } = {},
@@ -1695,6 +1799,10 @@ export async function generateAfterglowAI(
   const avgDaily = skeleton.days.length
     ? skeleton.days.reduce((a, d) => a + (d.total || 0), 0) / skeleton.days.length
     : 20;
+  const prevDayByDate = new Map();
+  for (let i = 1; i < skeleton.days.length; i++) {
+    prevDayByDate.set(skeleton.days[i].date, skeleton.days[i - 1]);
+  }
 
   // Separate empty/media-only days from real written days when raw messages are supplied
   const pendingDays = [];
@@ -1737,8 +1845,14 @@ export async function generateAfterglowAI(
     if (quotaStopped || isDeadlineHit()) return false;
     const prompt = buildBatchPrompt(batch, skeleton.meta.youName, skeleton.meta.partnerName, {
       mode: skeleton.meta.mode || '',
+      inferredLabel: skeleton.meta.inferredLabel || '',
       avgDaily,
       byDateMsgs,
+      reportLang: skeleton.meta.reportLang || 'auto',
+      reportTone: skeleton.meta.reportTone || 'direct',
+      reportContext: skeleton.meta.reportContext || '',
+      readerConfirmed: Boolean(skeleton.meta.readerPerspectiveConfirmed),
+      prevDayByDate,
     });
     try {
       const raw = await runPrompt(prompt, {
@@ -1750,8 +1864,17 @@ export async function generateAfterglowAI(
         maxOutputTokens: MAX_OUTPUT_TOKENS,
       });
       const parsed = extractJson(raw);
-      if (Array.isArray(parsed)) applyAiDayReadings(skeleton, parsed);
-      doneDays += batch.length;
+      const updatedCount = Array.isArray(parsed) ? applyAiDayReadings(skeleton, parsed) : 0;
+      const missingDays = updatedCount < batch.length ? batch.filter((d) => !d.aiEnriched) : [];
+      doneDays += updatedCount || (missingDays.length ? 0 : batch.length);
+      if (missingDays.length && batch.length > 1 && !isDeadlineHit()) {
+        for (const md of missingDays) {
+          await abortableDelay(200, signal);
+          await runBatchResilient([md]);
+        }
+      } else if (missingDays.length) {
+        failedDays += missingDays.length;
+      }
       consecutiveFailures = 0;
       const pctNow = totalSteps ? Math.round(((doneDays + failedDays) / totalSteps) * 100) : 100;
       onProgress?.(`Saved ${doneDays} of ${totalDays} days…`, pctNow, doneDays, totalDays);
