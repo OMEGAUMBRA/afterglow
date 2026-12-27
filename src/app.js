@@ -1121,10 +1121,21 @@ function setTheme(theme, { persistBase = true } = {}) {
   renderAmbientStickers(normalized);
 
   document.querySelectorAll('[data-th]').forEach((b) => b.classList.toggle('active', b.dataset.th === normalized));
-  const heroImg = document.getElementById('hero-preview-img');
-  if (heroImg) {
-    const want = normalized === 'bubblegum' ? 'assets/pop-hero.webp' : 'assets/hero-scene.webp';
-    if (!heroImg.src.endsWith(want)) heroImg.src = want;
+  const heroVid = document.getElementById('hero-preview-img');
+  if (heroVid) {
+    const key = normalized === 'bubblegum' ? 'bubblegum' : normalized === 'cafe' ? 'cafe' : 'anime';
+    const wantMp4 = `assets/hero-live-${key}.mp4`;
+    const wantPoster = `assets/hero-live-${key}.webp`;
+    if (heroVid.tagName === 'VIDEO') {
+      if (!heroVid.getAttribute('src')?.endsWith(wantMp4)) {
+        heroVid.poster = wantPoster;
+        heroVid.src = wantMp4;
+        heroVid.load();
+        heroVid.play?.().catch(() => {});
+      }
+    } else if (!heroVid.src.endsWith(wantPoster)) {
+      heroVid.src = wantPoster;
+    }
   }
   const heroIcon = document.querySelector('#hero-splash .stk-icon');
   if (heroIcon) heroIcon.innerHTML = themeStickerIcon(normalized);
@@ -3152,7 +3163,9 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     return;
   }
 
-  const previewImgSrc = state.theme === 'bubblegum' ? 'assets/pop-hero.webp' : 'assets/hero-scene.webp';
+  const heroThemeKey = state.theme === 'bubblegum' ? 'bubblegum' : state.theme === 'cafe' ? 'cafe' : 'anime';
+  const previewVideoSrc = `assets/hero-live-${heroThemeKey}.mp4`;
+  const previewPosterSrc = `assets/hero-live-${heroThemeKey}.webp`;
   const curSplash = splashMeta(state.splashIdx);
   const sealText = state.theme === 'bubblegum' ? 'BUBBLEGUM' : state.theme === 'cafe' ? 'MIDNIGHT VELVET' : 'SAKURA';
   const activeGuide = EXPORT_GUIDES[state.guidePlatform] || EXPORT_GUIDES.whatsapp;
@@ -3229,7 +3242,7 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
             <span class="seal-txt">${esc(sealText)}</span>
           </span>
           <div class="preview-visual-wrap">
-            <img class="hero-visual" id="hero-preview-img" src="${previewImgSrc}" alt="Afterglow chat scrapbook aesthetic preview" decoding="async" fetchpriority="high" data-hide-on-error="1" />
+            <video class="hero-visual" id="hero-preview-img" src="${previewVideoSrc}" poster="${previewPosterSrc}" autoplay loop muted playsinline preload="auto" aria-label="Afterglow live theme preview"></video>
             <div class="preview-visual-scrim">
               <svg class="preview-pulse-svg" viewBox="0 0 320 52" fill="none" aria-hidden="true">
                 <defs>
