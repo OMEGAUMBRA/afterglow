@@ -39,7 +39,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=264';
+} from './ai-engine.js?v=265';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
 import { initOneko } from './oneko.js?v=245';
@@ -56,7 +56,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=262';
+} from './mirror-report.js?v=265';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -4547,7 +4547,7 @@ function renderEmailReportSection(s, activeMirror, deep) {
         <div class="rgb-cta-wrap">
           <button type="button" class="rgb-cta-btn" id="btn-mail-create" ${state.mailBusy ? 'disabled' : ''}>
             ${state.mailBusy ? '<span class="rgb-cta-spinner" aria-hidden="true"></span>' : ''}
-            <span>${state.mailBusy ? 'Preparing your report…' : (step === 'sent' ? 'Send again' : 'Create my report')}</span>
+            <span>${state.mailBusy ? 'Sending…' : (step === 'sent' ? 'Send again' : 'Email me this report')}</span>
           </button>
         </div>
         ${state.mailStatus ? `<p class="mail-status-note${noteCls}">${esc(state.mailStatus)}</p>` : ''}
@@ -5905,20 +5905,24 @@ function formatEditorialProse(text) {
   return esc(String(text || ''))
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*\n]+)\*/g, '<em>$1</em>')
-    .replace(/`([^`\n]+)`/g, '<code class="br-code-pill">$1</code>');
+    .replace(/`([^`\n]+)`/g, '$1');
 }
 
 function renderEditorialBlocks(blocks = []) {
   return (blocks || []).map((b) => {
     if (!b) return '';
     if (b.type === 'bubbles' && Array.isArray(b.items) && b.items.length) {
-      return `<div class="br-bubbles">${b.items.map((it) => `
-        <div class="br-bub-row ${it.isYou ? 'is-out' : 'is-in'}">
+      return `<div class="br-bubbles">${b.items.map((it, idx) => {
+        const prev = idx > 0 ? b.items[idx - 1] : null;
+        const sameAsPrev = Boolean(prev && prev.isYou === it.isYou && prev.sender === it.sender);
+        return `
+        <div class="br-bub-row ${it.isYou ? 'is-out' : 'is-in'}${sameAsPrev ? ' is-grouped' : ''}">
           <div class="br-bub ${it.isYou ? 'is-out' : 'is-in'}">
-            ${!it.isYou && it.sender ? `<span class="br-bub-who">${esc(it.sender)}</span>` : ''}
+            ${!it.isYou && it.sender && !sameAsPrev ? `<span class="br-bub-who">${esc(it.sender)}</span>` : ''}
             <span>${esc(it.text)}</span>
           </div>
-        </div>`).join('')}</div>`;
+        </div>`;
+      }).join('')}</div>`;
     }
     return `<p class="br-prose">${formatEditorialProse(b.text)}</p>`;
   }).join('');
@@ -6007,40 +6011,22 @@ function renderEditorialReportTab() {
               <p class="br-progress-txt">${esc(statusMsg || 'Reading your chat timeline…')}</p>
             </div>` : ''}
         </div>
-        ${renderEmailReportSection(s, activeMirror, deep)}
       </div>`;
   }
 
   return `
     <article class="br-report-page">
       <header class="br-hero">
-        ${(() => {
-          const heroAmb = resolveVerdictAmbientStickers({ title: rep.title, tagline: rep.tagline, emoji: s.verdict?.emoji, category: s.meta?.mode }, state.theme, 6);
-          return `<div class="br-hero-ambient" aria-hidden="true">${heroAmb.map((item, i) => {
-            const fbSrc = item.fallback ? ` data-fallback-src="${esc(item.fallback)}"` : '';
-            return `<span class="br-amb-stk br-amb-stk-${i + 1}"><img class="vc-stk-img ${item.motion}" src="${esc(item.url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"${fbSrc} data-hide-on-error="1" /></span>`;
-          }).join('')}</div>`;
-        })()}
         <div class="br-perspective-row">
-          <span class="br-pov-pill">Written for ${esc(youLabel)} · reading ${esc(partnerLabel)}</span>
+          <span class="br-pov-pill">For ${esc(youLabel)} · about ${esc(partnerLabel)}</span>
           ${readMins ? `<span class="br-meta-pill">${totalWords.toLocaleString()} words · ~${readMins} min read</span>` : ''}
         </div>
         <h1 class="br-hero-title">${esc(rep.title)}</h1>
-        <div class="br-byline">
-          <div class="br-avatar" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 64 64" fill="none">
-              <path d="M8 34h12l6-16 8 30 7-22 5 8h10" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="br-byline-copy">
-            <strong>Afterglow</strong>
-            <span>${esc(rep.tagline || 'Unfiltered notes on the jokes, the silence, and everything in between.')}</span>
-          </div>
-        </div>
+        ${rep.tagline ? `<p class="br-hero-tagline">${esc(rep.tagline)}</p>` : ''}
         <div class="br-hero-actions">
           <button type="button" class="br-share-btn" id="btn-share-editorial">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
-            <span>Share the report</span>
+            <span>Copy summary</span>
           </button>
           ${rep.incomplete ? `<button type="button" class="br-share-btn br-continue-btn" id="btn-continue-editorial" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : `Finish ${Math.max(1, (rep.outline?.length || 0) - rep.chapters.length)} remaining`}</button>` : ''}
           <button type="button" class="br-regen-btn" id="btn-open-quiz" ${busy ? 'disabled' : ''}>${busy ? 'Writing…' : 'Rewrite'}</button>
@@ -6048,10 +6034,8 @@ function renderEditorialReportTab() {
         ${busy || (rep.incomplete && (rep.lastError || statusMsg)) ? `
           <div class="br-progress" role="status" aria-live="polite">
             ${busy ? `<div class="br-progress-bar"><i style="width:${Math.max(8, pct)}%"></i></div>` : ''}
-            <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : ((msg) => /valid json|unexpected token|syntaxerror|json\.parse/i.test(msg) ? 'One chapter got cut off before finishing — tap Finish remaining to pick it right back up.' : msg)(statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
+            <p class="br-progress-txt">${esc(busy ? (statusMsg || 'Writing the next chapter…') : ((msg) => /valid json|unexpected token|syntaxerror|json\.parse|http \d+/i.test(msg) ? 'One chapter paused before finishing — tap Finish remaining to pick it right back up.' : msg)(statusMsg || rep.lastError || 'Some chapters paused — tap Finish remaining to pick up right where it stopped.'))}</p>
           </div>` : ''}
-        ${privacyStripHtml()}
-        <p class="br-privacy-line">Every quote bubble is checked word-for-word against your chat. Already saved reports keep their earlier words — tap <strong>Rewrite</strong> to refresh in simpler everyday English.</p>
       </header>
 
       <section class="br-section br-intro">
@@ -6062,7 +6046,7 @@ function renderEditorialReportTab() {
         const usedChStickers = new Set();
         return (rep.outline?.length ? rep.outline : rep.chapters).map((item, idx) => {
           const ch = rep.outline?.length
-            ? rep.chapters.find((c) => c.title === item.title)
+            ? (rep.chapters.find((c) => c.index === idx) || rep.chapters.find((c) => c.title === item.title))
             : item;
           if (ch) {
             return `
@@ -6998,10 +6982,13 @@ function bindDashboardEvents() {
   document.getElementById('btn-continue-editorial')?.addEventListener('click', () => runEditorialGeneration({ resume: true }));
   document.getElementById('btn-share-editorial')?.addEventListener('click', async () => {
     const rep = state.skeleton?.meta?.editorialReport;
-    const url = window.location.href;
+    const chapters = Array.isArray(rep?.chapters)
+      ? rep.chapters.map((c, i) => `${i + 1}. ${c.title}`).join('\n')
+      : '';
+    const text = [rep?.title || 'Afterglow Report', rep?.tagline || '', chapters ? `\nChapters:\n${chapters}` : '', `\nTry your own chat free: https://omegaumbra.github.io/afterglow/`].filter(Boolean).join('\n');
     try {
-      if (navigator.share) await navigator.share({ title: rep?.title || 'Afterglow Report', text: rep?.tagline || '', url });
-      else if (navigator.clipboard) { await navigator.clipboard.writeText(`${rep?.title || 'Afterglow Report'}\n${url}`); showToast('Report link copied!'); }
+      if (navigator.share) await navigator.share({ title: rep?.title || 'Afterglow Report', text });
+      else if (navigator.clipboard) { await navigator.clipboard.writeText(text); showToast('Report summary copied!'); }
     } catch {}
   });
 
@@ -7012,16 +6999,21 @@ function bindDashboardEvents() {
   // Email My Report + Colorful 6-Digit OTP + Flowing RGB Beam
   const buildEmailReportPayload = () => {
     const s = state.skeleton;
+    const er = s?.meta?.editorialReport;
     const mr = s?.meta?.mirrorAiReport;
-    const themes = Array.isArray(mr?.recurring_themes)
+    const edThemes = Array.isArray(er?.chapters) && er.chapters.length
+      ? er.chapters.slice(0, 6).map((c) => `${c.title}${c.summary ? ` — ${c.summary}` : ''}`)
+      : [];
+    const mrThemes = Array.isArray(mr?.recurring_themes)
       ? mr.recurring_themes.map((t) => (typeof t === 'string' ? t : `${t.title}${t.detail ? ` — ${t.detail}` : ''}`))
       : [];
+    const firstIntro = Array.isArray(er?.intro_blocks) ? er.intro_blocks.find((b) => b?.type === 'p' && b.text)?.text || '' : '';
     return {
-      headline: mr?.headline || `${s?.meta?.youName || 'You'} & ${s?.meta?.partnerName || 'Partner'} — Afterglow Report`,
+      headline: er?.title || mr?.headline || `${s?.meta?.youName || 'You'} & ${s?.meta?.partnerName || 'Partner'} — Afterglow Report`,
       relationship: s?.meta?.inferredLabel || s?.meta?.mode || '',
-      verdict: mr?.verdict_line || s?.meta?.aiExtras?.verdict_override?.tagline || '',
-      summary: mr?.dynamic || s?.arc?.summary || '',
-      themes,
+      verdict: er?.tagline || mr?.verdict_line || s?.meta?.aiExtras?.verdict_override?.tagline || '',
+      summary: firstIntro || mr?.dynamic || s?.arc?.summary || '',
+      themes: edThemes.length ? edThemes : mrThemes,
     };
   };
   const sendEmailOtp = async () => {

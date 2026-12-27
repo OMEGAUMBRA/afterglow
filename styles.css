@@ -1733,6 +1733,19 @@ button.stat-card:active { transform: translate3d(0, -1px, 0) scale(0.985); }
   background: color-mix(in srgb, var(--accent) 10%, transparent);
   border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent);
 }
+
+/* Report readability & bubble-grouping polish */
+.br-report-page { max-width: 660px !important; }
+.br-hero-tagline {
+  margin: 10px auto 20px;
+  max-width: 560px;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.br-bub-row.is-grouped { margin-top: -3px; }
+.br-prose { line-height: 1.78; margin-bottom: 20px; overflow-wrap: break-word !important; }
+.br-hero-title { overflow-wrap: break-word !important; }
 .ripcord-copy { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.15; }
 .ripcord-lbl { font-family: var(--font-body); font-size: 13px; font-weight: 650; color: var(--text); letter-spacing: -0.015em; }
 .ripcord-sub { font-family: var(--font-body); font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 1px; }

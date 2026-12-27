@@ -26,7 +26,7 @@ const MIRROR_STOPWORDS = new Set((
 const DRY_RE = /^(?:ok(?:ay)?|k+|kk+|hm+|hmm+|ha+|haa+n?|nah+|nope|yep|yup|yeah?|ya|nice|cool|fine|sure|idk|alr|aight|alright|oh+|ah+|lol+|lmao+|accha|acha|theek|thik)\W*$/i;
 const APOLOGY_RE = /\b(?:i(?:'m| am)\s+sorry|sorry|my\s+bad|apologi[sz]\w*|forgive|didn'?t\s+mean|maaf|meri\s+galti|galti\s+ho|bura\s+mat\s+maan)\b/i;
 const WARMTH_RE = /\b(?:miss(?:ed|ing)?\s+(?:you|u|talking|home|ghar)|proud\s+of|thank\s+you|thanks|grateful|appreciate|love\s+(?:you|u|this|talking)|care\s+about|glad\s+you|reached\s+home|take\s+care|rest\s+well|sleep\s+well|khana\s+khaya|yaad\s+aa|shukriya|khush|sukoon|safe\s+trip|always\s+here)\b/i;
-const FRICTION_RE = /\b(?:whatever|never\s*mind|nvm|leave\s+it|forget\s+it|fine\.?|annoyed|upset|frustrated|tired\s+of|sick\s+of|why\s+did\s+you|you\s+never|you\s+always|don'?t\s+care|gussa|naraz|chhod(?:o)?|rehne\s+de|pareshan|jhagda|galat|bura\s+laga|thak\s+gaya|thak\s+gayi)\b/i;
+const FRICTION_RE = /\b(?:whatever|never\s*mind|nvm|leave\s+it|forget\s+it|annoyed|upset|frustrated|tired\s+of|sick\s+of|why\s+did\s+you|you\s+never|you\s+always|don'?t\s+care|gussa|naraz|chhod(?:o)?|rehne\s+de|pareshan|jhagda|galat|bura\s+laga|thak\s+gaya|thak\s+gayi)\b/i;
 
 function dayMs(iso) {
   const s = String(iso || '');
@@ -297,12 +297,22 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
       if (isFric) sp.friction++;
     }
 
-    if (isWarm && qScore >= 1.5 && warmthSamples.length < 18) warmthSamples.push({ ...m, score: qScore + 1 });
-    if (isFric && qScore >= 1.2 && frictionSamples.length < 18) frictionSamples.push({ ...m, score: qScore + 1.2 });
-    if (isApol && qScore >= 0.8 && apologySamples.length < 14) apologySamples.push({ ...m, score: qScore + 1 });
-    if (isQ && qScore >= 2.2 && questionSamples.length < 14) questionSamples.push({ ...m, score: qScore });
-    if (m.sender === A && qScore >= 2.5 && bestByA.length < 24) bestByA.push({ ...m, score: qScore });
-    if (!isSolo && m.sender === B && qScore >= 2.5 && bestByB.length < 24) bestByB.push({ ...m, score: qScore });
+    const pushBounded = (arr, item, max) => {
+      if (arr.length < max) arr.push(item);
+      else {
+        let minIdx = 0;
+        for (let k = 1; k < arr.length; k++) {
+          if (arr[k].score < arr[minIdx].score) minIdx = k;
+        }
+        if (item.score > arr[minIdx].score) arr[minIdx] = item;
+      }
+    };
+    if (isWarm && qScore >= 1.5) pushBounded(warmthSamples, { ...m, score: qScore + 1 }, 24);
+    if (isFric && qScore >= 1.2) pushBounded(frictionSamples, { ...m, score: qScore + 1.2 }, 24);
+    if (isApol && qScore >= 0.8) pushBounded(apologySamples, { ...m, score: qScore + 1 }, 18);
+    if (isQ && qScore >= 2.2) pushBounded(questionSamples, { ...m, score: qScore }, 18);
+    if (m.sender === A && qScore >= 2.5) pushBounded(bestByA, { ...m, score: qScore }, 30);
+    if (!isSolo && m.sender === B && qScore >= 2.5) pushBounded(bestByB, { ...m, score: qScore }, 30);
 
     if (!prev) {
       if (sp) { sp.starts4h++; sp.turns++; }
@@ -424,7 +434,16 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
     : {
         early: pickStratifiedSlice(clean, 0, third, 12),
         middle: pickStratifiedSlice(clean, third, third * 2, 12),
-        late: pickStratifiedSlice(clean, third * 2, clean.length, 14),
+        late: (() => {
+          const picked = pickStratifiedSlice(clean, third * 2, clean.length, 14);
+          const seen = new Set(picked.map((m) => `${m.date}|${m.time}|${m.sender}|${m.text}`));
+          for (const tm of clean.slice(-5)) {
+            const item = { date: tm.date, time: tm.time, sender: tm.sender, text: clipText(tm.text, 180) };
+            const k = `${item.date}|${item.time}|${item.sender}|${item.text}`;
+            if (!seen.has(k)) { picked.push(item); seen.add(k); }
+          }
+          return picked;
+        })(),
       };
 
   const startDate = meta?.startDate || clean[0]?.date || '';
@@ -667,7 +686,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
   } else if (mode === 'family') {
     headline = `Short texts, real check-ins, and the rhythm holding home together`;
   } else if (mode === 'work') {
-    headline = `Who drives the thread, who stalls, and where async drag sneaks in`;
+    headline = `Who keeps things moving, who slows down, and where replies stall`;
   } else if (mode === 'romantic') {
     headline = `Balanced on the surface, specific underneath — the tape doesn’t lie`;
   } else {
@@ -773,7 +792,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     let theirBlindSpot = '';
     if (partnerStart >= 60) {
       theirStrength = `${B} repeatedly steps up first — opening ${partnerStart}% of new stretches (${spB.starts4h} times) and keeping the thread anchored.`;
-      theirBlindSpot = `Carrying ${partnerStart}% of openings can slip into over-functioning or quiet resentment if the balance stays lopsided.`;
+      theirBlindSpot = `Carrying ${partnerStart}% of openings can start feeling tiring or unfair if the balance stays lopsided.`;
     } else if (partnerStart <= 40) {
       theirStrength = medB > 0 && medB <= 15
         ? `When engaged, ${B} answers briskly (${fmtMinutes(medB)} median reply), keeping active exchanges fluid.`
@@ -1067,7 +1086,7 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
   if (!unspokenParts.length) {
     unspokenParts.push(`Reply timing stayed fairly tight (${fmtMinutes(medA)}${isSolo ? '' : ` vs ${fmtMinutes(medB)}`}), so very little shows up as prolonged avoidance in the timestamps alone.`);
   }
-  const unspoken = `Observation only (not mind-reading): ${unspokenParts.join(' ')} Calls, voice notes, and in-person moments never appear here.`;
+  const unspoken = `${unspokenParts.join(' ')} (Calls, voice notes, and in-person time don't show up here.)`;
 
   // 3 concrete next moves tailored to chat mode
   const next_moves = isSolo
@@ -1127,9 +1146,9 @@ const VOICE_GUIDES = {
     '- Call out asymmetry, double-standards, and "Your half" plainly — zero sycophancy, zero fake reassurance.',
   ].join('\n'),
   warmth: [
-    'VOICE — "Warmth" (research-grounded warmth & repair lens):',
-    '- Write with steady compassion, emotional nuance, and repair focus — never mushy, never flattering blindly.',
-    '- Notice bids for connection, softening language, repair attempts after silence, and unspoken care (adapted cleanly for family/friends/work/solo — NEVER inject romance into non-romantic chats!).',
+    'VOICE — "Warmth" (kind, grounded, honest):',
+    '- Write with steady warmth and empathy — never cheesy, never blindly flattering.',
+    '- Notice small moments of reaching out, checking in, softening language, and making up after tense moments (adapted cleanly for family/friends/work/solo — NEVER inject romance into non-romantic chats!).',
     '- Still hold "Your half" accountable, framed through kindness and mutual understanding.',
   ].join('\n'),
   coach: [
@@ -1150,7 +1169,7 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
       : mode === 'solo'
         ? 'MODE LOCK — SOLO: This is a single-person notebook/log. Set "their_half" to null and reflect purely on the writer’s own patterns.'
         : mode === 'romantic'
-          ? 'MODE LOCK — ROMANTIC: Read warmth, pacing, reciprocity, repair, and friction honestly without diagnosing attachment styles.'
+          ? 'MODE LOCK — ROMANTIC: Read warmth, reply pace, give-and-take, making up, and tense moments honestly without diagnosing anyone.'
           : 'MODE LOCK — FRIENDS: This is a friendship. Keep framing platonic unless explicit verbatim quotes say otherwise.';
 
   const LANG_NAMES = {
@@ -1212,7 +1231,7 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
     '  "green_flags": [ { "point": "Concrete strength backed by chat (give 3-4 thoroughly checked items)", "advice": "1 genuine, practical suggestion to protect or build on this strength", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
     '  "watch_outs": [ { "point": "Honest friction/imbalance note backed by chat (give 3-4 thoroughly checked items)", "advice": "1 genuine, practical, kind suggestion they can actually try next", "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet" } ],',
     '  "receipts": [ { "date": "YYYY-MM-DD", "sender": "Speaker", "quote": "Exact verbatim quote from packet", "note": "Why this line matters", "count": null } ],',
-    '  "unspoken": "Observation grounded in pauses, reply shifts, or lingering questions (explicitly framed as observation, not mind-reading)",',
+    '  "unspoken": "One honest clue spotted from pauses, reply shifts, or unanswered questions (remember calls and in-person time are not in the chat)",',
     '  "next_moves": [ "Concrete practical move 1", "Concrete practical move 2", "Concrete practical move 3" ]',
     '}',
     '',
@@ -1237,8 +1256,7 @@ export function verifyMirrorReportQuotes(report, messages = []) {
   const findMatch = (quote, hintDate = '', hintSender = '') => {
     const qNorm = normalizeQuoteForMatch(quote);
     if (!qNorm || qNorm.length < 3) return null;
-    // Try exact date+sender preference first for strongest attribution
-    const isHit = (rec) => rec.norm === qNorm || rec.norm.includes(qNorm) || (qNorm.length >= 16 && rec.norm.length >= 12 && qNorm.includes(rec.norm));
+    const isHit = (rec) => rec.norm === qNorm || (qNorm.length >= 6 && rec.norm.includes(qNorm));
     if (hintDate) {
       for (const rec of indexed) {
         if (rec.date === hintDate && (!hintSender || rec.sender === hintSender) && isHit(rec)) return rec;
@@ -1249,16 +1267,6 @@ export function verifyMirrorReportQuotes(report, messages = []) {
     }
     for (const rec of indexed) {
       if (isHit(rec)) return rec;
-    }
-    // Slight fuzzy fallback for truncated trailing word / ellipsis
-    const words = qNorm.split(' ');
-    if (words.length >= 4) {
-      const probe = words.slice(0, Math.min(5, words.length)).join(' ');
-      if (probe.length >= 12) {
-        for (const rec of indexed) {
-          if (rec.norm.includes(probe)) return rec;
-        }
-      }
     }
     return null;
   };

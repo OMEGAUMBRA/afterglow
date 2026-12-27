@@ -66,7 +66,7 @@ test('buildEditorialChapters computes share, starters, replies, streak, silence,
 
 test('buildEditorialChapters handles empty input cleanly', () => {
   const ed = buildEditorialChapters([], []);
-  assert.equal(ed.signal.label, 'Light sample');
+  assert.equal(ed.signal.label, 'Short chat');
   assert.deepEqual(ed.speakers, []);
   assert.equal(ed.recordDay, null);
   assert.equal(ed.hourly.length, 24);
@@ -85,7 +85,7 @@ test('buildEditorialChapters upgrades signal tier for larger archives', () => {
     total: 42,
   }));
   const ed = buildEditorialChapters(big, days);
-  assert.equal(ed.signal.label, 'Excellent signal');
+  assert.equal(ed.signal.label, 'Lots to read');
   assert.equal(ed.signal.tone, 'high');
 });
 

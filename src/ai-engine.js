@@ -639,8 +639,8 @@ function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
 
   const langRule = formatReportLangRule(meta?.reportLang);
   return [
-    `You are Afterglow's candid, warm, magazine-grade editor writing a thorough, deeply human portrait of the conversation between "${youName}" and "${partnerName}" (${days.length} active days, ${dateRange}, around ${avgMsgs} messages on an average day — quiet background context only, do NOT recite counts).`,
-    'Let the prose breathe. Take your time to paint a vivid, specific, genuinely insightful picture grounded in real moments from the chat.',
+    `You are Afterglow — a smart, honest friend reading the chat between "${youName}" and "${partnerName}" (${days.length} active days, ${dateRange}, around ${avgMsgs} messages on a usual day — just for context, do NOT recite counts).`,
+    'Tell the real story in simple, everyday English grounded in actual moments from the chat.',
     'RULES:',
     ...SHARED_EDITORIAL_RULES,
     langRule,
@@ -658,9 +658,9 @@ function buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock) {
     '  },',
     '  "mirror_report": {',
     '    "headline": "vivid 6-10 word editorial title",',
-    '    "verdict_line": "2 clear, warm sentences summing up the heart of this dynamic",',
+    '    "verdict_line": "2 clear, honest sentences summing up what this bond really comes down to",',
     '    "voice_notes": {',
-    '      "mirror": "2-3 candid, perceptive plain-English sentences telling the gentle truth",',
+    '      "mirror": "2-3 honest, sharp, everyday sentences telling the plain truth",',
     '      "warmth": "2-3 warm, caring sentences highlighting what feels genuinely good here",',
     '      "coach": "2-3 practical, friendly sentences offering grounded perspective"',
     '    },',
@@ -787,26 +787,26 @@ function buildVerdictTimelineDigest(days = [], meta = {}) {
       parts.push(`ARCHIVE ARC SUMMARY:\n${phaseLines.join('\n')}`);
     }
 
-    const noted = days.filter((d) => d?.date && (d?.aiNote || d?.aiSummary || d?.summary));
+    const noted = days.filter((d) => d?.date && (d?.tone_tag || d?.reading || d?.aiNote || d?.aiSummary || d?.summary));
     if (noted.length) {
       const picks = [];
       const stride = Math.max(1, Math.floor(noted.length / 12));
       for (let i = 0; i < noted.length && picks.length < 14; i += stride) picks.push(noted[i]);
-      const lines = picks.map((d) => `- ${d.date}: ${cleanTextForPrompt(d.aiSummary || d.aiNote || d.summary, 150)}`);
-      parts.push(`DAY-BY-DAY AI HIGHLIGHTS:\n${lines.join('\n')}`);
+      const lines = picks.map((d) => `- ${d.date}: ${cleanTextForPrompt(d.tone_tag || d.reading || d.aiSummary || d.aiNote || d.summary, 150)}`);
+      parts.push(`DAY-BY-DAY HIGHLIGHTS:\n${lines.join('\n')}`);
     }
   }
 
+  const edChapters = meta?.editorialReport?.chapters;
   const mr = meta?.mirrorAiReport;
-  if (mr && (mr.headline || mr.verdict_line || mr.chapters?.length)) {
-    const chLines = Array.isArray(mr.chapters)
-      ? mr.chapters.slice(0, 14).map((c, idx) => `  Ch ${idx + 1}: ${c.title || ''}${c.dateRange ? ` (${c.dateRange})` : ''}`).join('\n')
-      : '';
+  const reportChapters = Array.isArray(edChapters) && edChapters.length ? edChapters : (Array.isArray(mr?.chapters) ? mr.chapters : []);
+  if ((mr && (mr.headline || mr.verdict_line)) || reportChapters.length) {
+    const chLines = reportChapters.slice(0, 14).map((c, idx) => `  Ch ${idx + 1}: ${c.title || ''}${c.dateRange ? ` (${c.dateRange})` : ''}`).join('\n');
     parts.push([
-      'COMPILED REPORT CONTEXT (already synthesized across this whole chat):',
-      mr.headline ? `- Report headline: ${cleanTextForPrompt(mr.headline, 160)}` : '',
-      mr.verdict_line ? `- Report verdict line: ${cleanTextForPrompt(mr.verdict_line, 260)}` : '',
-      chLines ? `- Chapter arc:\n${chLines}` : '',
+      'COMPILED REPORT CONTEXT (already read across this whole chat):',
+      (meta?.editorialReport?.title || mr?.headline) ? `- Report title: ${cleanTextForPrompt(meta?.editorialReport?.title || mr?.headline, 160)}` : '',
+      (meta?.editorialReport?.tagline || mr?.verdict_line) ? `- Main takeaway: ${cleanTextForPrompt(meta?.editorialReport?.tagline || mr?.verdict_line, 260)}` : '',
+      chLines ? `- Chapters:\n${chLines}` : '',
     ].filter(Boolean).join('\n'));
   }
 
@@ -831,8 +831,8 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     ? `${meta.modeOverride} (confirmed by reader)`
     : (meta?.inferredLabel || meta?.mode || 'infer strictly from the chat');
   const prompt = [
-    `You are writing the definitive, jaw-dropping "What Are We?" reading for "${fp.youName}" (the reader) and "${fp.partnerName}" after reading their ENTIRE chat history compiled into one.`,
-    'Your goal is that moment where the reader reads this card and thinks: "Whoa, what the fuck — how did it actually see our whole relationship that clearly?"',
+    `You are writing a sharp, honest "What Are We?" read for "${fp.youName}" (the reader) and "${fp.partnerName}" after reading their full chat together.`,
+    'Aim for the feeling where the reader thinks: "Yeah, that actually sounds exactly like us." Specific beats dramatic.',
     'HOW TO ACHIEVE THAT:',
     '- Compile the ENTIRE arc together: how it opened, the inside jokes/comfort routines, what shifted in the middle, any silences or unfinished plans, who carried the energy, and where things genuinely sit today.',
     '- Do NOT squeeze them into a boring generic label! Invent an original, unforgettable, dead-accurate 2–5 word title right on the spot that nails their exact bond (e.g. "Midnight Panic Hotline", "Mutual Hostel Support", "The Slow-Fade Situationship", "Chai & Exam Survival Duo").',
@@ -1125,13 +1125,31 @@ function normForQuoteMatch(t) {
 function buildQuoteVerifier(messages = []) {
   const hay = (messages || [])
     .filter((m) => m && !m.isMediaOnly && m.text)
-    .map((m) => normForQuoteMatch(m.text))
-    .filter((s) => s.length >= 2);
-  return (q) => {
+    .map((m) => ({
+      norm: normForQuoteMatch(m.text),
+      raw: String(m.text).replace(/\s+/g, ' ').trim(),
+      sender: String(m.sender || ''),
+      date: String(m.date || ''),
+    }))
+    .filter((rec) => rec.norm.length >= 2);
+  const findHit = (q, hintSender = '') => {
     const nq = normForQuoteMatch(q);
-    if (nq.length < 2) return false;
-    return hay.some((h) => h === nq || h.includes(nq) || (nq.length >= 16 && nq.includes(h) && h.length >= 10));
+    if (!nq) return null;
+    const isHit = (h) => h === nq || (nq.length >= 5 && h.includes(nq));
+    if (hintSender) {
+      const hs = hintSender.toLocaleLowerCase();
+      for (const rec of hay) {
+        if (rec.sender.toLocaleLowerCase() === hs && isHit(rec.norm)) return rec;
+      }
+    }
+    for (const rec of hay) {
+      if (isHit(rec.norm)) return rec;
+    }
+    return null;
   };
+  const fn = (q) => Boolean(findHit(q));
+  fn.find = findHit;
+  return fn;
 }
 
 function countProseWords(blocks = []) {
@@ -1145,18 +1163,25 @@ function countProseWords(blocks = []) {
 }
 
 function cleanEditorialBlocks(blocks, exists, youName) {
+  const youLc = String(youName || '').trim().toLocaleLowerCase();
   return (Array.isArray(blocks) ? blocks : [])
     .map((b) => {
       if (!b || typeof b !== 'object') return null;
       if (b.type === 'bubbles' && Array.isArray(b.items)) {
         const kept = b.items
-          .filter((it) => it && it.text && exists(it.text))
-          .slice(0, 6)
-          .map((it) => ({
-            sender: String(it.sender || ''),
-            text: String(it.text).slice(0, 280),
-            isYou: typeof it.isYou === 'boolean' ? it.isYou : String(it.sender || '') === youName,
-          }));
+          .map((it) => {
+            if (!it || !it.text) return null;
+            const hit = typeof exists?.find === 'function' ? exists.find(it.text, it.sender || '') : null;
+            if (!hit && !exists(it.text)) return null;
+            const sender = hit?.sender || String(it.sender || '');
+            return {
+              sender,
+              text: String(it.text).slice(0, 280),
+              isYou: sender ? sender.toLocaleLowerCase() === youLc : Boolean(it.isYou),
+            };
+          })
+          .filter(Boolean)
+          .slice(0, 6);
         return kept.length ? { type: 'bubbles', items: kept } : null;
       }
       const text = String(b.text || '').trim();
@@ -1268,27 +1293,30 @@ function buildEditorialDossier(messages, pool, days, meta) {
   const sideChars = detectSideCharactersAndMotifs(pool, new Set([youName, partnerName, youName.split(/\s+/)[0], partnerName.split(/\s+/)[0]]));
 
   // Sample contiguous multi-turn scenes across the archive for the Architect call
+  // Reserve Opening + Latest + Comeback first so the ending of a long chat is never chopped off!
   const pickedIdx = new Set();
-  const windows = [];
-  const addWindow = (centerIdx, label, before = 2, after = 5) => {
-    if (centerIdx < 0 || centerIdx >= pool.length) return;
-    if (pickedIdx.has(centerIdx)) return;
+  const reserved = [];
+  const extras = [];
+  const addWindow = (centerIdx, label, before = 2, after = 5, isPriority = false) => {
+    if (centerIdx < 0 || centerIdx >= pool.length || pickedIdx.has(centerIdx)) return;
     const w = extractContiguousWindow(pool, centerIdx, before, after);
     if (!w.length) return;
     for (let i = Math.max(0, centerIdx - before); i <= Math.min(pool.length - 1, centerIdx + after); i++) pickedIdx.add(i);
-    windows.push({ label, start: w[0]?.date || '', lines: w.map((m) => formatMessageLine(m, 165)) });
+    const obj = { label, start: w[0]?.date || '', lines: w.map((m) => formatMessageLine(m, 165)) };
+    (isPriority ? reserved : extras).push(obj);
   };
 
   if (pool.length) {
-    addWindow(Math.min(2, pool.length - 1), 'Opening scene', 2, 7);
+    addWindow(Math.min(2, pool.length - 1), 'Opening scene', 2, 7, true);
+    addWindow(Math.max(0, pool.length - 4), 'Latest scene', 5, 4, true);
+    if (biggestGap.days >= 3 && biggestGap.to) {
+      const comebackIdx = pool.findIndex((m) => m.date === biggestGap.to);
+      if (comebackIdx >= 0) addWindow(comebackIdx, `After ${biggestGap.days}-day silence (${biggestGap.to})`, 1, 6, true);
+    }
     const highDates = [...dayCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([d]) => d);
     for (const d of highDates) {
       const idx = pool.findIndex((m) => m.date === d);
       if (idx >= 0) addWindow(idx + 1, `High-activity day ${d}`, 1, 6);
-    }
-    if (biggestGap.days >= 3 && biggestGap.to) {
-      const comebackIdx = pool.findIndex((m) => m.date === biggestGap.to);
-      if (comebackIdx >= 0) addWindow(comebackIdx, `After ${biggestGap.days}-day silence (${biggestGap.to})`, 1, 6);
     }
     const tensionRe = /\b(?:trust|lie|lied|lying|truth|promise|sorry|apolog|miss|hurt|block|unblock|fight|angry|gussa|leave|leaving|goodbye|done|over|weird|crazy|secret|honest|feel|cry|cried|scared|jealous|alone|forever|always|never|exam|result|hostel|doctor|hospital|money|parents|mummy|papa|marry|love|hate|stupid|pagal|cheat|explain|understand)\b/i;
     const turningCandidates = [];
@@ -1297,23 +1325,29 @@ function buildEditorialDossier(messages, pool, days, meta) {
       if (txt.length >= 65 || tensionRe.test(txt)) turningCandidates.push(i);
     }
     const stride = Math.max(1, Math.floor(turningCandidates.length / 8));
-    for (let k = 0; k < turningCandidates.length && windows.length < 18; k += stride) {
+    for (let k = 0; k < turningCandidates.length && (reserved.length + extras.length) < 18; k += stride) {
       const idx = turningCandidates[k];
-      addWindow(idx, `Turning/high-signal moment (${pool[idx].date || ''})`, 2, 5);
+      addWindow(idx, `Turning moment (${pool[idx].date || ''})`, 2, 5);
     }
-    // Evenly distributed chronological check-ins so no era of the chat is invisible
     for (const frac of [0.18, 0.35, 0.52, 0.68, 0.84]) {
       const idx = Math.floor(pool.length * frac);
       addWindow(idx, `Timeline window (${pool[idx]?.date || ''})`, 2, 4);
     }
-    addWindow(Math.max(0, pool.length - 4), 'Latest scene', 5, 4);
   }
 
-  let windowsText = windows
+  const MAX_WINDOWS_CHARS = 34000;
+  const chosenWindows = [...reserved];
+  let usedWinChars = chosenWindows.reduce((n, w) => n + w.label.length + w.lines.join('\n').length + 12, 0);
+  for (const w of extras) {
+    const cost = w.label.length + w.lines.join('\n').length + 12;
+    if (usedWinChars + cost > MAX_WINDOWS_CHARS) continue;
+    chosenWindows.push(w);
+    usedWinChars += cost;
+  }
+  const windowsText = chosenWindows
     .sort((a, b) => a.start.localeCompare(b.start))
     .map((w) => `--- ${w.label} ---\n${w.lines.join('\n')}`)
-    .join('\n\n')
-    .slice(0, 34000);
+    .join('\n\n');
 
   const dossierHeader = [
     `PERSPECTIVE & RHYTHM FACTS (background context only — weave naturally into the story, NEVER dump as a dry stats list):`,
@@ -1342,10 +1376,18 @@ function buildEditorialDossier(messages, pool, days, meta) {
   return { dossierHeader, windowsText, sideChars };
 }
 
-function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
+function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000, globalUsedCenters = null } = {}) {
   const kws = (Array.isArray(chapter?.keywords) ? chapter.keywords : [])
     .map((k) => String(k || '').toLocaleLowerCase().trim())
-    .filter((k) => k.length >= 2 && !EDITORIAL_STOPWORDS.has(k));
+    .filter((k) => k.length >= 3 && !EDITORIAL_STOPWORDS.has(k));
+  const dateKws = new Set(kws.filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)));
+  const wordKws = kws
+    .filter((k) => !dateKws.has(k))
+    .map((k) => {
+      const escKw = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return /^[a-z0-9_]+$/i.test(k) ? new RegExp(`\\b${escKw}\\b`, 'i') : null;
+    });
+  const textKws = kws.filter((k) => !dateKws.has(k));
   const focus = String(chapter?.time_focus || 'recurring').toLowerCase();
 
   let sliceStart = 0;
@@ -1356,17 +1398,21 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
   else if (focus === 'late') { sliceStart = Math.floor(pool.length * 0.58); }
 
   const matchIndices = [];
-  if (kws.length) {
+  if (textKws.length || dateKws.size) {
     for (let i = 0; i < pool.length; i++) {
       const m = pool[i];
-      const hay = `${m.date || ''} ${m.text || ''}`.toLocaleLowerCase();
+      const txt = String(m.text || '');
+      const txtLc = txt.toLocaleLowerCase();
       let hits = 0;
-      for (const kw of kws) {
-        if (hay.includes(kw)) hits++;
+      if (dateKws.has(m.date || '')) hits += 2;
+      for (let ki = 0; ki < textKws.length; ki++) {
+        const re = wordKws[ki];
+        if (re ? re.test(txt) : txtLc.includes(textKws[ki])) hits++;
       }
       if (hits > 0) {
         const inEra = i >= sliceStart && i < sliceEnd;
-        const score = hits * 3 + (inEra ? 2 : 0) + (String(m.text || '').length >= 60 ? 1 : 0);
+        const alreadyUsed = globalUsedCenters?.has(i) ? -4 : 0;
+        const score = hits * 3 + (inEra ? 4 : 0) + (txt.length >= 60 ? 1 : 0) + alreadyUsed;
         matchIndices.push({ idx: i, score, date: m.date || 'unknown' });
       }
     }
@@ -1382,7 +1428,10 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
     if ((perDay.get(d) || 0) >= maxPerDay) return false;
     perDay.set(d, (perDay.get(d) || 0) + 1);
     chosenCenters.push(idx);
-    for (let j = Math.max(0, idx - 3); j <= Math.min(pool.length - 1, idx + 4); j++) usedIdx.add(j);
+    for (let j = Math.max(0, idx - 3); j <= Math.min(pool.length - 1, idx + 4); j++) {
+      usedIdx.add(j);
+      globalUsedCenters?.add(j);
+    }
     return true;
   };
 
@@ -1416,10 +1465,10 @@ function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000 } = {}) {
 
 function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {
   const toneLine = reportTone === 'warm'
-    ? '- TONE: Warm, caring, and gentle — speak directly to them like a trusted friend who loves them enough to tell the whole truth without sounding harsh.'
+    ? '- TONE: Warm, caring, and honest — like a close friend telling the real story kindly.'
     : reportTone === 'funny'
-      ? '- TONE: Playful, funny, and razor-sharp — lightly roast the funniest habits and running jokes straight to their face while still going deep on what really happened.'
-      : '- TONE: Unfiltered, direct, and unflinching — talk straight to them like someone who read every single text and is done letting excuses slide. Name the real pattern right at the top. Do NOT soften hard truths or dress them up as a cute story. Zero sugarcoating, zero preaching, zero fake niceness.';
+      ? '- TONE: Light, witty, and real — tease the funny habits while still being fair about what actually mattered.'
+      : '- TONE: Honest, clear, and straight — tell the truth plainly without sugarcoating or being mean.';
   return [
     `READER PERSPECTIVE LOCK (NON-NEGOTIABLE):`,
     `- The person reading this report is "${youName}"${readerConfirmed ? ' (selected by the user)' : ''}.`,
@@ -1438,20 +1487,16 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     '  * Work / Study: clear and relatable about deadlines, stress, putting things off, and backing each other up.',
     '  * Romantic / Ex / Situationship: real, honest storytelling about mixed signals, who tries harder, silent gaps, accountability, and what actually shifted.',
     '',
-    'STYLE, VOICE & LENGTH RULES (BOTH QUALITY AND QUANTITY):',
-    '- Write like a sharp, observant friend with zero filter who read EVERY single message and is sitting across from "${youName}" laying out the full truth in simple, cutting words — NOT a chatbot, NOT a therapist, NOT a professor.',
-    '- Keep EVERY word simple and everyday. Anyone should understand every line on the first read (even if English is their second language). Avoid big words like "contradiction", "trajectory", "embellish", "perceptive", "avoidance", "dichotomy", "manifested", "escalation", "juxtaposition", "nuance", "facade". Use plain phrases instead ("say one thing and do another", "pulling back", "mixed signals", "lie", "showed up", "made it bigger").',
-    '- GO LONG, DEEP, AND SPECIFIC — NEVER SHORT OR SUMMARIZED: The reader wants a thorough, vivid, rich story where every real moment, shift, habit, and consequence gets unpacked in full with dates and word-for-word bubbles. Zero filler, zero repeating the same point twice.',
-    '- NEVER use robotic numbered lists inside prose ("First, ... Second, ... Ninth, ... Tenth, ... Eleventh, ... Twelfth, ..."). NEVER write meta roadmaps ("I\'m going to walk you through chapter by chapter...", "Here is an analysis of...", "In conclusion"). Tell the story directly in smooth, gripping, human paragraphs.',
-    '  * FIRST-PERSON PRESENCE: You are speaking TO "${youName}" ("I noticed...", "Here is the part you probably missed...", "Don\'t tell yourself it was just a joke..."). Make it hit personally.',
-    '  * CAUSE & EFFECT ("this led to this"): Connect early jokes, promises, excuses, small fights, or habits directly to what happened weeks or months later — show "${youName}" what they didn\'t notice at the time.',
-    '  * DEAD ENDS ("what didn\'t lead anywhere"): Point out promises that quietly faded, plans that stayed just talk, questions left unanswered, boundaries brushed past, or problems ignored only to come back bigger.',
-    '  * INVISIBLE CLUES: Reply delays, sudden topic switches, long silence gaps, who always texts first after silence, missing/blocked replies, handles/other apps moved to, repeating lines, named side people, and Hinglish double-meanings.',
-    '- Catchy, honest, straight to the point — every single claim backed by real moments, dates, or word-for-word bubbles.',
-    '- Put **bold** on the punchline phrase in each paragraph that hits hardest (1–2 crisp phrases per paragraph). Use `backticks` only for handles, usernames, or exact slang words.',
-    '- Put short exact `bubbles` stacks right after the line that sets them up (1–5 real lines — just like proof screenshots).',
-    '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO "Here is an analysis of...".',
-    '- ONLY quote real lines copied word-for-word from the chat scenes below. NEVER invent quotes, dates, or events.',
+    'STYLE & SIMPLICITY RULES:',
+    '- Write like a smart, honest friend sitting across from "${youName}" telling the real story simply — NOT a professor, therapist, or chatbot.',
+    '- Use simple everyday words a friend would say out loud. Easy to read on the first try even if English is a second language.',
+    '- Every point must be specific to what actually happened in THIS chat — real dates, real moments, exact quotes. Cut anything vague, repetitive, or filler.',
+    '- Connect cause and effect ("this led to this") and point out promises/plans that faded or went nowhere — ONLY when the chat truly backs it up.',
+    '- Notice the small clues people miss: reply gaps, silence stretches, who reaches out first, sudden topic shifts, and Hinglish double-meanings.',
+    '- Never use numbered list transitions ("First, ... Second, ... Ninth, ...") or roadmap previews ("I\'m going to walk you through chapter by chapter").',
+    '- Use **bold** sparingly (at most 1 short phrase when it truly matters). Do NOT wrap words or handles in backticks.',
+    '- Place 1–3 short exact `bubbles` stacks where they prove the point.',
+    '- ZERO robotic stats ("423 words", "67%"). ZERO therapy-speak. ZERO invented quotes, dates, or events.',
   ].filter(Boolean).join('\n');
 }
 
@@ -1490,20 +1535,16 @@ export async function generateEditorialReportAI(
   const quoteExists = buildQuoteVerifier(messages);
   const opts = { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS };
 
-  // Scale chapter count generously with real chat size — never hold back important stories or eras!
-  const targetChapters = pool.length >= 10000
-    ? '12 to 15'
-    : pool.length >= 5000
-      ? '10 to 13'
-      : pool.length >= 2000
-        ? '9 to 11'
-        : pool.length >= 500
-          ? '7 to 9'
-          : pool.length >= 120
-            ? '6 to 7'
-            : pool.length >= 40
-              ? '4 to 5'
-              : '3';
+  // Focus on meaningful, distinct chapters — zero padding or repetitive overlap
+  const targetChapters = pool.length >= 5000
+    ? '7 to 9'
+    : pool.length >= 1500
+      ? '6 to 7'
+      : pool.length >= 400
+        ? '5 to 6'
+        : pool.length >= 100
+          ? '4 to 5'
+          : '3';
   const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
@@ -1588,7 +1629,7 @@ export async function generateEditorialReportAI(
 
     report = {
       title: String(arch.title || `Your Story with ${partnerName}`).trim(),
-      tagline: String(arch.tagline || 'A long-form reading of the jokes, the contradictions, and everything left unsaid.').trim(),
+      tagline: String(arch.tagline || 'The jokes, the mixed signals, and the stuff nobody said out loud.').trim(),
       intro_blocks: cleanEditorialBlocks(arch.intro_blocks, quoteExists, youName),
       chapters: [],
       outline,
@@ -1607,8 +1648,13 @@ export async function generateEditorialReportAI(
   const doneTitles = new Set(report.chapters.map((c) => c.title));
   const pendingIndices = outline
     .map((bp, i) => ({ bp, i }))
-    .filter(({ bp }) => !doneTitles.has(bp.title));
-  const byIdx = new Map(report.chapters.map((ch) => [outline.findIndex((bp) => bp.title === ch.title), ch]));
+    .filter(({ bp, i }) => !report.chapters.some((c) => c.index === i || c.title === bp.title));
+  const byIdx = new Map();
+  for (const ch of report.chapters) {
+    const idx = Number.isInteger(ch.index) ? ch.index : outline.findIndex((bp) => bp.title === ch.title);
+    if (idx >= 0) byIdx.set(idx, ch);
+  }
+  const globalUsedCenters = new Set();
   let failedChapterError = null;
   const WAVE_SIZE = 2;
 
@@ -1630,7 +1676,7 @@ export async function generateEditorialReportAI(
     const results = await Promise.allSettled(wave.map(async ({ bp, i }, slot) => {
       if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
       if (slot > 0) await abortableDelay(slot * 160, signal);
-      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 30000 });
+      const sceneEvidence = buildChapterEvidenceBlock(pool, bp, { maxChars: 26000, globalUsedCenters });
       const chapterPrompt = [
         `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
         voiceBlock,
@@ -1647,8 +1693,8 @@ export async function generateEditorialReportAI(
         bp.beats.length ? `- Story beats to unfold IN ORDER:\n${bp.beats.map((b, bi) => `  ${bi + 1}. ${b}`).join('\n')}` : '',
         '',
         'FULL DEPTH, DIRECT VOICE, QUALITY & QUANTITY:',
-        `- DO NOT cut this chapter short or pad it with fluff! Write ${pool.length >= 120 ? '8 to 12' : '5 to 7'} rich, tightly written paragraphs packed with concrete details, real dates, subtle clues, and exact evidence (aim for **1,100 to 1,900 words** when the chat has real material — every single sentence must add something new).`,
-        '- Write flowing, natural prose — NEVER use numbered list transitions ("First,", "Second,", ..., "Tenth,") and NEVER repeat facts or quotes already covered in the opening or earlier chapters.',
+        `- Write ${pool.length >= 120 ? '4 to 6' : '3 to 4'} crisp, natural, easy-to-read paragraphs (3–5 clear sentences each; around **400 to 750 words**). Every sentence must say something specific and new — zero fluff, zero padding, zero repeating earlier chapters.`,
+        '- Write smoothly like a human storyteller — NEVER use numbered transitions ("First,", "Second,", ..., "Tenth,").',
         `- Speak directly TO "${youName}" throughout ("I'm pointing this out because...", "Look at what happened when you...", "You told yourself..."). Keep it personal, vivid, and impossible to shrug off.`,
         '- Point out **what led to what** (connect an earlier hint, joke, promise, or habit to what actually happened later — even when they didn\'t notice it in the moment) AND **what didn\'t lead anywhere** (promises or plans that quietly died, unanswered lines, brushed-off fights).',
         '- Catch the tiny facts most people miss: exact dates, reply gaps, who texts first after silence, abrupt topic jumps, missing/blocked context, side people, handles, and Hinglish wordplay.',
@@ -1684,6 +1730,7 @@ export async function generateEditorialReportAI(
       return {
         index: i,
         chapterObj: {
+          index: i,
           emoji: bp.emoji,
           title: bp.title,
           thesis: bp.thesis,

@@ -59,10 +59,10 @@ export function buildEditorialChapters(messages = [], days = [], meta = {}) {
 
   // Signal rating
   const signal = totalCount >= 800 && dayCount >= 14
-    ? { label: 'Excellent signal', tone: 'high', note: `${totalCount.toLocaleString()} readable messages across ${dayCount} days` }
+    ? { label: 'Lots to read', tone: 'high', note: `${totalCount.toLocaleString()} readable messages across ${dayCount} days` }
     : totalCount >= 120 && dayCount >= 4
-      ? { label: 'Strong signal', tone: 'mid', note: `${totalCount.toLocaleString()} readable messages across ${dayCount} days` }
-      : { label: 'Light sample', tone: 'low', note: `${totalCount.toLocaleString()} readable messages — add more history for deeper patterns` };
+      ? { label: 'Good amount', tone: 'mid', note: `${totalCount.toLocaleString()} readable messages across ${dayCount} days` }
+      : { label: 'Short chat', tone: 'low', note: `${totalCount.toLocaleString()} readable messages — add more history for deeper patterns` };
 
   if (!clean.length) {
     return { signal, speakers: [], longestBySpeaker: [], starters: [], medianReplies: [], recordDay: null, streakDays: 0, longestSilenceDays: 0, after10Pct: 0, peakHour: 0, firstExchange: [], lastExchange: [], topWords: [], topEmojis: [], hourly: Array(24).fill(0) };

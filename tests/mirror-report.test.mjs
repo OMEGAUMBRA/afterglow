@@ -80,7 +80,7 @@ test('buildLocalMirrorReport populates all sections and stays non-sycophantic', 
   assert.ok(report.watch_outs.length >= 2);
   assert.ok(report.receipts.length >= 3);
   assert.ok(report.receipts.every((r) => r.verified === true));
-  assert.match(report.unspoken, /observation/i);
+  assert.match(report.unspoken, /observable|don't show up/i);
   assert.equal(report.next_moves.length, 3);
 });
 
@@ -185,7 +185,7 @@ test('buildMirrorAiPrompt differs distinctly across voices and enforces Hinglish
   assert.notEqual(pMirror, pCoach);
 
   assert.match(pMirror, /unfiltered observer/i);
-  assert.match(pWarmth, /warmth & repair/i);
+  assert.match(pWarmth, /steady warmth/i);
   assert.match(pCoach, /action & growth playbook/i);
 
   for (const p of [pMirror, pWarmth, pCoach]) {
