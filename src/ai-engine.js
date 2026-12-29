@@ -163,7 +163,7 @@ function parseRetryAfterMs(res, attempt) {
   return Math.min(8000, base + jitter);
 }
 
-const REQUEST_TIMEOUT_MS = 38000;
+const REQUEST_TIMEOUT_MS = 45000;
 
 async function fetchWithRetry(url, options, signal, label, maxRetries = 2, timeoutMs = REQUEST_TIMEOUT_MS) {
   let attempt = 0;
@@ -198,8 +198,8 @@ async function fetchWithRetry(url, options, signal, label, maxRetries = 2, timeo
 
     if (!RETRYABLE_STATUSES.has(res.status)) return res;
 
-    // Don't retry non-retryable daily quota caps returned by the Worker
-    if (res.status === 429) {
+    // Don't retry non-retryable daily quota caps or blocked responses returned by the Worker
+    if (res.status === 429 || res.status === 502 || res.status === 503) {
       const cloned = await res.clone().json().catch(() => null);
       if (cloned && (cloned.retryable === false || cloned.code === 'RATE_LIMIT_DAILY')) {
         return res;
@@ -233,16 +233,18 @@ export function validateWorkerUrl(rawUrl) {
   return parsed.toString();
 }
 
-async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast') {
+async function callWorker(prompt, workerUrl, signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast', thinkingLevel = '') {
   const safeUrl = validateWorkerUrl(workerUrl);
   const payload = { prompt, maxOutputTokens: clampOutputTokens(maxOutputTokens) };
   if (jsonMode) payload.jsonMode = true;
   if (tier === 'deep') payload.tier = 'deep';
+  if (thinkingLevel) payload.thinkingLevel = thinkingLevel;
+  // Worker already cascades across 4 Gemini models + Groq/OpenRouter inside its deadline budget; 1 client retry is plenty.
   const res = await fetchWithRetry(safeUrl, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
-  }, signal, 'Service');
+  }, signal, 'Service', 1, REQUEST_TIMEOUT_MS);
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const err = new Error(data.error || `Service HTTP ${res.status}`);
@@ -299,7 +301,10 @@ async function callDirectGemini(prompt, apiKey, signal, jsonMode = false, maxOut
     err.status = res.status;
     throw err;
   }
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  const parts = data?.candidates?.[0]?.content?.parts;
+  const text = Array.isArray(parts)
+    ? parts.filter((p) => p && !p.thought && typeof p.text === 'string').map((p) => p.text).join('').trim()
+    : '';
   if (!text) throw new Error('Received an empty response. Please try again.');
   return text;
 }
@@ -382,11 +387,11 @@ export function describeProvider(engine = 'local', workerUrl = '', geminiKey = '
   };
 }
 
-export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast' } = {}) {
+export async function runPrompt(prompt, { engine = 'local', workerUrl = '', geminiKey = '', signal, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast', thinkingLevel = '' } = {}) {
   if (engine === 'local' || engine === 'none') {
     throw new Error('Offline mode is active. Switch settings to finish the full reading.');
   }
-  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier);
+  if (engine === 'worker') return callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier, thinkingLevel);
   if (engine === 'gemini') return callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens);
   if (engine === 'puter') return callPuter(prompt);
   if (engine === 'nano') return callChromeNano(prompt);
@@ -394,7 +399,7 @@ export async function runPrompt(prompt, { engine = 'local', workerUrl = '', gemi
   // Auto cascade (zero-login): Worker -> Local Gemini Key -> Chrome Nano (never forces Puter signup)
   const errs = [];
   if (workerUrl) {
-    try { return await callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
+    try { return await callWorker(prompt, workerUrl, signal, jsonMode, maxOutputTokens, tier, thinkingLevel); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
   }
   if (geminiKey) {
     try { return await callDirectGemini(prompt, geminiKey, signal, jsonMode, maxOutputTokens); } catch (e) { if (e.name === 'AbortError') throw e; errs.push(e.message); }
@@ -743,11 +748,13 @@ function buildDeepVerdictQuizPrompt(messages, days, meta, excerptBlock) {
   ].join('\n');
 }
 
-export async function generateCoreStoryAndMirrorAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
-  const sample = cleanExcerpts(messages, 4);
-  if (sample.length < 4) return null;
-  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
-  const prompt = buildCoreStoryAndMirrorPrompt(messages, days, meta, excerptBlock);
+export async function generateCoreStoryAndMirrorAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal, excerptBlock = '' } = {}) {
+  if (!excerptBlock) {
+    const sample = cleanExcerpts(messages, 4);
+    if (sample.length < 4) return null;
+  }
+  const block = excerptBlock || buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
+  const prompt = buildCoreStoryAndMirrorPrompt(messages, days, meta, block);
   const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
   const parsed = extractJson(raw);
   if (parsed?.mirror_report) {
@@ -760,11 +767,13 @@ export async function generateCoreStoryAndMirrorAI(messages = [], days = [], met
   return parsed;
 }
 
-export async function generateDeepVerdictQuizAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {}) {
-  const sample = cleanExcerpts(messages, 4);
-  if (sample.length < 4) return null;
-  const excerptBlock = buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
-  const prompt = buildDeepVerdictQuizPrompt(messages, days, meta, excerptBlock);
+export async function generateDeepVerdictQuizAI(messages = [], days = [], meta = {}, { engine = 'auto', workerUrl = '', geminiKey = '', signal, excerptBlock = '' } = {}) {
+  if (!excerptBlock) {
+    const sample = cleanExcerpts(messages, 4);
+    if (sample.length < 4) return null;
+  }
+  const block = excerptBlock || buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
+  const prompt = buildDeepVerdictQuizPrompt(messages, days, meta, block);
   const raw = await runPrompt(prompt, { engine, workerUrl, geminiKey, signal, jsonMode: true, maxOutputTokens: MAX_OUTPUT_TOKENS });
   return extractJson(raw);
 }
@@ -863,7 +872,7 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     geminiKey,
     signal,
     jsonMode: true,
-    maxOutputTokens: 3600,
+    maxOutputTokens: 4608,
     tier: 'deep',
   });
   return amplifyVerdict(extractJson(raw), messages);
@@ -873,7 +882,8 @@ export async function generateUnifiedInsightsAI(messages = [], days = [], meta =
   const sample = cleanExcerpts(messages, 4);
   if (sample.length < 4) return null;
 
-  const opts = { engine, workerUrl, geminiKey, signal };
+  const sharedExcerptBlock = buildExcerptBlock(messages, meta, { maxLines: 84, maxChars: 24000 });
+  const opts = { engine, workerUrl, geminiKey, signal, excerptBlock: sharedExcerptBlock };
   onProgress?.('Reading your story and big-picture dynamic…', 15);
 
   const [resA, resB] = await Promise.allSettled([
@@ -1592,16 +1602,23 @@ function buildEditorialDossier(messages, pool, days, meta) {
     biggestGap.days >= 2 ? `- Longest silence inside the chat: ${biggestGap.days} days (${biggestGap.from} -> ${biggestGap.to})` : '',
     sideChars.length ? `- Side people / handles mentioned (with clues):\n${sideChars.map((c) => `  * ${c.name} (${c.days}d${c.relHints.length ? `, clues: ${c.relHints.join('/')}` : ''})${c.samples[0] ? ` — "${c.samples[0]}"` : ''}`).join('\n')}` : '',
     patternSheet.text ? `\n${patternSheet.text}` : '',
-    meta?.reportContext ? `- Reader's own note (trust this context!): "${String(meta.reportContext).slice(0, 240)}"` : '',
     pool.length ? `- EXACT OPENING LINES:\n${pool.slice(0, 5).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
     pool.length > 5 ? `- EXACT FINAL LINES:\n${pool.slice(-6).map((m) => '  ' + formatMessageLine(m, 140)).join('\n')}` : '',
+  ].filter(Boolean).join('\n');
+
+  const compactHeader = [
+    `REAL-TIME SCALE: ${totalMsgs.toLocaleString()} msgs across ${spanDays} calendar days (${days?.length || sortedDates.length || 1} active, ${firstDate} to ${lastDate}, ~${msgsPerDay}/day). Today: ${todayIso}${lastDate && daysSinceLast >= 2 ? ` (${daysSinceLast}d since last msg)` : ''}.`,
+    `- Reader ("you"): ${youName} (${youSharePct}%, avg ~${avgLen(youMsgs)} chars, restarted ~${youStarts}x) | Other: ${partnerName} (${100 - youSharePct}%, avg ~${avgLen(partnerMsgs)} chars, restarted ~${partnerStarts}x) | Late-night: ~${lateNightPct}%`,
+    `- Pronouns: ${formatPronounSummary(pronounClues.you)} | ${formatPronounSummary(pronounClues.partner)}`,
+    biggestGap.days >= 2 ? `- Longest silence: ${biggestGap.days}d (${biggestGap.from} -> ${biggestGap.to})` : '',
+    patternSheet.text ? patternSheet.text.slice(0, 850) : '',
   ].filter(Boolean).join('\n');
 
   if (!windowsText) {
     windowsText = pool.slice(0, 80).map((m) => formatMessageLine(m, 165)).join('\n');
   }
 
-  return { dossierHeader, windowsText, pronounClues, sideChars, patternSheet };
+  return { dossierHeader, compactHeader, windowsText, pronounClues, sideChars, patternSheet };
 }
 
 function buildChapterEvidenceBlock(pool, chapter, { maxChars = 28000, globalUsedCenters = null } = {}) {
@@ -1846,10 +1863,11 @@ export async function generateEditorialReportAI(
     : (meta?.inferredLabel || meta?.mode || 'infer honestly from the chat itself');
   const readerConfirmed = Boolean(meta?.readerPerspectiveConfirmed);
 
+  const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
   const nonErrand = cleanAll.filter((m) => !isErrandMessage(m));
   const pool = nonErrand.length >= 10 ? nonErrand : cleanAll;
-  const proportionBlock = buildArchiveProportionSummary(messages, days);
-  const { dossierHeader, windowsText, pronounClues, sideChars } = buildEditorialDossier(messages, pool, days, meta);
+  const proportionBlock = isResuming ? '' : buildArchiveProportionSummary(messages, days);
+  const { dossierHeader, compactHeader, windowsText, pronounClues, sideChars } = buildEditorialDossier(messages, pool, days, meta);
   const voiceBlock = buildPerspectiveAndVoiceBlock({
     youName,
     partnerName,
@@ -1884,7 +1902,7 @@ export async function generateEditorialReportAI(
       '---',
       pool.slice(-12).map((m) => formatMessageLine(m, 140)).join('\n'),
     ].filter(Boolean).join('\n');
-    const rawCast = await runPrompt(castPrompt, { ...opts, maxOutputTokens: 2048 });
+    const rawCast = await runPrompt(castPrompt, { ...opts, maxOutputTokens: 3584, thinkingLevel: 'low' });
     const parsedCast = extractJson(rawCast);
     if (parsedCast && typeof parsedCast === 'object') {
       const yLine = `- ${youName}: ${parsedCast.you?.pronouns || pronounClues.you.guess}${parsedCast.you?.real_name ? ` (real name: ${parsedCast.you.real_name})` : ''}${parsedCast.you?.why ? ` — ${parsedCast.you.why}` : ''}`;
@@ -1903,6 +1921,7 @@ export async function generateEditorialReportAI(
     // Non-fatal: fall back cleanly to regex pronounClues + sideChars in dossierHeader
   }
   const fullDossierHeader = castBlock ? `${castBlock}\n\n${dossierHeader}` : dossierHeader;
+  const chapterDossierHeader = castBlock ? `${castBlock}\n\n${compactHeader}` : compactHeader;
 
   // Scale chapter count honestly with full chat size — even 100k–130k+ message archives get full room!
   const targetChapters = pool.length >= 80000
@@ -1918,7 +1937,6 @@ export async function generateEditorialReportAI(
             : pool.length >= 120
               ? '4 to 5'
               : '3';
-  const isResuming = Boolean(resumeFrom?.outline?.length && Array.isArray(resumeFrom?.chapters));
 
   let report = isResuming ? {
     ...resumeFrom,
@@ -1941,7 +1959,7 @@ export async function generateEditorialReportAI(
       '- **Paragraph 1 (the hook):** Open straight on the real scale woven naturally in words (total messages, calendar days, who sent the bigger share, roughly how many texts a day). Connect any real alt-account/handle, major silence gap, or switch you spotted in the data. Note how long it has been from the final message until today\'s date. End Paragraph 1 with **one bold sentence dropping the single clearest, most honest truth from the whole chat** — don\'t make them wait till the end! (Match the real chat honestly: if it\'s toxic, controlling, or one-sided, call it out plainly without softening; if it\'s loving, warm, or funny family/friends, name that real bond sharply without forcing drama.)',
       '- **Paragraphs 2–3:** Step back and frame the **big-picture pattern** that explains how the whole chat actually moved — NEVER dissect a single text line by line, NEVER use numbered transitions ("First:", "Second:", ..., "Twelfth:"), and NEVER preview the chapter list.',
       '- Drop 1 to 2 short exact `bubbles` stacks only as proof.',
-      '- For every chapter blueprint, include `keywords` (4–8 exact words, names, handles, phrases, or YYYY-MM-DD dates from the chat so Stage 2 pulls the real scenes!), `thesis` (1 simple sentence), `time_focus` (`opening`|`early`|`middle`|`late`|`recurring`), and `beats` (5–7 ordered story beats).',
+      '- For every chapter blueprint, include `title`, `emoji`, and `thesis` (1 simple clear sentence telling what that stretch is really about).',
       '',
       'Return ONLY valid JSON matching this exact schema:',
       '{',
@@ -1955,10 +1973,7 @@ export async function generateEditorialReportAI(
       '    {',
       '      "emoji": "🎭",',
       '      "title": "Catchy Simple Chapter Title",',
-      '      "thesis": "One simple sentence saying what this chapter is really about",',
-      '      "time_focus": "opening|early|middle|late|recurring",',
-      '      "keywords": ["exact name","topic word","handle","YYYY-MM-DD"],',
-      '      "beats": ["beat 1: how it started","beat 2: how it grew","beat 3: the funny or ironic twist","beat 4: real chat moment","beat 5: the honest truth underneath"]',
+      '      "thesis": "One simple sentence saying what this chapter is really about"',
       '    }',
       '  ]',
       '}',
@@ -2019,7 +2034,6 @@ export async function generateEditorialReportAI(
   }
 
   const outline = report.outline;
-  const doneTitles = new Set(report.chapters.map((c) => c.title));
   const pendingIndices = outline
     .map((bp, i) => ({ bp, i }))
     .filter(({ bp, i }) => !report.chapters.some((c) => c.index === i || c.title === bp.title));
@@ -2028,110 +2042,91 @@ export async function generateEditorialReportAI(
     const idx = Number.isInteger(ch.index) ? ch.index : outline.findIndex((bp) => bp.title === ch.title);
     if (idx >= 0) byIdx.set(idx, ch);
   }
-  const globalUsedCenters = new Set();
+  const otherChaptersList = outline
+    .map((c, j) => `  ${j + 1}. "${c.title}" — ${c.thesis}`)
+    .join('\n');
   let failedChapterError = null;
-  const WAVE_SIZE = 2;
+  let concurrency = 3;
+  let saw429Downshift = false;
+  let cursor = 0;
+  let inFlight = 0;
+  let activeLabels = new Set();
 
-  // Stream chapters in 2-wide parallel waves so Chapter 1 pops onto the page right away while later chapters load
-  for (let w = 0; w < pendingIndices.length; w += WAVE_SIZE) {
+  // Sliding bounded-concurrency pool: zero pair-barrier stalling, adaptive downshift on 429!
+  const runChapterTask = async ({ bp, i }) => {
     if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
-    const wave = pendingIndices.slice(w, w + WAVE_SIZE);
-    const waveNums = wave.map(({ i }) => i + 1).join(' & ');
-    const pctBase = 20 + Math.round((byIdx.size / Math.max(1, outline.length)) * 75);
+    activeLabels.add(i + 1);
+    const pctNow = 20 + Math.round((byIdx.size / Math.max(1, outline.length)) * 75);
+    onProgress?.(`Writing Chapter${activeLabels.size > 1 ? 's' : ''} ${[...activeLabels].sort((a, b) => a - b).join(', ')} of ${outline.length}…`, pctNow, report);
+
     const livePrior = outline
-      .map((bp, j) => (byIdx.has(j) ? `Ch ${j + 1} "${bp.title}": ${byIdx.get(j).summary || bp.thesis}` : ''))
+      .map((obp, j) => (j < i && byIdx.has(j) ? `Ch ${j + 1} "${obp.title}": ${byIdx.get(j).summary || obp.thesis}` : ''))
       .filter(Boolean);
-    onProgress?.(`Writing Chapter${wave.length > 1 ? 's' : ''} ${waveNums} of ${outline.length}…`, pctBase, report);
+    // Partition the ENTIRE chat chronologically into non-overlapping slices so every chapter owns a fresh stretch!
+    const sliceStart = Math.floor((pool.length * i) / Math.max(1, outline.length));
+    const sliceEnd = Math.max(sliceStart + 1, Math.floor((pool.length * (i + 1)) / Math.max(1, outline.length)));
+    const sessionEvidence = buildEraSessionDigest(pool, sliceStart, sliceEnd, { maxChars: 48000 });
+    const chapterPrompt = [
+      `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
+      voiceBlock,
+      '',
+      chapterDossierHeader,
+      '',
+      `FULL REPORT MAP (stay strictly in YOUR chapter — NEVER repeat moments, topics, or quotes from earlier chapters!):`,
+      otherChaptersList,
+      livePrior.length ? `\nALREADY COVERED (move strictly FORWARD — do NOT re-tell or re-quote anything below):\n${livePrior.join('\n')}` : '',
+      '',
+      `YOUR CHAPTER FOCUS:`,
+      `- Title: ${bp.emoji} ${bp.title}`,
+      `- Big picture: ${bp.thesis}`,
+      '',
+      'HOW TO WRITE THIS CHAPTER (BIG PICTURE, NOT LINE-BY-LINE):',
+      '- Read the full flow across these 1-hour conversation SESSIONS — zoom out to what defined this stretch, mood shifts, recurring habits, and what happened as a result (never paraphrase texts line-by-line!).',
+      `- Write ${pool.length >= 120 ? '4 to 6' : '3 to 4'} crisp, easy-to-read paragraphs (3–5 natural sentences each; around **400 to 700 words**). Zero filler, zero repeating earlier chapters.`,
+      '- Use the rhythm: setup line ending in a colon -> **1 single sharp verbatim bubble** (or 2 max) -> immediate reaction explaining what that moment *flipped* or proved.',
+      '- Include **1 to 2 short verbatim `bubbles` drops** woven RIGHT into the story — copied word-for-word from the sessions below.',
+      '- End on one short forward bridge handing off cleanly to the next stretch.',
+      '',
+      'Return ONLY valid JSON matching this exact schema:',
+      '{',
+      '  "summary": "1 short sentence summarizing what this stretch covered (so the next chapter never repeats it)",',
+      '  "blocks": [',
+      '    {"type":"p","text":"natural big-picture paragraph in simple everyday English with rare **bold** only where it truly lands"},',
+      '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
+      '  ]',
+      '}',
+      '',
+      `CHRONOLOGICAL 1-HOUR CONVERSATION SESSIONS FOR CHAPTER ${i + 1} (move across the whole stretch):`,
+      sessionEvidence,
+    ].filter(Boolean).join('\n');
 
-    const otherChaptersList = outline
-      .map((c, j) => `  ${j + 1}. "${c.title}" — ${c.thesis}`)
-      .join('\n');
-
-    const results = await Promise.allSettled(wave.map(async ({ bp, i }, slot) => {
-      if (signal?.aborted) throw new DOMException('Report generation cancelled.', 'AbortError');
-      if (slot > 0) await abortableDelay(slot * 160, signal);
-      // Partition the ENTIRE chat chronologically into non-overlapping slices so every chapter owns a fresh stretch!
-      const sliceStart = Math.floor((pool.length * i) / Math.max(1, outline.length));
-      const sliceEnd = Math.max(sliceStart + 1, Math.floor((pool.length * (i + 1)) / Math.max(1, outline.length)));
-      const sessionEvidence = buildEraSessionDigest(pool, sliceStart, sliceEnd, { maxChars: 48000 });
-      const chapterPrompt = [
-        `You are writing CHAPTER ${i + 1} of ${outline.length} in the report "${report.title}" (${report.tagline}).`,
-        voiceBlock,
-        '',
-        fullDossierHeader,
-        '',
-        `FULL REPORT MAP (stay strictly in YOUR chapter — NEVER repeat moments, topics, or quotes from earlier chapters!):`,
-        otherChaptersList,
-        livePrior.length ? `\nALREADY COVERED (move strictly FORWARD — do NOT re-tell or re-quote anything below):\n${livePrior.join('\n')}` : '',
-        '',
-        `YOUR CHAPTER FOCUS:`,
-        `- Title: ${bp.emoji} ${bp.title}`,
-        `- Big picture: ${bp.thesis}`,
-        '',
-        'HOW TO WRITE THIS CHAPTER (BIG PICTURE, NOT LINE-BY-LINE):',
-        '- You are given 1-hour conversation SESSIONS covering this ENTIRE stretch of the chat. Read the whole flow across sessions — NOT just one message!',
-        '- BAD (never write like this): "Sam took blame for acting impulsively, admitting it wasn\'t fair... Sam didn\'t stop there, adding that even the apology was drafted in a rush full of typos..." ← That is boring line-by-line text dissection!',
-        '- GOOD: Zoom out and tell what actually defined this stretch — how conversations were moving, what mood shifted from the early sessions to the later ones, what recurring habits/themes stood out across multiple days, and what happened as a result.',
-        `- Write ${pool.length >= 120 ? '4 to 6' : '3 to 4'} crisp, easy-to-read paragraphs (3–5 natural sentences each; around **400 to 700 words**). Zero filler, zero repeating earlier chapters, zero line-by-line paraphrasing.`,
-        '- Use the exact rhythm: setup line ending in a colon -> **1 single sharp verbatim bubble** (or 2 max) -> immediate reaction explaining what that moment *flipped* or proved.',
-        '- Include **1 to 2 short verbatim `bubbles` drops** woven RIGHT into the story (never dumped awkwardly at the end) — every quote copied word-for-word from the sessions below.',
-        '- End on one short forward bridge handing off cleanly to the next stretch.',
-        '',
-        'Return ONLY valid JSON matching this exact schema:',
-        '{',
-        '  "summary": "1 short sentence summarizing what this stretch covered (so the next chapter never repeats it)",',
-        '  "blocks": [',
-        '    {"type":"p","text":"natural big-picture paragraph in simple everyday English with rare **bold** only where it truly lands"},',
-        '    {"type":"bubbles","items":[{"sender":"exact speaker","text":"verbatim quote","isYou":true}]}',
-        '  ]',
-        '}',
-        '',
-        `CHRONOLOGICAL 1-HOUR CONVERSATION SESSIONS FOR CHAPTER ${i + 1} (move across the whole stretch):`,
-        sessionEvidence,
-      ].filter(Boolean).join('\n');
-
+    try {
       let parsedCh = null;
-      const rawCh = await runPrompt(chapterPrompt, opts);
+      const chOpts = { ...opts, maxOutputTokens: 3584 };
+      const rawCh = await runPrompt(chapterPrompt, chOpts);
       try {
         parsedCh = extractJson(rawCh);
       } catch (firstErr) {
         if (signal?.aborted) throw firstErr;
         const retryPrompt = `${chapterPrompt}\n\nIMPORTANT: Your previous reply could not be parsed as valid JSON (likely truncated or unescaped quote). Return ONLY a single valid JSON object with properly escaped quotes inside strings, slightly tighter paragraphs so it finishes cleanly inside JSON.`;
-        const rawRetry = await runPrompt(retryPrompt, opts);
+        const rawRetry = await runPrompt(retryPrompt, chOpts);
         parsedCh = extractJson(rawRetry);
       }
       const cleaned = cleanEditorialBlocks(parsedCh?.blocks, quoteExists, youName);
-      if (!cleaned.length) return null;
-      return {
+      if (!cleaned.length) return;
+      byIdx.set(i, {
         index: i,
-        chapterObj: {
-          index: i,
-          emoji: bp.emoji,
-          title: bp.title,
-          thesis: bp.thesis,
-          summary: String(parsedCh?.summary || bp.thesis || '').trim(),
-          blocks: cleaned,
-          wordCount: countProseWords(cleaned),
-        },
-      };
-    }));
-
-    let waveAdded = 0;
-    for (const r of results) {
-      if (r.status === 'fulfilled' && r.value?.chapterObj) {
-        byIdx.set(r.value.index, r.value.chapterObj);
-        waveAdded++;
-      } else if (r.status === 'rejected') {
-        if (r.reason?.name === 'AbortError') throw r.reason;
-        failedChapterError = r.reason;
-      }
-    }
-    report.chapters = outline
-      .map((_, i) => byIdx.get(i))
-      .filter(Boolean);
-    report.wordCount = countProseWords(report.intro_blocks) + report.chapters.reduce((s, c) => s + (c.wordCount || countProseWords(c.blocks)), 0);
-    if (waveAdded) {
-      await onCheckpoint?.(report);
+        emoji: bp.emoji,
+        title: bp.title,
+        thesis: bp.thesis,
+        summary: String(parsedCh?.summary || bp.thesis || '').trim(),
+        blocks: cleaned,
+        wordCount: countProseWords(cleaned),
+      });
+      report.chapters = outline.map((_, idx) => byIdx.get(idx)).filter(Boolean);
+      report.wordCount = countProseWords(report.intro_blocks) + report.chapters.reduce((s, c) => s + (c.wordCount || countProseWords(c.blocks)), 0);
+      // Fire checkpoint asynchronously so the next chapter launches without blocking on disk I/O
+      Promise.resolve(onCheckpoint?.(report)).catch(() => {});
       onProgress?.(
         report.chapters.length < outline.length
           ? `Loaded ${report.chapters.length} of ${outline.length} chapters — writing the rest…`
@@ -2139,11 +2134,54 @@ export async function generateEditorialReportAI(
         20 + Math.round((report.chapters.length / Math.max(1, outline.length)) * 78),
         report,
       );
+    } catch (err) {
+      if (err?.name === 'AbortError') throw err;
+      failedChapterError = err;
+      if (!saw429Downshift && (err?.status === 429 || /429|rate.?limit/i.test(String(err?.message || '')))) {
+        saw429Downshift = true;
+        concurrency = 2;
+      }
+    } finally {
+      activeLabels.delete(i + 1);
     }
-    if (w + WAVE_SIZE < pendingIndices.length && !signal?.aborted) {
-      await abortableDelay(220, signal);
-    }
-  }
+  };
+
+  await new Promise((resolve, reject) => {
+    let aborted = false;
+    const pump = () => {
+      if (aborted) return;
+      if (signal?.aborted) {
+        aborted = true;
+        reject(new DOMException('Report generation cancelled.', 'AbortError'));
+        return;
+      }
+      if (cursor >= pendingIndices.length && inFlight === 0) {
+        resolve();
+        return;
+      }
+      while (inFlight < concurrency && cursor < pendingIndices.length) {
+        const item = pendingIndices[cursor++];
+        const launchDelay = cursor <= concurrency ? (inFlight * 80) : 0;
+        inFlight++;
+        (async () => {
+          try {
+            if (launchDelay > 0) await abortableDelay(launchDelay, signal);
+            await runChapterTask(item);
+          } catch (e) {
+            if (e?.name === 'AbortError' && !aborted) {
+              aborted = true;
+              reject(e);
+              return;
+            }
+          } finally {
+            inFlight--;
+            pump();
+          }
+        })();
+      }
+    };
+    pump();
+  });
 
   report.incomplete = report.chapters.length < outline.length;
   const rawErrMsg = failedChapterError ? String(failedChapterError.message || '') : '';
@@ -2490,7 +2528,7 @@ export async function generateFreshQuizAI(
   const pool = cleanAll.filter((m) => !isErrandMessage(m));
   const usablePool = pool.length >= 10 ? pool : cleanAll;
   const dossier = buildEditorialDossier(messages, usablePool, days, meta);
-  const patternSheet = buildPatternDetectiveSheet(usablePool, youName, partnerName);
+  const patternSheet = dossier.patternSheet || buildPatternDetectiveSheet(usablePool, youName, partnerName);
   const avoidList = (previousPrompts || []).map((p) => String(p || '').trim()).filter(Boolean).slice(-24);
 
   // Pull a randomized slice of real lines alongside dossier scenes so every reshuffle sees fresh moments!
@@ -2535,7 +2573,7 @@ export async function generateFreshQuizAI(
     geminiKey,
     signal,
     jsonMode: true,
-    maxOutputTokens: 3200,
+    maxOutputTokens: 4096,
     tier: 'deep',
   });
   const parsed = extractJson(raw);
@@ -2729,8 +2767,9 @@ export async function generateFramedLinesAI(
     geminiKey,
     signal,
     jsonMode: true,
-    maxOutputTokens: 1024,
+    maxOutputTokens: 2560,
     tier: 'deep',
+    thinkingLevel: 'low',
   });
   const parsed = extractJson(raw);
   const items = Array.isArray(parsed?.lines) ? parsed.lines : [];

@@ -4,12 +4,15 @@
 
 // Optional env var: ALLOWED_ORIGINS="https://omegaumbra.github.io" (restrict in production instead of "*")
 const ipHits = new Map();
+const modelCooldowns = new Map();
 const MAX_IP_HITS_ENTRIES = 5000;
 
 const MAX_BODY_BYTES = 192 * 1024;
 const MAX_PROMPT_CHARS = 96000;
 const GROQ_MAX_PROMPT_CHARS = 22000;
 const UPSTREAM_TIMEOUT_MS = 28000;
+const PROBE_TIMEOUT_MS = 18000;
+const REQUEST_BUDGET_MS = 38000;
 const DEFAULT_DAILY_LIMIT = 80;
 const OTP_EMAIL_DAILY_LIMIT = 5;
 const OTP_IP_DAILY_LIMIT = 10;
@@ -117,16 +120,40 @@ function extractGeminiText(data) {
     .trim();
 }
 
-async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS) {
+function getCooldownMs(err) {
+  const status = Number(err?.status || 0);
+  const reason = String(err?.reason || '');
+  if (status === 404 || status === 403) return 10 * 60 * 1000; // missing model / no access
+  if (status === 429) {
+    return /quota|daily|rpd|exhaust/i.test(reason) ? 5 * 60 * 1000 : 90 * 1000;
+  }
+  if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || status >= 500) return 45 * 1000;
+  return 0;
+}
+
+function resolveThinkingLevel(model, requested) {
+  if (!requested) return '';
+  const lvl = String(requested).toUpperCase();
+  if (!['MINIMAL', 'LOW', 'MEDIUM', 'HIGH'].includes(lvl)) return '';
+  const m = String(model || '').toLowerCase();
+  // gemini-4-hydrogen & gemini-3.8-flash do not support MINIMAL — clamp safely to LOW
+  if (lvl === 'MINIMAL' && (m.includes('gemini-4') || m.includes('3.8-flash'))) return 'LOW';
+  if (m.includes('gemini-4') || m.includes('flash')) return lvl;
+  return '';
+}
+
+async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, timeoutMs = UPSTREAM_TIMEOUT_MS, thinkingLevel = '') {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const generationConfig = {
     temperature: DEFAULT_TEMPERATURE,
     maxOutputTokens: clampOutputTokens(maxOutputTokens),
   };
   if (jsonMode) generationConfig.responseMimeType = 'application/json';
+  const safeThink = resolveThinkingLevel(model, thinkingLevel);
+  if (safeThink) generationConfig.thinkingConfig = { thinkingLevel: safeThink };
   const res = await fetch(url, {
     method: 'POST',
-    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    signal: AbortSignal.timeout(Math.max(3000, timeoutMs)),
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       systemInstruction: { parts: [{ text: PROMPT_INJECTION_GUARD }] },
@@ -139,7 +166,7 @@ async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutput
     let reason = '';
     try {
       const errBody = await res.json();
-      reason = String(errBody?.error?.status || '').slice(0, 48);
+      reason = String(errBody?.error?.status || errBody?.error?.message || '').slice(0, 64);
     } catch {}
     throw makeProviderError(`Gemini ${model} ${res.status}`, res.status, reason);
   }
@@ -152,43 +179,86 @@ async function callGeminiOnce(prompt, apiKey, model, jsonMode = false, maxOutput
   return { text, provider: 'gemini', model };
 }
 
-async function callGeminiChain(prompt, env, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast') {
-  const models = getGeminiModelChain(env, tier);
+async function callGeminiChain(prompt, env, jsonMode = false, maxOutputTokens = MAX_OUTPUT_TOKENS, tier = 'fast', thinkingLevel = '', deadlineAt = Date.now() + REQUEST_BUDGET_MS) {
+  const allModels = getGeminiModelChain(env, tier);
+  const now = Date.now();
+  const activeModels = allModels.filter((m) => (modelCooldowns.get(m)?.until || 0) <= now);
+  // Fail-open: if every model is in cooldown, probe the one expiring soonest
+  const models = activeModels.length
+    ? activeModels
+    : [...allModels].sort((a, b) => (modelCooldowns.get(a)?.until || 0) - (modelCooldowns.get(b)?.until || 0));
+
   let lastErr = null;
   let sawRateLimit = false;
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs < 4000) break;
+    const isLast = i === models.length - 1;
+    const attemptTimeout = Math.min(isLast ? UPSTREAM_TIMEOUT_MS : PROBE_TIMEOUT_MS, remainingMs);
     try {
-      return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, jsonMode, maxOutputTokens);
+      const out = await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, jsonMode, maxOutputTokens, attemptTimeout, thinkingLevel);
+      modelCooldowns.delete(model);
+      return out;
     } catch (e) {
       lastErr = e;
       if (e?.status === 429) sawRateLimit = true;
       console.warn('Gemini attempt failed:', e.message, e.reason || '');
 
-      // If JSON mode triggered a 400 or empty response, retry once without responseMimeType
-      if (jsonMode && (e?.status === 400 || e?.status === 502) && !/SAFETY|PROHIBITED|BLOCKLIST/i.test(e?.reason || '')) {
+      let shouldTrip400 = false;
+      const reasonStr = String(e?.reason || '');
+      const skipPlainRetry = /SAFETY|PROHIBITED|BLOCKLIST|MAX_TOKENS|RECITATION|not found|permission|invalid argument/i.test(reasonStr);
+      // Only retry without responseMimeType when JSON mode itself likely caused a 400 or non-MAX_TOKENS empty reply
+      if (jsonMode && (e?.status === 400 || e?.status === 502) && !skipPlainRetry && (deadlineAt - Date.now()) >= 6000) {
         try {
-          return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, false, maxOutputTokens);
+          const retryOut = await callGeminiOnce(
+            prompt,
+            env.GEMINI_API_KEY,
+            model,
+            false,
+            maxOutputTokens,
+            Math.min(UPSTREAM_TIMEOUT_MS, deadlineAt - Date.now()),
+            thinkingLevel,
+          );
+          modelCooldowns.delete(model);
+          return retryOut;
         } catch (e2) {
           lastErr = e2;
           if (e2?.status === 429) sawRateLimit = true;
+          if (e2?.status === 400) shouldTrip400 = true;
           console.warn('Gemini plain retry failed:', e2.message, e2.reason || '');
         }
+      } else if (e?.status === 400) {
+        shouldTrip400 = true;
       }
 
-      // On transient overload/timeout, wait briefly before next fallback (or quick retry if last model)
-      const isTimeout = e?.name === 'TimeoutError' || e?.name === 'AbortError';
-      if (i === models.length - 1 && (isTimeout || RETRYABLE_UPSTREAM.has(e?.status))) {
-        await sleep(650 + Math.floor(Math.random() * 350));
+      const cdMs = shouldTrip400 ? 10 * 60 * 1000 : getCooldownMs(lastErr);
+      if (cdMs > 0) {
+        modelCooldowns.set(model, { until: Date.now() + cdMs, status: lastErr?.status || 0 });
+      }
+
+      // Skip inter-model sleep (different models have independent quotas/capacity).
+      // Only retry the final model briefly if it was a quick transient 5xx/429 (not a timeout) and budget allows.
+      const isTimeout = lastErr?.name === 'TimeoutError' || lastErr?.name === 'AbortError';
+      if (isLast && !isTimeout && RETRYABLE_UPSTREAM.has(lastErr?.status) && (deadlineAt - Date.now()) >= 9000) {
+        await sleep(550 + Math.floor(Math.random() * 250));
         try {
-          return await callGeminiOnce(prompt, env.GEMINI_API_KEY, model, false, maxOutputTokens);
+          const out3 = await callGeminiOnce(
+            prompt,
+            env.GEMINI_API_KEY,
+            model,
+            false,
+            maxOutputTokens,
+            Math.min(UPSTREAM_TIMEOUT_MS, deadlineAt - Date.now()),
+            thinkingLevel,
+          );
+          modelCooldowns.delete(model);
+          return out3;
         } catch (e3) {
           lastErr = e3;
           if (e3?.status === 429) sawRateLimit = true;
           console.warn('Gemini final retry failed:', e3.message, e3.reason || '');
         }
-      } else if (i < models.length - 1 && (isTimeout || RETRYABLE_UPSTREAM.has(e?.status))) {
-        await sleep(250);
       }
     }
   }
@@ -434,10 +504,13 @@ export default {
     const prompt = typeof body?.prompt === 'string' ? body.prompt.trim() : '';
     const jsonMode = body?.jsonMode === true;
     const tier = body?.tier === 'deep' ? 'deep' : 'fast';
+    const thinkingLevel = typeof body?.thinkingLevel === 'string' ? body.thinkingLevel.trim() : '';
     const maxOutputTokens = body?.maxOutputTokens !== undefined ? clampOutputTokens(body.maxOutputTokens) : MAX_OUTPUT_TOKENS;
     if (!prompt || prompt.length > MAX_PROMPT_CHARS) {
       return Response.json({ error: `Prompt must be 1–${MAX_PROMPT_CHARS} chars`, code: 'INVALID_PROMPT', retryable: false }, { status: 400, headers });
     }
+
+    const deadlineAt = Date.now() + REQUEST_BUDGET_MS;
 
     // Try configured providers in priority order; keep client errors generic and retry-aware.
     let sawRateLimit = false;
@@ -445,7 +518,7 @@ export default {
     let lastReason = '';
     if (env.GEMINI_API_KEY) {
       try {
-        const out = await callGeminiChain(prompt, env, jsonMode, maxOutputTokens, tier);
+        const out = await callGeminiChain(prompt, env, jsonMode, maxOutputTokens, tier, thinkingLevel, deadlineAt);
         return Response.json(out, { headers });
       } catch (e) {
         if (e?.status === 429 || e?.sawRateLimit) sawRateLimit = true;
@@ -455,7 +528,7 @@ export default {
       }
     }
     // Skip Groq on oversized prompts to stay under its 8,000 TPM free-tier cap.
-    if (env.GROQ_API_KEY && prompt.length <= GROQ_MAX_PROMPT_CHARS) {
+    if (env.GROQ_API_KEY && prompt.length <= GROQ_MAX_PROMPT_CHARS && (deadlineAt - Date.now()) >= 4000) {
       const groqModel = tier === 'deep'
         ? (env.GROQ_MODEL || DEFAULT_GROQ_DEEP_MODEL)
         : (env.GROQ_FAST_MODEL || DEFAULT_GROQ_FAST_MODEL);
@@ -475,7 +548,7 @@ export default {
         console.warn('Provider error:', e.message);
       }
     }
-    if (env.OPENROUTER_API_KEY) {
+    if (env.OPENROUTER_API_KEY && (deadlineAt - Date.now()) >= 4000) {
       try {
         const out = await callOpenAICompat(
           'https://openrouter.ai/api/v1/chat/completions',
@@ -493,7 +566,7 @@ export default {
       }
     }
 
-    const retryHeaders = { ...headers, 'Retry-After': '3' };
+    const retryHeaders = { ...headers, 'Retry-After': '2' };
     if (sawRateLimit) {
       console.warn('Returning 429:', lastStatus, lastReason || 'RATE_LIMIT');
       return Response.json({
@@ -501,7 +574,7 @@ export default {
         code: 'UPSTREAM_RATE_LIMIT',
         upstreamStatus: 429,
         retryable: true,
-        retryAfterMs: 2500,
+        retryAfterMs: 2000,
       }, { status: 429, headers: retryHeaders });
     }
     const isBlocked = /SAFETY|PROHIBITED|BLOCKLIST/i.test(lastReason);
@@ -514,7 +587,7 @@ export default {
       upstreamStatus: lastStatus,
       ...(lastReason ? { reason: lastReason } : {}),
       retryable: !isBlocked,
-      retryAfterMs: 2500,
+      retryAfterMs: 2000,
     }, { status: isBlocked ? 422 : 503, headers: retryHeaders });
   },
 };

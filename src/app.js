@@ -44,7 +44,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=282';
+} from './ai-engine.js?v=283';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
@@ -6808,7 +6808,7 @@ function bindDashboardEvents() {
           }
           render();
         },
-        onCheckpoint: (skel) => saveArchive(skel, rawMsgs, state.parsed?.mediaIndex),
+        onCheckpoint: (skel) => saveArchiveSkeleton(skel),
       });
       state.aiStatus = 'Summaries ready.';
     } catch (err) {
@@ -7174,6 +7174,8 @@ function bindDashboardEvents() {
       const prevRep = resume && state.skeleton.meta?.editorialReport?.incomplete
         ? state.skeleton.meta.editorialReport
         : null;
+      let lastRenderedChapterCount = prevRep?.chapters?.length || 0;
+      let checkpointChain = Promise.resolve();
       const edRep = await generateEditorialReportAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
         engine: state.engine || 'auto',
         workerUrl: state.workerUrl || DEFAULT_WORKER_URL,
@@ -7183,18 +7185,31 @@ function bindDashboardEvents() {
           state.editorialStatus = label || '';
           state.editorialPct = Number(pct) || 0;
           if (partial && state.skeleton?.meta) state.skeleton.meta.editorialReport = partial;
+          const nextCount = partial?.chapters?.length || 0;
+          // Patch progress text & bar in place when no new chapter arrived (stops full DOM teardown + sticker flicker!)
+          const bar = appEl.querySelector('.br-progress-bar > i');
+          const lblEl = appEl.querySelector('.br-progress-txt, .br-gen-status, .br-hero-sub');
+          if (bar && nextCount === lastRenderedChapterCount) {
+            bar.style.width = `${Math.max(4, Math.min(100, Number(pct) || 0))}%`;
+            if (lblEl && label) lblEl.textContent = label;
+            return;
+          }
+          lastRenderedChapterCount = nextCount;
           render();
         },
-        onCheckpoint: async (partial) => {
-          if (state.skeleton?.meta) {
-            state.skeleton.meta.editorialReport = partial;
-            await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
-          }
+        onCheckpoint: (partial) => {
+          if (!state.skeleton?.meta) return Promise.resolve();
+          state.skeleton.meta.editorialReport = partial;
+          // Lightweight skeleton-only write (never re-gzips all raw messages/media!) coalesced off the critical path
+          checkpointChain = checkpointChain
+            .then(() => saveArchiveSkeleton(state.skeleton))
+            .catch(() => {});
+          return checkpointChain;
         },
       });
+      await checkpointChain;
       if (edRep && state.skeleton?.meta) {
         state.skeleton.meta.editorialReport = edRep;
-        await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
         state.editorialStatus = edRep.incomplete ? (edRep.lastError || '') : '';
         showToast(edRep.incomplete ? `Saved ${edRep.chapters.length} of ${edRep.outline.length} chapters — tap Finish remaining anytime.` : 'Your full book report is ready.');
       } else {
