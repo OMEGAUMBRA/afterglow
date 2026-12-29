@@ -88,10 +88,59 @@ const pvClose = document.getElementById('pv-close');
 
 function privacyStripHtml(extraAttrs = '') {
   return `<div class="privacy-strip"${extraAttrs}>
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-    <span>Your data stays private and under your control</span>
-    <button type="button" class="privacy-learn-btn" data-open-privacy="1">Learn more</button>
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+    <span>No sign-up · Raw file stays on your device · Never stored or sold</span>
+    <button type="button" class="privacy-learn-btn" data-open-privacy="1">Privacy details</button>
   </div>`;
+}
+
+function renderPrivacyTrustBanner() {
+  return `
+    <section class="ag-trust-banner" aria-label="Privacy guarantee">
+      <div class="ag-trust-head">
+        <div class="ag-trust-title-row">
+          <span class="ag-trust-shield" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          </span>
+          <div>
+            <h2 class="ag-trust-h2">Your chats aren’t stored, sold, or tracked by us.</h2>
+            <p class="ag-trust-sub">Built so you can check your own conversations without handing your life over to some company.</p>
+          </div>
+        </div>
+        <button type="button" class="ag-trust-more-btn" data-open-privacy="1">Read full details →</button>
+      </div>
+      <div class="ag-trust-grid">
+        <div class="ag-trust-tile">
+          <span class="ag-trust-ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
+          </span>
+          <strong>No account or login</strong>
+          <p>Zero email, phone number, or password required to open your chat.</p>
+        </div>
+        <div class="ag-trust-tile">
+          <span class="ag-trust-ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
+          </span>
+          <strong>No chat database</strong>
+          <p>We don’t save copies of your messages on our servers or build profiles.</p>
+        </div>
+        <div class="ag-trust-tile">
+          <span class="ag-trust-ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>
+          </span>
+          <strong>Raw file stays on device</strong>
+          <p>Your .zip, .txt, or .json export is opened directly inside your browser.</p>
+        </div>
+        <div class="ag-trust-tile">
+          <span class="ag-trust-ic" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+          </span>
+          <strong>No ads · Wipe anytime</strong>
+          <p>Zero ad trackers or data resale. Hold “New chat” to clear everything locally.</p>
+        </div>
+      </div>
+    </section>
+  `;
 }
 
 /* ---------- Theme Catalog (3 Approved Themes: Anime, Bubblegum, Café) ---------- */
@@ -3344,6 +3393,8 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
         </div>
       </div>
     </div>
+
+    ${renderPrivacyTrustBanner()}
 
     ${renderChatTryCarousel()}
 
