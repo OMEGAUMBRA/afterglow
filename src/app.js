@@ -96,44 +96,36 @@ function privacyStripHtml(extraAttrs = '') {
 
 function renderPrivacyTrustBanner() {
   return `
-    <section class="ag-trust-editorial" aria-label="Privacy guarantee">
-      <div class="ag-te-left">
-        <div class="ag-te-eyebrow">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span>Privacy by design</span>
+    <section class="ag-priv-slip" aria-label="Privacy note">
+      <div class="ag-ps-left">
+        <p class="ag-ps-title">Your chat file never lands on our servers.</p>
+        <p class="ag-ps-copy">No account, no database, no ads, and nothing saved on our side. Hold <strong>New chat</strong> anytime to wipe everything from this browser.</p>
+        <div class="ag-ps-meta">
+          <span>No login or email</span>
+          <i aria-hidden="true">·</i>
+          <span>Zero tracking</span>
+          <i class="ag-ps-sep-hide" aria-hidden="true">·</i>
+          <button type="button" class="ag-ps-link" data-open-privacy="1">Read full privacy notes →</button>
         </div>
-        <h2 class="ag-te-h2">Your chats aren’t stored, sold, or tracked.</h2>
-        <p class="ag-te-sub">Check your own conversations without handing your personal life over to anyone.</p>
-        <button type="button" class="ag-te-link" data-open-privacy="1">Read full privacy details <span aria-hidden="true">→</span></button>
       </div>
-      <div class="ag-te-grid">
-        <div class="ag-te-item">
-          <div class="ag-te-item-top">
-            <span class="ag-te-num">01</span>
-            <strong>No account or login</strong>
-          </div>
-          <p>Zero email, phone number, or password needed to open your chat.</p>
+      <div class="ag-ps-diagram" aria-hidden="true">
+        <div class="ag-ps-node">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="3" width="12" height="18" rx="2.5"/><line x1="10.5" y1="17.5" x2="13.5" y2="17.5"/></svg>
+          <span>Your file</span>
         </div>
-        <div class="ag-te-item">
-          <div class="ag-te-item-top">
-            <span class="ag-te-num">02</span>
-            <strong>No chat database</strong>
-          </div>
-          <p>We don’t save copies of your messages on our servers or build profiles.</p>
+        <div class="ag-ps-linkline is-open">
+          <span class="ag-ps-dot"></span>
         </div>
-        <div class="ag-te-item">
-          <div class="ag-te-item-top">
-            <span class="ag-te-num">03</span>
-            <strong>Raw file stays on device</strong>
-          </div>
-          <p>Your .zip, .txt, or .json export opens directly inside your browser.</p>
+        <div class="ag-ps-node is-here">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><circle cx="6.5" cy="6.5" r="0.8" fill="currentColor"/><circle cx="9.5" cy="6.5" r="0.8" fill="currentColor"/></svg>
+          <span>Your browser</span>
         </div>
-        <div class="ag-te-item">
-          <div class="ag-te-item-top">
-            <span class="ag-te-num">04</span>
-            <strong>No ads · Wipe anytime</strong>
-          </div>
-          <p>Zero ad trackers or resale. Hold “New chat” to clear everything locally.</p>
+        <div class="ag-ps-linkline is-blocked">
+          <span class="ag-ps-x">×</span>
+        </div>
+        <div class="ag-ps-node is-empty">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/><path d="M5 12v6c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-6"/></svg>
+          <span>Our servers</span>
         </div>
       </div>
     </section>
