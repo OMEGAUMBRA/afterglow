@@ -26,7 +26,7 @@ import {
   createSampleArchive,
   createLazyMediaIndex,
 } from './parser.js?v=259';
-import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=183';
+import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=276';
 import {
   generateAfterglowAI,
   generateUnifiedInsightsAI,
@@ -41,7 +41,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=275';
+} from './ai-engine.js?v=276';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
@@ -58,7 +58,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=265';
+} from './mirror-report.js?v=276';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1664,7 +1664,8 @@ const SETUP_CHAT_TYPES = [
   { id: 'friends-group', mode: 'friends', emoji: '😂', title: 'Friends group', sub: 'Uni crew, trip chat, squad…', tint: '#f59e0b', bg: 'linear-gradient(135deg,#ffd04d,#f59e0b)' },
   { id: 'close-friend', mode: 'friends', emoji: '🫶', title: 'Close friend', sub: 'Best friend, childhood friend, work bestie…', tint: '#10b981', bg: 'linear-gradient(135deg,#5eead4,#10b981)' },
   { id: 'family', mode: 'family', emoji: '🏡', title: 'Family', sub: 'Family group, mum or dad, siblings…', tint: '#f97316', bg: 'linear-gradient(135deg,#fdba74,#ea580c)' },
-  { id: 'work', mode: 'work', emoji: '📋', title: 'Work / study', sub: 'Team chat, classmates, colleagues…', tint: '#3b82f6', bg: 'linear-gradient(135deg,#93c5fd,#2563eb)' },
+  { id: 'colleague', mode: 'colleague', emoji: '🤝', title: 'Colleague / batchmate', sub: 'Classmate, coworker, or someone you aren’t super close with yet…', tint: '#0ea5e9', bg: 'linear-gradient(135deg,#7dd3fc,#0284c7)' },
+  { id: 'work', mode: 'work', emoji: '📋', title: 'Work / study team', sub: 'Project chat, group work, office channel…', tint: '#3b82f6', bg: 'linear-gradient(135deg,#93c5fd,#2563eb)' },
   { id: 'auto', mode: 'auto', emoji: '✨', title: 'Solo or Auto', sub: 'Notes to self, roommates, or let us detect…', tint: '#8b5cf6', bg: 'linear-gradient(135deg,#c4b5fd,#7c3aed)' },
 ];
 
@@ -2092,7 +2093,7 @@ async function autoEnrichUploadedArchive(rawMsgs, effectiveMode, onScanProgress 
         // 2) Apply inferred real relationship type
         const inf = unified.inferred_relationship;
         if (inf?.type && (!state.skeleton.meta.modeOverride || state.skeleton.meta.modeOverride === 'auto')) {
-          const okTypes = new Set(['family', 'friends', 'work', 'romantic', 'solo']);
+          const okTypes = new Set(['family', 'friends', 'colleague', 'work', 'romantic', 'solo']);
           if (okTypes.has(inf.type)) state.skeleton.meta.mode = inf.type;
           state.skeleton.meta.inferredLabel = String(inf.label || '').slice(0, 56);
         }
@@ -5710,7 +5711,7 @@ function renderVerdict() {
     customAi: Boolean(vo.customAi),
   } : (aiReceipts.length ? { ...baseV, evidence: aiReceipts } : baseV);
 
-  const categoryLabels = { family: 'Family', friends: 'Friends', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
+  const categoryLabels = { family: 'Family', friends: 'Friends', colleague: 'Colleague / Batchmate', work: 'Work & Study', romantic: 'Romantic', solo: 'Solo' };
   const catLabel = s.meta?.inferredLabel || categoryLabels[v.category] || 'Chat Match';
 
   if (state.verdictAnimating) {
@@ -6079,6 +6080,7 @@ function renderEditorialReportTab() {
       ['auto', 'Auto-detect'],
       ['romantic', 'Romantic / Ex'],
       ['friends', 'Friends'],
+      ['colleague', 'Colleague / Batchmate'],
       ['family', 'Family'],
       ['work', 'Work / Study'],
     ];

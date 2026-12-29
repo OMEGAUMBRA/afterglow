@@ -704,6 +704,38 @@ export function buildVerdict(days = [], messages = [], stats = {}, youName = 'Yo
         tagline: `Crisp family pings (~${avgCharsAll} letters/msg) with a ${medianReply}m usual reply across ${days.length} active day(s).`,
       };
     }
+  } else if (mode === 'colleague') {
+    if (linksCount / Math.max(1, totalMsgs) >= 0.08 || fileShareHits >= 2 || (avgCharsAll <= 36 && linksCount >= 1)) {
+      pick = {
+        id: 'notes-network',
+        title: 'Polite & Practical Connection',
+        category: 'colleague',
+        emoji: '🤝',
+        themeId: 'anime',
+        themeLabel: 'Anime Sakura',
+        tagline: `Mostly practical pings (${linksCount} link(s), ${fileShareHits} note/file mention(s)) with polite ${medianReply}m replies across ${days.length} day(s).`,
+      };
+    } else if (lateAvg >= 12 || (avgCharsAll >= 38 && medianReply <= 25 && days.length >= 3)) {
+      pick = {
+        id: 'build-duo',
+        title: 'Slowly Warming Up',
+        category: 'colleague',
+        emoji: '✨',
+        themeId: 'bubblegum',
+        themeLabel: 'Bubblegum Pop',
+        tagline: `More than just notes — ${youShare}% / ${100 - youShare}% split across ${totalMsgs} texts (~${medianReply}m typical reply), edging past small talk.`,
+      };
+    } else {
+      pick = {
+        id: 'build-duo',
+        title: 'Casual Acquaintance Vibe',
+        category: 'colleague',
+        emoji: '👋',
+        themeId: 'cafe',
+        themeLabel: 'Cozy Café',
+        tagline: `Light, low-pressure back-and-forth (~${avgCharsAll} letters/msg, ${medianReply}m usual reply) across ${days.length} active day(s).`,
+      };
+    }
   } else if (mode === 'work') {
     if (lateAvg >= 15 || (burstsTotal >= 4 && workLateHits >= 1) || (deadlineHits >= 2 && lateAvg >= 10)) {
       pick = {

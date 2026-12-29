@@ -92,7 +92,7 @@ export function amplifyVerdict(raw, messages = []) {
   if (!raw || typeof raw !== 'object') return null;
   const title = String(raw.title || '').trim().slice(0, 68);
   if (!title) return null;
-  const allowedCats = new Set(['family', 'friends', 'work', 'romantic', 'ex', 'solo', 'other']);
+  const allowedCats = new Set(['family', 'friends', 'colleague', 'work', 'romantic', 'ex', 'solo', 'other']);
   const catRaw = String(raw.category || '').trim().toLowerCase();
   const category = allowedCats.has(catRaw) ? catRaw : '';
   const emoji = String(raw.emoji || '✨').trim().slice(0, 6) || '✨';

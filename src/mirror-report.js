@@ -105,7 +105,7 @@ function wordCount(text) {
 
 function resolveChatMode(clean, youName, partnerName, meta) {
   const explicit = String(meta?.modeOverride || meta?.mode || '').toLowerCase();
-  if (explicit === 'family' || explicit === 'friends' || explicit === 'work' || explicit === 'romantic' || explicit === 'solo') {
+  if (explicit === 'family' || explicit === 'friends' || explicit === 'colleague' || explicit === 'work' || explicit === 'romantic' || explicit === 'solo') {
     return explicit;
   }
   if (!clean.length) return 'friends';
@@ -606,6 +606,7 @@ function dedupeByQuote(items, limit = 5) {
 
 function modeNoun(mode) {
   if (mode === 'family') return 'family bond';
+  if (mode === 'colleague') return 'acquaintance vibe';
   if (mode === 'work') return 'working rhythm';
   if (mode === 'solo') return 'personal notebook';
   if (mode === 'romantic') return 'connection';
@@ -685,6 +686,10 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     headline = `Almost ${latePct}% of this ${noun} happens after 10 PM — when filters drop`;
   } else if (mode === 'family') {
     headline = `Short texts, real check-ins, and the rhythm holding home together`;
+  } else if (mode === 'colleague') {
+    headline = volDiff >= 20
+      ? `${moreVolume} keeps the casual thread alive (${Math.max(youPct, partnerPct)}%) — polite distance or real interest?`
+      : `Reading between the polite lines: how warm this batchmate vibe actually feels`;
   } else if (mode === 'work') {
     headline = `Who keeps things moving, who slows down, and where replies stall`;
   } else if (mode === 'romantic') {
@@ -715,8 +720,10 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
           : `Nobody gets to hide behind vibes here — ${A} sends ${youPct}% of the text (${avgChA} chars avg, ${fmtMinutes(medA)} median reply), ${B} sends ${partnerPct}% (${avgChB} chars avg, ${fmtMinutes(medB)} median reply). Read that beside the quotes.`,
         warmth: mode === 'family'
           ? `Family chats rarely look symmetric — love and logistics show up in quick check-ins just as much as long paragraphs. What stands out is how you both keep returning after ${gapDays >= 3 ? `${gapDays}-day stretches` : 'ordinary busy days'}.`
-          : mode === 'work'
-            ? `Good working threads blend clarity with reliable follow-through. Even where reply pacing differs (${fmtMinutes(medA)} vs ${fmtMinutes(medB)}), noticing who carries context helps both sides stay aligned without friction.`
+          : mode === 'colleague'
+            ? `Early or casual connections often live in subtle cues — who goes beyond favors, who matches jokes, and whether replies stay polite (${fmtMinutes(medA)} vs ${fmtMinutes(medB)}) or actually open up.`
+            : mode === 'work'
+              ? `Good working threads blend clarity with reliable follow-through. Even where reply pacing differs (${fmtMinutes(medA)} vs ${fmtMinutes(medB)}), noticing who carries context helps both sides stay aligned without friction.`
             : `Every ${noun} has two clocks. Where pacing differs (${fmtMinutes(medA)} vs ${fmtMinutes(medB)}), the goal isn’t keeping score — it’s spotting which habits build trust and which ones quietly drain it.`,
         coach: `Cut the guesswork to three levers: match opening effort (${youStart}%/${partnerStart}%), answer lingering questions (${spA.unansweredQ + (spB?.unansweredQ || 0)} sat 2h+), and keep serious topics out of the ${latePct}% late-night window.`,
       };
@@ -860,8 +867,10 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
     green_flags.push({
       point: mode === 'family'
         ? `Explicit care shows up in plain words (${spA.warmth + (spB?.warmth || 0)} warm/check-in cues logged).`
-        : mode === 'work'
-          ? `Direct appreciation and check-ins keep collaboration grounded (${spA.warmth + (spB?.warmth || 0)} cues).`
+        : mode === 'colleague'
+          ? `Steady friendliness beyond pure favors/notes shows up here (${spA.warmth + (spB?.warmth || 0)} warm cues) — a solid sign the rapport is genuine, not just transactional.`
+          : mode === 'work'
+            ? `Direct appreciation and check-ins keep collaboration grounded (${spA.warmth + (spB?.warmth || 0)} cues).`
           : `Genuine warmth shows up explicitly instead of staying implied (${spA.warmth + (spB?.warmth || 0)} warm cues).`,
       advice: `Keep naming appreciation out loud in small moments — specific lines like this stay memorable long after busy weeks pass.`,
       date: w.date,
@@ -1101,8 +1110,14 @@ export function buildLocalMirrorReport(messages = [], days = [], meta = {}, extr
           gapDays >= 3 ? `After a ${gapDays}-day pause, pick a quick voice call over catching up solely by text.` : `Move any practical or emotional mix-up out of late-night replies (${latePct}% after 10 PM).`,
           topW ? `Follow up directly on "${topW.word}" (${topW.count}×) if it's still unresolved at home.` : `Name one thing you appreciated plainly — even brief family chats feel warmer when gratitude isn't implied.`,
         ]
-      : mode === 'work'
+      : mode === 'colleague'
         ? [
+            startDiff >= 20 ? `Notice the one-sided effort: let ${moreStarter === A ? B : A} open the next casual thread once before carrying ${Math.max(youStart, partnerStart)}% again.` : `Test one step past favors or class/work notes — a light, specific follow-up tells you quickly if they want to actually talk.`,
+            spA.unansweredQ + (spB?.unansweredQ || 0) >= 2 ? `Watch how they treat open questions (${spA.unansweredQ + (spB?.unansweredQ || 0)} stalled 2h+) — polite people still reply cleanly when they care to keep rapport warm.` : `Keep tone easy and unhurried when median replies sit at ${fmtMinutes(medA)} vs ${fmtMinutes(medB)} — match energy rather than over-texting.`,
+            gapDays >= 3 ? `After a ${gapDays}-day lull, a relaxed reason-free opener (or shared context) reveals quickly whether they're genuinely warm or just polite.` : `Read consistency over a single friendly day — steady follow-through matters more than one enthusiastic reply.`,
+          ]
+        : mode === 'work'
+          ? [
             spA.unansweredQ + (spB?.unansweredQ || 0) >= 2 ? `Turn the lingering open questions (${spA.unansweredQ + (spB?.unansweredQ || 0)} stalled 2h+) into a crisp bullet list with an owner and date.` : `Summarize key decisions at the end of fast multi-text bursts (peak ${Math.max(spA.maxBurst, spB?.maxBurst || 0)} msgs).`,
             startDiff >= 20 ? `Clarify handoff ownership so ${moreStarter} isn't doing ${Math.max(youStart, partnerStart)}% of the thread follow-ups.` : `Keep async expectations explicit when median replies sit at ${fmtMinutes(medA)} vs ${fmtMinutes(medB)}.`,
             latePct >= 15 ? `Shift non-urgent pings out of the ${latePct}% post-10 PM window to protect focus.` : `Batch recurring threads${topW ? ` like "${topW.word}"` : ''} into a single short sync instead of scattering context.`,
@@ -1164,8 +1179,10 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
   const mode = packet?.mode || 'friends';
   const modeRule = mode === 'family'
     ? 'MODE LOCK — FAMILY: This is a family chat. NEVER use romantic, dating, flirting, or "situationship" framing.'
-    : mode === 'work'
-      ? 'MODE LOCK — WORK/STUDY: This is a work or study chat. NEVER use romantic framing; read pacing, follow-through, and clarity.'
+    : mode === 'colleague'
+      ? 'MODE LOCK — COLLEAGUE / BATCHMATE (ACQUAINTANCE): They are NOT super close yet — NEVER force romance, deep intimacy, or best-friend framing. Read politely-distant vs genuinely warming up, favor-only vs casual texting, reliability, effort balance, awkward gaps, and real rapport.'
+      : mode === 'work'
+        ? 'MODE LOCK — WORK/STUDY: This is a work or study chat. NEVER use romantic framing; read pacing, follow-through, and clarity.'
       : mode === 'solo'
         ? 'MODE LOCK — SOLO: This is a single-person notebook/log. Set "their_half" to null and reflect purely on the writer’s own patterns.'
         : mode === 'romantic'
