@@ -16236,3 +16236,266 @@ body.ag-tab-hidden .hero-visual {
   }
 }
 
+/* =====================================================================
+   v275 — Quiz Reshuffle Deck & Smooth 60/120 FPS Card Animations
+   Pure transform/opacity GPU motion — silky on iOS Safari & Android
+   ===================================================================== */
+.quiz-deck-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.quiz-deck-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-solid, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, var(--border));
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.quiz-deck-badge.is-pop {
+  animation: quizBadgePop 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.35) both;
+}
+.quiz-deck-emo {
+  font-size: 15px;
+  display: inline-block;
+  animation: quizEmoBob 3.2s ease-in-out infinite;
+}
+.quiz-shuffle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-ink, #fff);
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border: 0;
+  cursor: pointer;
+  box-shadow: 0 8px 20px -10px color-mix(in srgb, var(--accent) 70%, transparent);
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3), opacity 0.2s ease;
+}
+.quiz-shuffle-btn:hover:not(:disabled) { transform: translateY(-1px) scale(1.03); }
+.quiz-shuffle-btn:active:not(:disabled) { transform: scale(0.95); }
+.quiz-shuffle-btn:disabled { opacity: 0.72; cursor: wait; }
+.quiz-shuffle-ic {
+  display: inline-block;
+  font-size: 14px;
+  line-height: 1;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.quiz-shuffle-btn:hover:not(:disabled) .quiz-shuffle-ic { transform: rotate(180deg); }
+.quiz-shuffle-btn.is-spinning .quiz-shuffle-ic { animation: quizSpin 0.85s linear infinite; }
+
+.quiz-counter {
+  color: var(--accent);
+  font-weight: 700;
+  transition: transform 0.25s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.quiz-counter.is-done {
+  transform: scale(1.12);
+}
+
+.quiz-q-top {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+}
+.quiz-q-num {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: 0.04em;
+}
+.quiz-q-type {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.quiz-q.is-answered {
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+.quiz-q.is-just-picked {
+  animation: quizPickPulse 0.36s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+.quiz-list.is-dealing .quiz-q {
+  opacity: 0;
+  animation: quizDealIn 0.52s cubic-bezier(0.2, 0.9, 0.28, 1.12) both;
+  animation-delay: calc(var(--qi, 0) * 55ms);
+}
+.quiz-opt.selected {
+  animation: quizOptPop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.35);
+}
+.quiz-opt.correct {
+  animation: quizCorrectPop 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.35) both;
+}
+.quiz-opt.wrong {
+  animation: quizWrongShake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+.quiz-fact {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent);
+  animation: quizFactReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.quiz-score-poster.is-reveal {
+  animation: quizScoreReveal 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.18) both;
+}
+.quiz-score-trophy {
+  display: inline-block;
+  animation: quizTrophyBounce 0.75s cubic-bezier(0.2, 0.9, 0.3, 1.45) 0.18s both;
+}
+.quiz-submit-btn:not(:disabled) {
+  animation: quizReadyPulse 2.4s ease-in-out infinite;
+}
+
+/* Shuffling Deck Loader */
+.quiz-shuffler {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px 18px;
+  gap: 10px;
+}
+.quiz-card-fan {
+  position: relative;
+  width: 112px;
+  height: 92px;
+  margin-bottom: 6px;
+}
+.qf-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 58px;
+  height: 76px;
+  margin: -38px 0 0 -29px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  background: var(--surface-solid, var(--surface));
+  border: 1.5px solid color-mix(in srgb, var(--accent) 42%, var(--border));
+  box-shadow: 0 12px 24px -10px rgba(0, 0, 0, 0.28);
+}
+.qf-1 { animation: quizFanLeft 1.4s ease-in-out infinite; z-index: 1; }
+.qf-2 { animation: quizFanMid 1.4s ease-in-out infinite; z-index: 3; }
+.qf-3 { animation: quizFanRight 1.4s ease-in-out infinite; z-index: 2; }
+.quiz-shuffler-title {
+  font-family: var(--font-display, var(--font-body));
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+@keyframes quizDealIn {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.96) rotate(-0.8deg); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1) rotate(0deg); }
+}
+@keyframes quizBadgePop {
+  0%   { transform: scale(0.84) translate3d(0, 6px, 0); opacity: 0.4; }
+  60%  { transform: scale(1.06) translate3d(0, -1px, 0); opacity: 1; }
+  100% { transform: scale(1) translate3d(0, 0, 0); opacity: 1; }
+}
+@keyframes quizEmoBob {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-4deg); }
+  50%      { transform: translate3d(0, -3px, 0) rotate(5deg); }
+}
+@keyframes quizOptPop {
+  0%   { transform: scale(0.96); }
+  55%  { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+@keyframes quizPickPulse {
+  0%   { transform: scale(0.992); }
+  55%  { transform: scale(1.012); }
+  100% { transform: scale(1); }
+}
+@keyframes quizCorrectPop {
+  0%   { transform: scale(0.96); }
+  50%  { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+@keyframes quizWrongShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  22%      { transform: translate3d(-6px, 0, 0); }
+  48%      { transform: translate3d(5px, 0, 0); }
+  74%      { transform: translate3d(-3px, 0, 0); }
+}
+@keyframes quizFactReveal {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes quizScoreReveal {
+  from { opacity: 0; transform: translate3d(0, 18px, 0) scale(0.95); }
+  to   { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes quizTrophyBounce {
+  0%   { transform: scale(0.5) rotate(-18deg); }
+  60%  { transform: scale(1.22) rotate(8deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+@keyframes quizReadyPulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.028); }
+}
+@keyframes quizSpin {
+  to { transform: rotate(360deg); }
+}
+@keyframes quizFanLeft {
+  0%, 100% { transform: translate3d(-24px, 4px, 0) rotate(-14deg); }
+  50%      { transform: translate3d(18px, -4px, 0) rotate(12deg); }
+}
+@keyframes quizFanMid {
+  0%, 100% { transform: translate3d(0, -6px, 0) scale(1.05); }
+  50%      { transform: translate3d(0, 6px, 0) scale(0.95); }
+}
+@keyframes quizFanRight {
+  0%, 100% { transform: translate3d(24px, 4px, 0) rotate(14deg); }
+  50%      { transform: translate3d(-18px, -4px, 0) rotate(-12deg); }
+}
+body.ag-tab-hidden .quiz-deck-emo,
+body.ag-tab-hidden .quiz-submit-btn,
+body.ag-tab-hidden .qf-card {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .quiz-deck-badge.is-pop,
+  .quiz-deck-emo,
+  .quiz-list.is-dealing .quiz-q,
+  .quiz-q.is-just-picked,
+  .quiz-opt.selected,
+  .quiz-opt.correct,
+  .quiz-opt.wrong,
+  .quiz-fact,
+  .quiz-score-poster.is-reveal,
+  .quiz-score-trophy,
+  .quiz-submit-btn,
+  .qf-card {
+    animation: none !important;
+  }
+}
+

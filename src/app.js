@@ -32,6 +32,8 @@ import {
   generateUnifiedInsightsAI,
   generateEditorialReportAI,
   generateVerdictAI,
+  generateFreshQuizAI,
+  QUIZ_ROUND_DECKS,
   inferMissingNamesWithAI,
   buildClipboardPacket,
   applyAiDayReadings,
@@ -39,7 +41,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=273';
+} from './ai-engine.js?v=275';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
@@ -744,6 +746,11 @@ const state = {
   verdictSpinItem: ROULETTE_ITEMS[0],
   quizAnswers: {},
   quizSubmitted: false,
+  quizBusy: false,
+  quizRound: 0,
+  quizSeenPrompts: [],
+  quizJustShuffled: false,
+  quizLastPickId: '',
   splashIdx: 0,
   guidePlatform: 'whatsapp',
   selectedDate: null,
@@ -5850,22 +5857,38 @@ function renderVerdict() {
   `;
 }
 
+const QUIZ_TYPE_LABELS = {
+  who_said: 'Who said it',
+  finish_line: 'Finish the line',
+  plot_twist: 'Plot twist',
+  habit_check: 'Habit check',
+  side_cast: 'Side cast',
+  scenario: 'Hot take',
+  'who-said-it': 'Who said it',
+  'plot-twists': 'Plot twist',
+  'habits-vibes': 'Habit check',
+  'side-cast': 'Side cast',
+  'unspoken-rules': 'Hot take',
+};
+
 /* ---------- VIEW 5: DEDICATED QUIZ & REFLECTION PAGE (Ishit!) ---------- */
 function renderQuiz() {
   const s = hydrateArchive(state.skeleton, state.parsed?.messages || state.savedArchive?.messages || []);
   const rawMsgs = state.parsed?.messages || state.savedArchive?.messages || [];
   const baseQuiz = buildChatQuiz(s.days, s.story, s.psychStats, s.meta.youName, s.meta.partnerName, s.meta.mode, rawMsgs);
+  const savedDeck = s.meta?.aiExtras?.quiz_deck || null;
   const rawAiQs = s.meta?.aiExtras?.quiz_questions?.length ? s.meta.aiExtras.quiz_questions : (s.meta?.aiExtras?.quiz_moments || []);
   const aiQms = rawAiQs
     .filter((qm) => qm && qm.prompt && Array.isArray(qm.options) && qm.options.length >= 2)
     .map((qm, i) => ({
-      id: `ai-q-${i}`,
+      id: `ai-r${savedDeck?.round || 0}-q-${i}`,
+      type: String(qm.type || ''),
       prompt: String(qm.prompt),
       options: qm.options.map(String),
       answer: typeof qm.answer === 'number' ? String(qm.options[qm.answer] ?? qm.options[0]) : String(qm.answer || qm.options[0]),
       fact: String(qm.fact || ''),
     }));
-  const quiz = aiQms.length >= 5
+  const quiz = aiQms.length >= 4
     ? { ...baseQuiz, questions: aiQms.slice(0, 10), reflectionPrompt: s.meta?.aiExtras?.reflection_prompt || baseQuiz.reflectionPrompt }
     : aiQms.length
       ? { ...baseQuiz, questions: [...aiQms, ...baseQuiz.questions].slice(0, 10), reflectionPrompt: s.meta?.aiExtras?.reflection_prompt || baseQuiz.reflectionPrompt }
@@ -5874,8 +5897,13 @@ function renderQuiz() {
   const pct = Math.round((answeredCount / Math.max(1, quiz.questions.length)) * 100);
   const score = quiz.questions.filter((q) => state.quizAnswers[q.id] === q.answer).length;
   const vTitle = state.verdictRevealed && s.verdict?.title ? s.verdict.title : 'Unrevealed';
+  const deckRound = savedDeck?.round || state.quizRound || 1;
+  const deckInfo = savedDeck || { ...QUIZ_ROUND_DECKS[(Math.max(1, deckRound) - 1) % QUIZ_ROUND_DECKS.length], round: deckRound };
+  const nextDeck = QUIZ_ROUND_DECKS[deckRound % QUIZ_ROUND_DECKS.length];
+  const canShuffleLive = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+  const dealCls = state.quizJustShuffled ? ' is-dealing' : '';
   const summaryLines = [
-    `Afterglow Chat Quiz · ${s.meta.youName} & ${s.meta.partnerName} (${s.meta.dayCount}d)`,
+    `Afterglow Chat Quiz · ${s.meta.youName} & ${s.meta.partnerName} (${s.meta.dayCount}d) · ${deckInfo.emoji} ${deckInfo.name}`,
     `Score: ${score}/${quiz.questions.length} · Verdict: ${vTitle}`,
     ...quiz.questions.map((q, idx) => `${idx + 1}. ${q.prompt} -> Picked: ${state.quizAnswers[q.id] || '—'} (Actual: ${q.answer})`),
   ].join('\n');
@@ -5897,26 +5925,53 @@ function renderQuiz() {
       ${themeMiniStickersHtml(2, 'ag-quiz-amb')}
       <div class="mono">${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)} · Just for Fun</div>
       <h1 class="wrapped-title" style="font-size:clamp(28px,3.8vw,40px)">Chat Quiz &amp; Check-In</h1>
+      <div class="quiz-deck-strip">
+        <span class="quiz-deck-badge${state.quizJustShuffled ? ' is-pop' : ''}">
+          <span class="quiz-deck-emo" aria-hidden="true">${esc(deckInfo.emoji || '🎲')}</span>
+          <span>Round ${deckRound} · <strong>${esc(deckInfo.name || 'Chat Mix')}</strong></span>
+        </span>
+        <button type="button" class="quiz-shuffle-btn${state.quizBusy ? ' is-spinning' : ''}" id="btn-shuffle-quiz" ${state.quizBusy ? 'disabled' : ''} title="Deal a fresh themed set of questions from this chat">
+          <span class="quiz-shuffle-ic" aria-hidden="true">↻</span>
+          <span>${state.quizBusy ? 'Dealing…' : `New set: ${nextDeck.name}`}</span>
+        </button>
+      </div>
     </header>
 
     <div class="quiz-layout">
-      <section class="quiz-deck-card">
+      <section class="quiz-deck-card${state.quizBusy ? ' is-shuffling' : ''}${dealCls}">
         <div class="row-between">
           <div>
             <div class="card-title">How well do you remember this chat?</div>
-            <p class="card-sub">${s.meta.mode === 'solo' ? 'Test how well you recall your own notebook.' : `Play first, then send this summary to ${esc(s.meta.partnerName)} to compare!`}</p>
+            <p class="card-sub">${esc(deckInfo.vibe || (s.meta.mode === 'solo' ? 'Test how well you recall your own notebook.' : `Play first, then send this summary to ${s.meta.partnerName} to compare!`))}</p>
           </div>
-          <span class="mono" style="color:var(--accent);font-weight:700">${answeredCount}/${quiz.questions.length}</span>
+          <span class="mono quiz-counter${pct >= 100 ? ' is-done' : ''}">${answeredCount}/${quiz.questions.length}</span>
         </div>
 
         <div class="quiz-progress-track"><div class="quiz-progress-fill${pct >= 100 ? ' is-complete' : ''}" style="width:${pct}%"></div></div>
 
-        <div class="quiz-list">
+        ${state.quizBusy ? `
+          <div class="quiz-shuffler" role="status" aria-live="polite">
+            <div class="quiz-card-fan" aria-hidden="true">
+              <span class="qf-card qf-1">${esc(nextDeck.emoji)}</span>
+              <span class="qf-card qf-2">✨</span>
+              <span class="qf-card qf-3">💬</span>
+            </div>
+            <div class="quiz-shuffler-title">Dealing fresh “${esc(nextDeck.name)}” questions…</div>
+            <p class="card-sub">${canShuffleLive ? `Scanning ${esc(s.meta.youName)} &amp; ${esc(s.meta.partnerName)}’s chat for brand-new moments &amp; twists.` : 'Shuffling a fresh mix from your chat highlights.'}</p>
+          </div>
+        ` : `
+        <div class="quiz-list${dealCls}">
           ${quiz.questions.map((q, idx) => {
             const picked = state.quizAnswers[q.id];
+            const typeLbl = QUIZ_TYPE_LABELS[q.type] || '';
+            const isRecentPick = state.quizLastPickId === q.id && !state.quizSubmitted;
             return `
-              <div class="quiz-q">
-                <div class="quiz-prompt">${idx + 1}. ${esc(q.prompt)}</div>
+              <div class="quiz-q${picked && !state.quizSubmitted ? ' is-answered' : ''}${isRecentPick ? ' is-just-picked' : ''}" style="--qi:${idx}">
+                <div class="quiz-q-top">
+                  <span class="quiz-q-num">${String(idx + 1).padStart(2, '0')}</span>
+                  ${typeLbl ? `<span class="quiz-q-type">${esc(typeLbl)}</span>` : ''}
+                </div>
+                <div class="quiz-prompt">${esc(q.prompt)}</div>
                 <div class="quiz-opts">
                   ${q.options.map((opt) => {
                     const isPicked = picked === opt;
@@ -5925,30 +5980,31 @@ function renderQuiz() {
                     return `<button type="button" class="quiz-opt ${isPicked ? 'selected' : ''} ${isRight ? 'correct' : ''} ${isWrong ? 'wrong' : ''}" data-quiz-q="${esc(q.id)}" data-quiz-opt="${esc(opt)}" ${state.quizSubmitted ? 'disabled' : ''}>${esc(opt)}</button>`;
                   }).join('')}
                 </div>
-                ${state.quizSubmitted ? `<div class="card-sub" style="margin-top:8px;font-size:12px">💡 ${esc(q.fact)}</div>` : ''}
+                ${state.quizSubmitted ? `<div class="quiz-fact">💡 ${esc(q.fact)}</div>` : ''}
               </div>
             `;
           }).join('')}
         </div>
 
-        <div class="row-gap">
+        <div class="row-gap quiz-actions">
           ${!state.quizSubmitted
-            ? `<button type="button" class="btn-primary" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>See my score</button>`
-            : `<button type="button" class="btn-primary" id="btn-copy-quiz">📋 Copy summary for ${esc(s.meta.mode === 'solo' ? 'notes' : s.meta.partnerName)}</button><button type="button" class="btn-ghost" id="btn-reset-quiz">Retake quiz</button>`}
+            ? `<button type="button" class="btn-primary quiz-submit-btn" id="btn-submit-quiz" ${answeredCount < quiz.questions.length ? 'disabled' : ''}>See my score</button>`
+            : `<button type="button" class="btn-primary" id="btn-copy-quiz">📋 Copy summary for ${esc(s.meta.mode === 'solo' ? 'notes' : s.meta.partnerName)}</button><button type="button" class="btn-ghost quiz-retake-btn" id="btn-reset-quiz">↻ New questions (Retake)</button>`}
         </div>
 
         ${state.quizSubmitted ? `
-          <div class="quiz-score-poster">
+          <div class="quiz-score-poster is-reveal">
             <div class="row-between">
               <div>
-                <div class="mono">Your score</div>
-                <div class="quiz-score-big">${score} / ${quiz.questions.length} ${score === quiz.questions.length ? '🏆' : score >= 3 ? '🎉' : '✨'}</div>
+                <div class="mono">Your score · ${esc(deckInfo.name)}</div>
+                <div class="quiz-score-big">${score} / ${quiz.questions.length} <span class="quiz-score-trophy" aria-hidden="true">${score === quiz.questions.length ? '🏆' : score >= Math.ceil(quiz.questions.length * 0.6) ? '🎉' : '✨'}</span></div>
               </div>
               <span class="verdict-kicker">${s.meta.mode === 'solo' ? 'Solo Recap' : `Send this to ${esc(s.meta.partnerName)}!`}</span>
             </div>
             <pre class="quiz-pre" id="quiz-summary-text">${esc(summaryLines)}</pre>
           </div>
         ` : ''}
+        `}
       </section>
 
       <aside class="coach-card">
@@ -7278,23 +7334,106 @@ function bindDashboardEvents() {
     render();
   });
 
-  // Dedicated Quiz & Coach
+  // Dedicated Quiz & Coach (reshuffles fresh themed questions on every retake!)
   appEl.querySelectorAll('[data-quiz-q]').forEach((btn) => {
     btn.onclick = () => {
+      state.quizJustShuffled = false;
+      state.quizLastPickId = btn.dataset.quizQ;
       state.quizAnswers = { ...state.quizAnswers, [btn.dataset.quizQ]: btn.dataset.quizOpt };
       render();
     };
   });
   document.getElementById('btn-submit-quiz')?.addEventListener('click', () => {
+    state.quizJustShuffled = false;
+    state.quizLastPickId = '';
     state.quizSubmitted = true;
     render();
     spawnConfetti();
+    appEl.querySelector('.quiz-score-poster')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
-  document.getElementById('btn-reset-quiz')?.addEventListener('click', () => {
+
+  const reshuffleQuizDeck = async () => {
+    if (state.quizBusy || !state.skeleton) return;
+    const prevList = state.skeleton.meta?.aiExtras?.quiz_questions || [];
+    const curPrompts = prevList.map((q) => String(q?.prompt || '').trim()).filter(Boolean);
+    const seen = [...new Set([...(state.quizSeenPrompts || []), ...curPrompts])].slice(-40);
+    state.quizSeenPrompts = seen;
+    const nextRound = (state.skeleton.meta?.aiExtras?.quiz_deck?.round || state.quizRound || 1) + 1;
+    state.quizRound = nextRound;
     state.quizAnswers = {};
     state.quizSubmitted = false;
+    state.quizLastPickId = '';
+    state.quizJustShuffled = false;
+
+    const canCallLive = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+    if (canCallLive) {
+      state.quizBusy = true;
+      render();
+      appEl.querySelector('.quiz-deck-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try {
+        const rawMsgs = await ensureMessagesLoaded();
+        const fresh = await generateFreshQuizAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
+          round: nextRound,
+          previousPrompts: seen,
+          engine: state.engine,
+          workerUrl: state.workerUrl,
+          geminiKey: state.geminiKey,
+        });
+        if (fresh?.questions?.length) {
+          state.skeleton.meta.aiExtras = {
+            ...(state.skeleton.meta.aiExtras || {}),
+            quiz_questions: fresh.questions,
+            quiz_deck: fresh.deck,
+            ...(fresh.reflection_prompt ? { reflection_prompt: fresh.reflection_prompt } : {}),
+          };
+          state.quizJustShuffled = true;
+          saveArchiveSkeleton(state.skeleton).catch(() => {});
+          showToast(`Round ${fresh.deck.round}: ${fresh.deck.emoji} ${fresh.deck.name}!`);
+        } else {
+          // Graceful fallback: rotate local deck order & options so retake still feels new
+          const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
+          const curQs = [...(state.skeleton.meta?.aiExtras?.quiz_questions || [])];
+          for (let i = curQs.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [curQs[i], curQs[j]] = [curQs[j], curQs[i]];
+          }
+          state.skeleton.meta.aiExtras = {
+            ...(state.skeleton.meta.aiExtras || {}),
+            ...(curQs.length ? { quiz_questions: curQs } : {}),
+            quiz_deck: { ...rotDeck, round: nextRound },
+          };
+          state.quizJustShuffled = true;
+          showToast('Shuffled a fresh round for you.');
+        }
+      } catch {
+        const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
+        state.skeleton.meta.aiExtras = {
+          ...(state.skeleton.meta.aiExtras || {}),
+          quiz_deck: { ...rotDeck, round: nextRound },
+        };
+        state.quizJustShuffled = true;
+        showToast('Couldn’t reach the generator — shuffled your deck for now.');
+      } finally {
+        state.quizBusy = false;
+        render();
+        setTimeout(() => { state.quizJustShuffled = false; }, 900);
+      }
+      return;
+    }
+
+    // Offline mode: shuffle existing questions/order cleanly & advance deck badge
+    const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
+    state.skeleton.meta.aiExtras = {
+      ...(state.skeleton.meta.aiExtras || {}),
+      quiz_deck: { ...rotDeck, round: nextRound },
+    };
+    state.quizJustShuffled = true;
     render();
-  });
+    appEl.querySelector('.quiz-deck-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setTimeout(() => { state.quizJustShuffled = false; }, 900);
+  };
+  document.getElementById('btn-reset-quiz')?.addEventListener('click', reshuffleQuizDeck);
+  document.getElementById('btn-shuffle-quiz')?.addEventListener('click', reshuffleQuizDeck);
   document.getElementById('btn-copy-quiz')?.addEventListener('click', async () => {
     const txt = document.getElementById('quiz-summary-text')?.textContent || '';
     if (!txt) return;
@@ -7708,6 +7847,11 @@ async function performNewChatReset() {
   state.verdictRevealed = false;
   state.quizAnswers = {};
   state.quizSubmitted = false;
+  state.quizBusy = false;
+  state.quizRound = 0;
+  state.quizSeenPrompts = [];
+  state.quizJustShuffled = false;
+  state.quizLastPickId = '';
   state.oracleLog = [];
   state.museOpen = false;
   state.cachedReportKey = '';

@@ -2398,3 +2398,160 @@ export async function generateAfterglowAI(
     lastError,
   };
 }
+
+export const QUIZ_ROUND_DECKS = [
+  {
+    id: 'who-said-it',
+    emoji: '🎤',
+    name: 'Who Said It?',
+    vibe: 'Verbatim quotes, catchphrases, classic comebacks, and who actually dropped that line.',
+    focus: 'Build a playful mix of "Who actually said...?", "Finish this exact line...", and "What was the immediate reply to...?" questions using real memorable phrases and inside jokes.',
+  },
+  {
+    id: 'plot-twists',
+    emoji: '🎬',
+    name: 'Plot Twists & Receipts',
+    vibe: 'Sudden turns, silence comebacks, forgotten promises, and moments nobody forgot.',
+    focus: 'Focus on turning points, what happened right after a quiet gap or disagreement, plans that actually happened vs quietly vanished, and funny contradictions or reversals.',
+  },
+  {
+    id: 'habits-vibes',
+    emoji: '⚡',
+    name: 'Habits & Mind-Reader',
+    vibe: 'Late-night energy, texting quirks, who breaks the silence first, and tiny rituals.',
+    focus: 'Focus on real habits: who restarts conversations, who types longer essays vs quick replies, late-night moods, signature emojis/slang, apology styles, and recurring rituals.',
+  },
+  {
+    id: 'side-cast',
+    emoji: '🍿',
+    name: 'Side Cast & Chaos',
+    vibe: 'Side characters, random obsessions, iconic topics, and wild tangents from the chat.',
+    focus: 'Focus on side people/handles mentioned, recurring topics (food, exams, movies, travel, gossip, work, family), funny Hinglish/slang moments, and wildest side quests.',
+  },
+  {
+    id: 'unspoken-rules',
+    emoji: '🪩',
+    name: 'Hot Takes & Unspoken Rules',
+    vibe: 'Playful dynamic reads, soft spots, teasing loops, and things only you two know.',
+    focus: 'Focus on the dynamic between these two: what reliably makes them laugh, what reliably sparks teasing or tension, secret soft spots, and "Which move is SO them?" scenarios.',
+  },
+];
+
+function shuffleQuizOptions(options, answerIdx) {
+  const safeOpts = options.map((o) => String(o || '').trim()).filter(Boolean).slice(0, 4);
+  if (safeOpts.length < 2) return null;
+  const safeIdx = Number.isInteger(answerIdx) && answerIdx >= 0 && answerIdx < safeOpts.length ? answerIdx : 0;
+  const tagged = safeOpts.map((text, idx) => ({ text, isCorrect: idx === safeIdx }));
+  for (let i = tagged.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tagged[i], tagged[j]] = [tagged[j], tagged[i]];
+  }
+  return {
+    options: tagged.map((t) => t.text),
+    answer: tagged.findIndex((t) => t.isCorrect),
+  };
+}
+
+export async function generateFreshQuizAI(
+  messages = [],
+  days = [],
+  meta = {},
+  { round = 1, previousPrompts = [], engine = 'auto', workerUrl = '', geminiKey = '', signal } = {},
+) {
+  const cleanAll = (messages || []).filter((m) => isUsableConversationMessage(m) && cleanTextForPrompt(m.text, 200).length >= 3);
+  if (cleanAll.length < 4) return null;
+
+  const deck = QUIZ_ROUND_DECKS[Math.abs(Number(round) || 0) % QUIZ_ROUND_DECKS.length];
+  const youName = meta?.youName || 'You';
+  const partnerName = meta?.partnerName || 'Partner';
+  const relHint = (meta?.modeOverride && meta.modeOverride !== 'auto')
+    ? `${meta.modeOverride} (confirmed by reader)`
+    : (meta?.inferredLabel || meta?.mode || 'infer strictly from the chat');
+  const pool = cleanAll.filter((m) => !isErrandMessage(m));
+  const usablePool = pool.length >= 10 ? pool : cleanAll;
+  const dossier = buildEditorialDossier(messages, usablePool, days, meta);
+  const patternSheet = buildPatternDetectiveSheet(usablePool, youName, partnerName);
+  const avoidList = (previousPrompts || []).map((p) => String(p || '').trim()).filter(Boolean).slice(-24);
+
+  // Pull a randomized slice of real lines alongside dossier scenes so every reshuffle sees fresh moments!
+  const shuffledLines = [];
+  const stride = Math.max(1, Math.floor(usablePool.length / 40));
+  const offset = Math.floor(Math.random() * stride);
+  for (let i = offset; i < usablePool.length && shuffledLines.length < 42; i += stride) {
+    shuffledLines.push(formatMessageLine(usablePool[i], 150));
+  }
+
+  const prompt = [
+    `You are designing Round ${Math.max(1, Number(round) || 1)} of a FUN, hyper-personal multiple-choice chat quiz for "${youName}" and "${partnerName}".`,
+    `THIS ROUND'S GAME MODE: ${deck.emoji} ${deck.name} — ${deck.vibe}`,
+    `QUESTION STYLE INSTRUCTION: ${deck.focus}`,
+    `Relationship vibe: ${relHint}. (Match the tone honestly — funny & warm for friends/family/couples; playful yet honest if it's chaotic or complicated!)`,
+    'RULES:',
+    '- Create 8 BRAND-NEW, ultra-specific questions grounded ONLY in real lines, habits, jokes, reactions, people, and moments from the chat below.',
+    '- NO boring "what date did X happen?" trivia, NO generic questions that could fit any random chat!',
+    '- Vary the question format inside this round (e.g. "who_said", "finish_line", "plot_twist", "habit_check", "side_cast", "scenario").',
+    '- Make wrong options believable and funny (things that almost sound right!), never silly gibberish.',
+    '- Every "fact" (revealed after answering) should be 1–2 lively, punchy sentences citing the actual moment/quote plainly.',
+    '- Every quote MUST be copied verbatim from the chat below — never invent quotes.',
+    formatReportLangRule(meta?.reportLang),
+    avoidList.length ? `ALREADY ASKED (DO NOT repeat or rephrase any of these):\n- ${avoidList.join('\n- ')}` : '',
+    'Return ONLY valid JSON:',
+    '{"deck_name":"short fun name","deck_emoji":"1 emoji","deck_vibe":"1 punchy playful line","questions":[{"type":"who_said|finish_line|plot_twist|habit_check|side_cast|scenario","prompt":"fun specific question","options":["opt1","opt2","opt3","opt4"],"answer":0,"fact":"1-2 lively sentences revealing the real receipt"}],"reflection_prompt":"1 fresh playful question to discuss together"}',
+    '',
+    dossier.dossierHeader,
+    patternSheet.text ? `\n${patternSheet.text}` : '',
+    '',
+    'FRESH RANDOMIZED ARCHIVE MOMENTS (mine these first for never-before-asked questions!):',
+    shuffledLines.join('\n'),
+    '',
+    'ADDITIONAL FULL-CHAT SCENES:',
+    dossier.windowsText.slice(0, 14000),
+  ].filter(Boolean).join('\n');
+
+  const raw = await runPrompt(prompt, {
+    engine,
+    workerUrl,
+    geminiKey,
+    signal,
+    jsonMode: true,
+    maxOutputTokens: 3200,
+    tier: 'deep',
+  });
+  const parsed = extractJson(raw);
+  const rawList = Array.isArray(parsed?.questions) ? parsed.questions : [];
+  const normAvoid = new Set(avoidList.map((p) => p.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()));
+  const seenLocal = new Set();
+  const questions = [];
+  for (const item of rawList) {
+    const qPrompt = String(item?.prompt || '').trim().slice(0, 240);
+    if (!qPrompt || !Array.isArray(item?.options)) continue;
+    const normP = qPrompt.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (normAvoid.has(normP) || seenLocal.has(normP)) continue;
+    const rawAns = typeof item.answer === 'number'
+      ? item.answer
+      : item.options.findIndex((o) => String(o || '').trim() === String(item.answer || '').trim());
+    const shuffled = shuffleQuizOptions(item.options, rawAns >= 0 ? rawAns : 0);
+    if (!shuffled) continue;
+    seenLocal.add(normP);
+    questions.push({
+      type: String(item.type || deck.id).trim().slice(0, 24),
+      prompt: qPrompt,
+      options: shuffled.options,
+      answer: shuffled.answer,
+      fact: String(item.fact || '').trim().slice(0, 320),
+    });
+    if (questions.length >= 10) break;
+  }
+  if (questions.length < 4) return null;
+  return {
+    deck: {
+      id: deck.id,
+      emoji: String(parsed?.deck_emoji || deck.emoji).trim().slice(0, 6) || deck.emoji,
+      name: String(parsed?.deck_name || deck.name).trim().slice(0, 48) || deck.name,
+      vibe: String(parsed?.deck_vibe || deck.vibe).trim().slice(0, 120) || deck.vibe,
+      round: Math.max(1, Number(round) || 1),
+    },
+    questions,
+    reflection_prompt: String(parsed?.reflection_prompt || '').trim().slice(0, 260),
+  };
+}
