@@ -96,47 +96,44 @@ function privacyStripHtml(extraAttrs = '') {
 
 function renderPrivacyTrustBanner() {
   return `
-    <section class="ag-trust-banner" aria-label="Privacy guarantee">
-      <div class="ag-trust-head">
-        <div class="ag-trust-title-row">
-          <span class="ag-trust-shield" aria-hidden="true">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-          </span>
-          <div>
-            <h2 class="ag-trust-h2">Your chats aren’t stored, sold, or tracked by us.</h2>
-            <p class="ag-trust-sub">Built so you can check your own conversations without handing your life over to some company.</p>
-          </div>
+    <section class="ag-trust-editorial" aria-label="Privacy guarantee">
+      <div class="ag-te-left">
+        <div class="ag-te-eyebrow">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Privacy by design</span>
         </div>
-        <button type="button" class="ag-trust-more-btn" data-open-privacy="1">Read full details →</button>
+        <h2 class="ag-te-h2">Your chats aren’t stored, sold, or tracked.</h2>
+        <p class="ag-te-sub">Check your own conversations without handing your personal life over to anyone.</p>
+        <button type="button" class="ag-te-link" data-open-privacy="1">Read full privacy details <span aria-hidden="true">→</span></button>
       </div>
-      <div class="ag-trust-grid">
-        <div class="ag-trust-tile">
-          <span class="ag-trust-ic" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
-          </span>
-          <strong>No account or login</strong>
-          <p>Zero email, phone number, or password required to open your chat.</p>
+      <div class="ag-te-grid">
+        <div class="ag-te-item">
+          <div class="ag-te-item-top">
+            <span class="ag-te-num">01</span>
+            <strong>No account or login</strong>
+          </div>
+          <p>Zero email, phone number, or password needed to open your chat.</p>
         </div>
-        <div class="ag-trust-tile">
-          <span class="ag-trust-ic" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/><line x1="3" y1="3" x2="21" y2="21"/></svg>
-          </span>
-          <strong>No chat database</strong>
+        <div class="ag-te-item">
+          <div class="ag-te-item-top">
+            <span class="ag-te-num">02</span>
+            <strong>No chat database</strong>
+          </div>
           <p>We don’t save copies of your messages on our servers or build profiles.</p>
         </div>
-        <div class="ag-trust-tile">
-          <span class="ag-trust-ic" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 12l2 2 4-4"/></svg>
-          </span>
-          <strong>Raw file stays on device</strong>
-          <p>Your .zip, .txt, or .json export is opened directly inside your browser.</p>
+        <div class="ag-te-item">
+          <div class="ag-te-item-top">
+            <span class="ag-te-num">03</span>
+            <strong>Raw file stays on device</strong>
+          </div>
+          <p>Your .zip, .txt, or .json export opens directly inside your browser.</p>
         </div>
-        <div class="ag-trust-tile">
-          <span class="ag-trust-ic" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-          </span>
-          <strong>No ads · Wipe anytime</strong>
-          <p>Zero ad trackers or data resale. Hold “New chat” to clear everything locally.</p>
+        <div class="ag-te-item">
+          <div class="ag-te-item-top">
+            <span class="ag-te-num">04</span>
+            <strong>No ads · Wipe anytime</strong>
+          </div>
+          <p>Zero ad trackers or resale. Hold “New chat” to clear everything locally.</p>
         </div>
       </div>
     </section>
@@ -3392,7 +3389,6 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
           </form>
           <div class="url-hint">Optional: paste a direct link if your chat file is hosted online.</div>
         </div>
-        ${privacyStripHtml(pnRise(0.74, '12px', '0.8s'))}
       </section>
 
       <div class="preview-col">
