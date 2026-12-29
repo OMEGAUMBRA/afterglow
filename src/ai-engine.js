@@ -2576,3 +2576,180 @@ export async function generateFreshQuizAI(
     reflection_prompt: String(parsed?.reflection_prompt || '').trim().slice(0, 260),
   };
 }
+
+const FRAMED_JUNK_RE = /(?:@meta\s*ai|\bmeta\s*ai\b|\bchatgpt\b|\bchat\s*gpt\b|\bgemini\b|\bclaude\b|\bgpt\b|https?:\/\/|www\.|\b(um+|uh+|hmm+|hm+|ah+|er+)\b(?:\s+\1\b)+|<media\s+omitted>|this\s+message\s+was\s+deleted|you\s+deleted\s+this\s+message|missed\s+(?:voice|video)\s+call|\botp\b|\bupi\b|\bpaytm\b|\bgpay\b|\bpassword\b|\bverify\s+code\b)/i;
+const FRAMED_FILLER_LIST_RE = /\b(?:season\s+\d+|ep(?:isode)?\s+\d+|chapter\s+\d+|part\s+\d+|and\s+(?:um|uh)\b)/i;
+const FRAMED_EMOTION_RE = /\b(?:love|miss|promise|always|never|sorry|forgive|thank|grateful|proud|scared|afraid|honest|truth|trust|heart|safe|home|feel|felt|hurt|laugh|smile|dream|wish|remember|changed|stay|leave|alone|matter|care|forever|real|special|pyaar|yaad|dil|bharosa|maaf|sach|khush|dar|rona|hasi|matlab|zindagi|apna|samajh|baat)\b/i;
+
+export function isJunkFramedQuote(rawText) {
+  const t = String(rawText || '').replace(/\s+/g, ' ').trim();
+  if (!t || t.length < 22 || t.length > 155) return true;
+  const words = t.split(' ').filter(Boolean);
+  if (words.length < 5) return true;
+  if (FRAMED_JUNK_RE.test(t)) return true;
+  if (FRAMED_FILLER_LIST_RE.test(t) && !FRAMED_EMOTION_RE.test(t)) return true;
+  // Reject repeated single-word spam ("um um um um" or "haha haha haha")
+  const normWords = words.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+  const uniqRatio = normWords.length ? (new Set(normWords).size / normWords.length) : 0;
+  if (normWords.length >= 5 && uniqRatio < 0.58) return true;
+  // Reject vague zero-context apologetic fragments like "Sorry for whatever i might do"
+  if (/^sorry\s+for\s+(?:whatever|anything|everything|that|it)\b/i.test(t) && t.length < 36) return true;
+  return false;
+}
+
+function scoreFramedCandidate(text) {
+  let score = 0;
+  const len = text.length;
+  if (len >= 34 && len <= 125) score += 4;
+  else if (len >= 22 && len <= 145) score += 2;
+  if (FRAMED_EMOTION_RE.test(text)) score += 6;
+  if (/[?!]/.test(text)) score += 1.5;
+  if (/\b(?:you|your|u|we|us|tum|tu|mera|meri|mere|tera|teri|tere|hum)\b/i.test(text)) score += 2.5;
+  if (/\b(?:because|actually|honestly|even if|still|never|always|promised?|realize|finally|sometimes|whenever)\b/i.test(text)) score += 2.5;
+  return score;
+}
+
+export function pickFramedLinesLocal(messages = [], meta = {}, limit = 3) {
+  const candidates = [];
+  for (let i = 0; i < (messages || []).length; i++) {
+    const m = messages[i];
+    if (!m || m.isMediaOnly || !m.text) continue;
+    const text = String(m.text).replace(/\s+/g, ' ').trim();
+    if (isJunkFramedQuote(text)) continue;
+    const sc = scoreFramedCandidate(text);
+    if (sc < 4) continue;
+    const prev = messages[i - 1];
+    const context = (prev && prev.date === m.date && !prev.isMediaOnly && prev.text && prev.sender !== m.sender)
+      ? `In reply to ${prev.sender}: "${String(prev.text).replace(/\s+/g, ' ').trim().slice(0, 56)}${String(prev.text).length > 56 ? '…' : ''}"`
+      : '';
+    candidates.push({
+      who: m.sender || meta?.youName || 'Speaker',
+      date: m.date || '',
+      time: m.time || '',
+      text,
+      why: context,
+      score: sc,
+    });
+  }
+  candidates.sort((a, b) => b.score - a.score);
+  const picks = [];
+  const usedDates = new Set();
+  const usedTexts = new Set();
+  // Prefer distinct dates & balanced speakers first
+  for (const c of candidates) {
+    const k = c.text.toLowerCase();
+    if (usedTexts.has(k) || (c.date && usedDates.has(c.date))) continue;
+    picks.push(c);
+    usedTexts.add(k);
+    if (c.date) usedDates.add(c.date);
+    if (picks.length >= limit) return picks;
+  }
+  for (const c of candidates) {
+    const k = c.text.toLowerCase();
+    if (usedTexts.has(k)) continue;
+    picks.push(c);
+    usedTexts.add(k);
+    if (picks.length >= limit) break;
+  }
+  return picks;
+}
+
+export async function generateFramedLinesAI(
+  messages = [],
+  days = [],
+  meta = {},
+  { engine = 'auto', workerUrl = '', geminiKey = '', signal } = {},
+) {
+  const pool = [];
+  for (let i = 0; i < (messages || []).length; i++) {
+    const m = messages[i];
+    if (!m || m.isMediaOnly || !m.text) continue;
+    const text = String(m.text).replace(/\s+/g, ' ').trim();
+    if (isJunkFramedQuote(text)) continue;
+    const sc = scoreFramedCandidate(text);
+    if (sc < 3) continue;
+    pool.push({ idx: i, m, text, sc });
+  }
+  if (pool.length < 3) return pickFramedLinesLocal(messages, meta, 3);
+
+  // Sample top-scoring candidates spread chronologically across the WHOLE chat (never just one day!)
+  const buckets = 6;
+  const perBucket = 12;
+  const picked = [];
+  const bucketSize = Math.max(1, Math.ceil(pool.length / buckets));
+  for (let b = 0; b < buckets; b++) {
+    const slice = pool.slice(b * bucketSize, (b + 1) * bucketSize).sort((x, y) => y.sc - x.sc).slice(0, perBucket);
+    picked.push(...slice);
+  }
+  const unique = [];
+  const seenKey = new Set();
+  for (const item of picked) {
+    const k = item.text.toLowerCase();
+    if (seenKey.has(k)) continue;
+    seenKey.add(k);
+    unique.push(item);
+  }
+  const sample = unique.sort((a, b) => a.idx - b.idx).slice(0, 65);
+  const candidateBlock = sample.map((item, n) => {
+    const prev = messages[item.idx - 1];
+    const next = messages[item.idx + 1];
+    const before = (prev && prev.date === item.m.date && !prev.isMediaOnly && prev.text)
+      ? `  [before] ${prev.sender}: ${cleanTextForPrompt(prev.text, 90)}`
+      : '';
+    const after = (next && next.date === item.m.date && !next.isMediaOnly && next.text)
+      ? `  [after] ${next.sender}: ${cleanTextForPrompt(next.text, 90)}`
+      : '';
+    return `#${n + 1} [${item.m.date || ''} ${item.m.time || ''}] ${item.m.sender}: "${cleanTextForPrompt(item.text, 160)}"${before ? `\n${before}` : ''}${after ? `\n${after}` : ''}`;
+  }).join('\n\n');
+
+  const youName = meta?.youName || 'You';
+  const partnerName = meta?.partnerName || 'Partner';
+  const relHint = (meta?.modeOverride && meta.modeOverride !== 'auto')
+    ? meta.modeOverride
+    : (meta?.inferredLabel || meta?.mode || 'infer from the chat');
+  const prompt = [
+    `You are curating the 3 BEST "Lines worth framing" cards from the full chat between "${youName}" and "${partnerName}" (${relHint}).`,
+    formatRelationshipDetailRule(meta?.relationshipDetail),
+    'WHAT MAKES A LINE WORTH FRAMING:',
+    '- Genuine emotional weight, unforgettable humor, honest confession, sweet promise, sharp reality-check, or a line that sums up their WHOLE relationship.',
+    '- Must make sense the instant someone reads the card! Include a crisp 1-sentence "why" giving the real context (what was happening right then or why this line mattered).',
+    '- Spread the 3 picks across DIFFERENT days (and ideally both speakers when both have great lines).',
+    '- NEVER pick AI/bot prompts (@Meta AI, ChatGPT), random anime/movie lists, stuttering ("um um um"), OTPs/errands, or vague throwaway lines.',
+    formatReportLangRule(meta?.reportLang),
+    'Return ONLY valid JSON:',
+    '{"lines":[{"id":1,"why":"1 short, vivid plain-English sentence explaining the real context & why this line hits hard"}]}',
+    '',
+    'CANDIDATE LINES WITH REAL BEFORE/AFTER CONTEXT:',
+    candidateBlock,
+  ].filter(Boolean).join('\n');
+
+  const raw = await runPrompt(prompt, {
+    engine,
+    workerUrl,
+    geminiKey,
+    signal,
+    jsonMode: true,
+    maxOutputTokens: 1024,
+    tier: 'deep',
+  });
+  const parsed = extractJson(raw);
+  const items = Array.isArray(parsed?.lines) ? parsed.lines : [];
+  const chosen = [];
+  const usedIds = new Set();
+  for (const it of items) {
+    const id = Number(it?.id);
+    if (!Number.isInteger(id) || id < 1 || id > sample.length || usedIds.has(id)) continue;
+    const hit = sample[id - 1];
+    usedIds.add(id);
+    chosen.push({
+      who: hit.m.sender || youName,
+      date: hit.m.date || '',
+      time: hit.m.time || '',
+      text: hit.text,
+      why: String(it?.why || '').replace(/\s+/g, ' ').trim().slice(0, 140),
+      aiCurated: true,
+    });
+    if (chosen.length >= 3) break;
+  }
+  return chosen.length >= 2 ? chosen : pickFramedLinesLocal(messages, meta, 3);
+}

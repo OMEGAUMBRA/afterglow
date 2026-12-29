@@ -204,6 +204,7 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
             <div class="wk-confetti-ring" id="wk-confetti-ring" aria-hidden="true">${burst ? confetti : ''}</div>
           </div>
           <h2 class="wk-think-title${burst ? ' is-ready' : ''}" id="wk-think-title">${burst ? 'Your report is ready!' : 'Afterglow is thinking...'}</h2>
+          <p class="wk-think-sub" id="wk-think-sub" aria-live="polite">${burst ? 'Every quote checked against your real chat.' : 'Reading your standout moments & checking quotes…'}</p>
           <div class="wk-think-bar"><i id="wk-think-fill" style="width:${fillPct}%"></i></div>
           <div class="wk-think-actions" id="wk-think-actions">
             ${burst

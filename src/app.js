@@ -33,6 +33,9 @@ import {
   generateEditorialReportAI,
   generateVerdictAI,
   generateFreshQuizAI,
+  generateFramedLinesAI,
+  pickFramedLinesLocal,
+  isJunkFramedQuote,
   QUIZ_ROUND_DECKS,
   inferMissingNamesWithAI,
   buildClipboardPacket,
@@ -41,14 +44,14 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=281';
+} from './ai-engine.js?v=282';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { openWhatsAppTutorial } from './export-tutorial.js?v=257';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=242';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=282';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=183';
 import {
@@ -4960,25 +4963,71 @@ function renderStory() {
     })()}
 
     ${(() => {
-      // Band 4: Tilted Polaroid Quote Strip (real standout quotes)
-      const quotes = [];
-      const seen = new Set();
-      for (const d of (s.days || []).slice().sort((a, b) => b.score - a.score || b.total - a.total)) {
-        const m = (d.moments || []).find((x) => {
-          const clean = String(x).replace(/^\[\d{2}:\d{2}\]\s*[^:]+:\s*/, '').trim();
-          const k = clean.toLowerCase();
-          return clean.length >= 16 && clean.length <= 120 && !seen.has(k) && (seen.add(k), true);
-        });
-        if (m) {
-          const match = /^\[(\d{2}:\d{2})\]\s*([^:]+):\s*(.+)$/.exec(m);
-          quotes.push({
-            date: d.date,
-            time: match ? match[1] : d.rhythm?.peak_hour || '',
-            who: match ? match[2] : d.tone_tag,
-            text: match ? match[3] : m,
-          });
+      // Band 4: Tilted Polaroid Quote Strip (AI-curated standout quotes + real context, zero junk!)
+      const rawMsgsAll = state.parsed?.messages || state.savedArchive?.messages || [];
+      const aiFramed = Array.isArray(s.meta?.aiExtras?.framed_lines)
+        ? s.meta.aiExtras.framed_lines.filter((q) => q?.text && !isJunkFramedQuote(q.text))
+        : [];
+      let quotes = aiFramed.slice(0, 3);
+      if (quotes.length < 3) {
+        // Reuse verified receipts from Mirror Report / Verdict before falling back to local smart ranker
+        const verifiedPool = [
+          ...(Array.isArray(s.meta?.mirrorAiReport?.receipts) ? s.meta.mirrorAiReport.receipts.map((r) => ({
+            who: r.sender || s.meta.youName,
+            date: r.date || '',
+            time: '',
+            text: String(r.quote || '').trim(),
+            why: String(r.note || r.label || '').trim(),
+          })) : []),
+          ...(Array.isArray(s.meta?.aiExtras?.verdict_override?.evidence) ? s.meta.aiExtras.verdict_override.evidence.map((e) => ({
+            who: e.sender || s.meta.youName,
+            date: e.date || '',
+            time: '',
+            text: String(e.quote || '').trim(),
+            why: String(e.note || '').trim(),
+          })) : []),
+        ].filter((q) => q.text && !isJunkFramedQuote(q.text));
+        const seen = new Set(quotes.map((q) => q.text.toLowerCase()));
+        for (const v of verifiedPool) {
+          if (quotes.length >= 3) break;
+          const k = v.text.toLowerCase();
+          if (seen.has(k)) continue;
+          seen.add(k);
+          quotes.push(v);
         }
-        if (quotes.length >= 3) break;
+        if (quotes.length < 3 && rawMsgsAll.length) {
+          for (const loc of pickFramedLinesLocal(rawMsgsAll, s.meta, 6)) {
+            if (quotes.length >= 3) break;
+            const k = loc.text.toLowerCase();
+            if (seen.has(k)) continue;
+            seen.add(k);
+            quotes.push(loc);
+          }
+        }
+      }
+      // Last-resort filtered scan if raw messages aren't currently in memory
+      if (quotes.length < 3) {
+        const seen = new Set(quotes.map((q) => q.text.toLowerCase()));
+        for (const d of (s.days || []).slice().sort((a, b) => b.score - a.score || b.total - a.total)) {
+          if (quotes.length >= 3) break;
+          const m = (d.moments || []).find((x) => {
+            const clean = String(x).replace(/^\[\d{2}:\d{2}\]\s*[^:]+:\s*/, '').trim();
+            const k = clean.toLowerCase();
+            return !isJunkFramedQuote(clean) && !seen.has(k);
+          });
+          if (m) {
+            const match = /^\[(\d{2}:\d{2})\]\s*([^:]+):\s*(.+)$/.exec(m);
+            const clean = (match ? match[3] : m).trim();
+            seen.add(clean.toLowerCase());
+            quotes.push({
+              date: d.date,
+              time: match ? match[1] : d.rhythm?.peak_hour || '',
+              who: match ? match[2] : d.tone_tag,
+              text: clean,
+              why: d.tone_tag ? `From ${d.tone_tag.toLowerCase()}` : '',
+            });
+          }
+        }
       }
       if (!quotes.length) return '';
       return `
@@ -4989,10 +5038,11 @@ function renderStory() {
           </div>
           <div class="polaroid-row">
             ${quotes.map((q, i) => `
-              <button type="button" class="polaroid-card" data-jump="${q.date}" style="--rot:${i === 0 ? -2.8 : i === 1 ? 1.8 : -1.5}deg">
+              <button type="button" class="polaroid-card" data-jump="${esc(q.date)}" style="--rot:${i === 0 ? -2.8 : i === 1 ? 1.8 : -1.5}deg">
                 <span class="polaroid-tape" aria-hidden="true"></span>
                 <div class="polaroid-quote">“${esc(q.text)}”</div>
-                <div class="polaroid-foot"><strong>${esc(q.who)}</strong><span>${q.date}${q.time ? ` · ${q.time}` : ''}</span></div>
+                ${q.why ? `<div class="polaroid-why">${esc(q.why)}</div>` : ''}
+                <div class="polaroid-foot"><strong>${esc(q.who)}</strong><span>${esc(q.date)}${q.time ? ` · ${esc(q.time)}` : ''}</span></div>
               </button>`).join('')}
           </div>
         </section>`;
@@ -7763,12 +7813,71 @@ function render() {
         state.walkthroughStep = 8;
         state.walkthroughBurst = false;
         render();
-        state._wkTimer = setTimeout(() => {
-          state._wkTimer = null;
-          if (state.walkthroughStep !== 8) return;
+
+        // Actually THINK during Step 8: curate real "Lines worth framing" across the full chat!
+        const startedAt = Date.now();
+        const setThinkSub = (txt) => {
+          const subEl = document.getElementById('wk-think-sub');
+          if (subEl) subEl.textContent = txt;
+        };
+        const finishThinking = () => {
+          if (state.walkthroughStep !== 8 || state.walkthroughBurst) return;
           state.walkthroughBurst = true;
+          const subEl = document.getElementById('wk-think-sub');
+          if (subEl) subEl.textContent = 'Every quote checked against your real chat.';
           triggerWalkthroughBurst(appEl.querySelector('.wk-overlay'), () => closeWalkthrough(true));
-        }, 1650);
+        };
+
+        const canAi = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
+        const hasFramed = Array.isArray(state.skeleton?.meta?.aiExtras?.framed_lines) && state.skeleton.meta.aiExtras.framed_lines.length >= 2;
+
+        if (!hasFramed && canAi && state.skeleton) {
+          let settled = false;
+          // Hard ceiling so nobody ever hangs if network drops
+          state._wkTimer = setTimeout(() => {
+            if (!settled) {
+              settled = true;
+              state._wkTimer = null;
+              finishThinking();
+            }
+          }, 18000);
+          (async () => {
+            try {
+              setThinkSub('Scanning your full chat for lines worth framing…');
+              const msgsForFrame = await ensureMessagesLoaded();
+              setThinkSub('Checking context & verifying every quote…');
+              const curated = await generateFramedLinesAI(msgsForFrame, state.skeleton.days || [], state.skeleton.meta || {}, {
+                engine: state.engine,
+                workerUrl: state.workerUrl,
+                geminiKey: state.geminiKey,
+              });
+              if (curated?.length && state.skeleton?.meta) {
+                state.skeleton.meta.aiExtras = {
+                  ...(state.skeleton.meta.aiExtras || {}),
+                  framed_lines: curated,
+                };
+                saveArchiveSkeleton(state.skeleton).catch(() => {});
+              }
+            } catch {
+              // Fall back cleanly to smart local quote filter
+            } finally {
+              if (!settled) {
+                settled = true;
+                clearWkTimer();
+                const waitMore = Math.max(0, 1200 - (Date.now() - startedAt));
+                state._wkTimer = setTimeout(() => {
+                  state._wkTimer = null;
+                  finishThinking();
+                }, waitMore);
+              }
+            }
+          })();
+        } else {
+          state._wkTimer = setTimeout(() => {
+            state._wkTimer = null;
+            finishThinking();
+          }, 1450);
+        }
       }
     });
     document.getElementById('wk-finish')?.addEventListener('click', () => closeWalkthrough(true));
