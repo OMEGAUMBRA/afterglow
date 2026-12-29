@@ -549,7 +549,9 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
     reportFocus: String(meta?.reportFocus || 'balanced').trim(),
     reportLang: String(meta?.reportLang || 'auto').trim(),
     extraContext: String(extraContext ?? meta?.mirrorContext ?? '').trim().slice(0, 1200),
-    relationshipDetail: String(meta?.relationshipDetail || '').trim(),
+    relationshipDetail: Array.isArray(meta?.relationshipDetail)
+      ? [...new Set(meta.relationshipDetail.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean))]
+      : String(meta?.relationshipDetail || '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean),
   };
 }
 
@@ -572,7 +574,7 @@ export function buildMirrorEvidencePacket(messages = [], days = [], meta = {}, e
     reportFocus: a.reportFocus,
     reportLang: a.reportLang,
     extraContext: a.extraContext,
-    relationshipDetail: a.relationshipDetail || '',
+    relationshipDetail: a.relationshipDetail || [],
     stats: a.stats,
     topWords: a.topWords,
     topBigrams: a.topBigrams,
@@ -1216,18 +1218,18 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
     ? `USER FOCUS: Emphasize "${packet.reportFocus}" in your reading without losing honesty or balance.`
     : '';
 
-  const detailKey = String(packet?.relationshipDetail || '').trim().toLowerCase();
-  const detailRule = detailKey === 'long-distance'
-    ? '\nDISTANCE/STAGE — LONG-DISTANCE: Account for time zones, high text volume replacing hangouts, missing each other, and visit plans — never confuse distance delays with disinterest.\n'
-    : detailKey === 'online-only'
-      ? '\nDISTANCE/STAGE — ONLINE-ONLY (NEVER MET YET): Read trust-building over text and whether real-life meeting plans are moving or stalling.\n'
-      : detailKey === 'talking-stage'
-        ? '\nDISTANCE/STAGE — TALKING STAGE / SITUATIONSHIP: Read mixed signals, effort balance, clarity vs ambiguity honestly.\n'
-        : detailKey === 'ex'
-          ? '\nDISTANCE/STAGE — EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, and boundaries honestly.\n'
-          : detailKey === 'in-person'
-            ? '\nDISTANCE/STAGE — SAME CITY / IN PERSON: Remember brief logistics texts sit between real offline hangouts.\n'
-            : '';
+  const detailKeys = Array.isArray(packet?.relationshipDetail)
+    ? [...new Set(packet.relationshipDetail.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean))]
+    : String(packet?.relationshipDetail || '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+  const detailMap = {
+    'long-distance': 'LONG-DISTANCE: Account for time zones, high text volume replacing hangouts, missing each other, and visit plans — never confuse distance delays with disinterest.',
+    'online-only': 'ONLINE-ONLY (NEVER MET YET): Read trust-building over text and whether real-life meeting plans are moving or stalling.',
+    'talking-stage': 'TALKING STAGE / SITUATIONSHIP: Read mixed signals, effort balance, clarity vs ambiguity honestly.',
+    ex: 'EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, and boundaries honestly.',
+    'in-person': 'SAME CITY / IN PERSON: Remember brief logistics texts sit between real offline hangouts.',
+  };
+  const detailLines = detailKeys.map((k) => detailMap[k]).filter(Boolean);
+  const detailRule = detailLines.length ? `\nDISTANCE/STAGE CONTEXT:\n- ${detailLines.join('\n- ')}\n` : '';
   const extraBlock = (packet?.extraContext
     ? `\nOFF-CHAT CONTEXT (user-supplied, NOT inside chat logs — reference transparently as user context, never pretend it came from messages):\n"${clipText(packet.extraContext, 1000)}"\n`
     : '') + detailRule;

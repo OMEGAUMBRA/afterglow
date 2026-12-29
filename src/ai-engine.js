@@ -1768,23 +1768,19 @@ function buildEraSessionDigest(pool, startIdx, endIdx, { maxChars = 28000 } = {}
 }
 
 export function formatRelationshipDetailRule(detail = '') {
-  const key = String(detail || '').trim().toLowerCase();
-  if (key === 'long-distance') {
-    return 'DISTANCE / STAGE — LONG-DISTANCE: They live in different cities/countries or time zones! Account for delayed morning/night replies, higher texting volume (texting replaces hangouts), missing each other, video/call mentions, and visit/travel plans — do NOT misread distance gaps as coldness or lack of effort.';
-  }
-  if (key === 'online-only') {
-    return 'DISTANCE / STAGE — ONLINE-ONLY (NEVER MET YET): Read trust-building, comfort opening up over screens, imagination vs real-life follow-through, and whether concrete plans to meet are moving forward or stalling.';
-  }
-  if (key === 'talking-stage') {
-    return 'DISTANCE / STAGE — TALKING STAGE / SITUATIONSHIP: Still figuring things out — read mixed signals, effort balance, flirting vs pullback, clarity vs ambiguity, and whether the bond is moving toward something real or stalling.';
-  }
-  if (key === 'in-person') {
-    return 'DISTANCE / STAGE — SAME CITY / MEET IN PERSON: Texts are only the in-between-hangouts layer, so do not over-interpret brief logistics pings as emotional distance when they see each other offline.';
-  }
-  if (key === 'ex') {
-    return 'DISTANCE / STAGE — EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, boundaries, and honestly examine why contact continued or stopped.';
-  }
-  return '';
+  const keys = Array.isArray(detail)
+    ? [...new Set(detail.map((d) => String(d || '').trim().toLowerCase()).filter(Boolean))]
+    : String(detail || '').split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
+  const rules = {
+    'long-distance': 'LONG-DISTANCE: They live in different cities/countries or time zones! Account for delayed morning/night replies, higher texting volume (texting replaces hangouts), missing each other, video/call mentions, and visit/travel plans — do NOT misread distance gaps as coldness or lack of effort.',
+    'online-only': 'ONLINE-ONLY (NEVER MET YET): Read trust-building, comfort opening up over screens, imagination vs real-life follow-through, and whether concrete plans to meet are moving forward or stalling.',
+    'talking-stage': 'TALKING STAGE / SITUATIONSHIP: Still figuring things out — read mixed signals, effort balance, flirting vs pullback, clarity vs ambiguity, and whether the bond is moving toward something real or stalling.',
+    'in-person': 'SAME CITY / MEET IN PERSON: Texts are only the in-between-hangouts layer, so do not over-interpret brief logistics pings as emotional distance when they see each other offline.',
+    ex: 'EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, boundaries, and honestly examine why contact continued or stopped.',
+  };
+  const lines = keys.map((k) => rules[k]).filter(Boolean);
+  if (!lines.length) return '';
+  return `DISTANCE / STAGE CONTEXT (combine all that apply):\n- ${lines.join('\n- ')}`;
 }
 
 function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, relationshipDetail = '', readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {

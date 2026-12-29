@@ -41,7 +41,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=278';
+} from './ai-engine.js?v=281';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
@@ -58,7 +58,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=278';
+} from './mirror-report.js?v=281';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1707,6 +1707,17 @@ const SETUP_CHAT_TYPES = [
   { id: 'auto', mode: 'auto', emoji: '✨', title: 'Solo or Auto', sub: 'Notes to self, roommates, or let us detect…', tint: '#8b5cf6', bg: 'linear-gradient(135deg,#c4b5fd,#7c3aed)' },
 ];
 
+function normalizeRelDetails(val) {
+  if (Array.isArray(val)) return [...new Set(val.map((x) => String(x || '').trim().toLowerCase()).filter(Boolean))];
+  if (typeof val === 'string' && val.trim()) return [...new Set(val.split(',').map((x) => x.trim().toLowerCase()).filter(Boolean))];
+  return [];
+}
+
+function toggleRelDetail(val, item) {
+  const cur = normalizeRelDetails(val);
+  return cur.includes(item) ? cur.filter((x) => x !== item) : [...cur, item];
+}
+
 const ROMANTIC_DETAIL_OPTIONS = [
   { id: 'long-distance', label: '🌍 Long-distance' },
   { id: 'online-only', label: '💬 Online-only' },
@@ -1821,7 +1832,7 @@ function startSetupWizard() {
     dir: 1,
     chatTypeId: '',
     modeOverride: 'auto',
-    relationshipDetail: '',
+    relationshipDetail: [],
     youOrig: topParts[0]?.name || 'You',
     youConfirmed: false,
     nameEdits,
@@ -1856,7 +1867,7 @@ function finishSetupWizard({ skip = false } = {}) {
   const youName = nameMap[rawYou] || rawYou;
   const partnerName = nameMap[rawPartner] || rawPartner;
   const modeOverride = skip ? 'auto' : (wiz.modeOverride || 'auto');
-  const relationshipDetail = (skip || modeOverride !== 'romantic') ? '' : (wiz.relationshipDetail || '');
+  const relationshipDetail = (skip || modeOverride !== 'romantic') ? [] : normalizeRelDetails(wiz.relationshipDetail);
   const focus = skip ? 'all' : (wiz.focus || 'all');
   const lang = skip ? 'auto' : (wiz.lang || 'auto');
   const youConfirmed = !skip && Boolean(wiz.youConfirmed);
@@ -1864,7 +1875,7 @@ function finishSetupWizard({ skip = false } = {}) {
   finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, relationshipDetail, focus, lang, nameMap, avatars, youConfirmed });
 }
 
-async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', relationshipDetail = '', focus = 'all', lang = 'auto', nameMap = null, avatars = null, youConfirmed = false } = {}) {
+async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', relationshipDetail = [], focus = 'all', lang = 'auto', nameMap = null, avatars = null, youConfirmed = false } = {}) {
   if (nameMap && Object.keys(nameMap).length && state.parsed?.messages?.length) {
     state.parsed.messages = state.parsed.messages.map((m) => (
       m && Object.prototype.hasOwnProperty.call(nameMap, m.sender)
@@ -1970,7 +1981,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     if (state.skeleton?.meta) {
       state.skeleton.meta.reportFocus = focus;
       state.skeleton.meta.reportLang = lang;
-      state.skeleton.meta.relationshipDetail = relationshipDetail || '';
+      state.skeleton.meta.relationshipDetail = normalizeRelDetails(relationshipDetail);
       state.skeleton.meta.readerPerspectiveConfirmed = Boolean(youConfirmed);
       if (avatars && Object.keys(avatars).length) {
         state.skeleton.meta.avatars = { ...(state.skeleton.meta.avatars || {}), ...avatars };
@@ -2664,9 +2675,12 @@ function renderSetupWizard() {
       </div>
       ${wiz.chatTypeId === 'romantic' ? `
         <div class="ag-wiz-subopts" role="group" aria-label="Optional relationship detail">
-          <div class="ag-wiz-subopts-lbl">Quick context <span>(optional — helps read gaps &amp; tone better)</span></div>
+          <div class="ag-wiz-subopts-lbl">Quick context <span>(optional — pick any that apply)</span></div>
           <div class="ag-wiz-detail-pills">
-            ${ROMANTIC_DETAIL_OPTIONS.map((d) => `<button type="button" class="ag-wiz-detail-chip${wiz.relationshipDetail === d.id ? ' is-selected' : ''}" data-wiz-detail="${d.id}">${esc(d.label)}</button>`).join('')}
+            ${ROMANTIC_DETAIL_OPTIONS.map((d) => {
+              const on = normalizeRelDetails(wiz.relationshipDetail).includes(d.id);
+              return `<button type="button" class="ag-wiz-detail-chip${on ? ' is-selected' : ''}" aria-pressed="${on}" data-wiz-detail="${d.id}">${esc(d.label)}</button>`;
+            }).join('')}
           </div>
           <div class="ag-wiz-actions" style="margin-top:14px">
             <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-step1-next">Continue →</button>
@@ -2832,7 +2846,7 @@ function renderSetupWizard() {
           appEl.querySelector('.ag-wiz-subopts')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           return;
         }
-        wiz.relationshipDetail = '';
+        wiz.relationshipDetail = [];
         btn.classList.add('is-selected');
         setTimeout(() => {
           if (state.setup !== wiz) return;
@@ -2845,8 +2859,13 @@ function renderSetupWizard() {
     appEl.querySelectorAll('[data-wiz-detail]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const val = btn.dataset.wizDetail;
-        wiz.relationshipDetail = wiz.relationshipDetail === val ? '' : val;
-        appEl.querySelectorAll('[data-wiz-detail]').forEach((el) => el.classList.toggle('is-selected', el.dataset.wizDetail === wiz.relationshipDetail));
+        const next = toggleRelDetail(wiz.relationshipDetail, val);
+        wiz.relationshipDetail = next;
+        appEl.querySelectorAll('[data-wiz-detail]').forEach((el) => {
+          const on = next.includes(el.dataset.wizDetail);
+          el.classList.toggle('is-selected', on);
+          el.setAttribute('aria-pressed', String(on));
+        });
       });
     });
     document.getElementById('ag-wiz-step1-next')?.addEventListener('click', () => {
@@ -6190,9 +6209,12 @@ function renderEditorialReportTab() {
             </div>
             ${curMode === 'romantic' ? `
               <div class="br-quiz-subchips" role="group" aria-label="Distance or stage (optional)">
-                <div class="br-quiz-sublbl">Distance / stage <span style="opacity:.58;font-weight:500">(optional)</span></div>
+                <div class="br-quiz-sublbl">Distance / stage <span style="opacity:.58;font-weight:500">(optional — pick any that apply)</span></div>
                 <div class="br-quiz-chips">
-                  ${ROMANTIC_DETAIL_OPTIONS.map((d) => `<button type="button" class="br-q-chip br-q-subchip${(s?.meta?.relationshipDetail || '') === d.id ? ' is-active' : ''}" data-rq-detail="${d.id}">${esc(d.label)}</button>`).join('')}
+                  ${ROMANTIC_DETAIL_OPTIONS.map((d) => {
+                    const on = normalizeRelDetails(s?.meta?.relationshipDetail).includes(d.id);
+                    return `<button type="button" class="br-q-chip br-q-subchip${on ? ' is-active' : ''}" aria-pressed="${on}" data-rq-detail="${d.id}">${esc(d.label)}</button>`;
+                  }).join('')}
                 </div>
               </div>
             ` : ''}
@@ -7172,7 +7194,7 @@ function bindDashboardEvents() {
       const m = btn.dataset.rqMode;
       state.skeleton.meta.modeOverride = m;
       if (m !== 'auto') state.skeleton.meta.mode = m;
-      if (m !== 'romantic') state.skeleton.meta.relationshipDetail = '';
+      if (m !== 'romantic') state.skeleton.meta.relationshipDetail = [];
       state.cachedReportKey = '';
       render();
     });
@@ -7181,8 +7203,13 @@ function bindDashboardEvents() {
     btn.addEventListener('click', () => {
       if (!state.skeleton?.meta) return;
       const val = btn.dataset.rqDetail;
-      state.skeleton.meta.relationshipDetail = state.skeleton.meta.relationshipDetail === val ? '' : val;
-      appEl.querySelectorAll('[data-rq-detail]').forEach((b) => b.classList.toggle('is-active', b.dataset.rqDetail === state.skeleton.meta.relationshipDetail));
+      const next = toggleRelDetail(state.skeleton.meta.relationshipDetail, val);
+      state.skeleton.meta.relationshipDetail = next;
+      appEl.querySelectorAll('[data-rq-detail]').forEach((b) => {
+        const on = next.includes(b.dataset.rqDetail);
+        b.classList.toggle('is-active', on);
+        b.setAttribute('aria-pressed', String(on));
+      });
     });
   });
   appEl.querySelectorAll('[data-rq-tone]').forEach((btn) => {
