@@ -55,10 +55,17 @@ export function initOneko() {
   let vpW = window.innerWidth;
   let vpH = window.innerHeight;
   let rafId = 0;
+  let idleTimer = 0;
+  let pageHidden = Boolean(document.hidden);
 
   const onResize = () => {
     vpW = window.innerWidth;
     vpH = window.innerHeight;
+  };
+
+  const stopLoops = () => {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = 0; }
   };
 
   const applyPos = () => {
@@ -145,16 +152,41 @@ export function initOneko() {
     if (typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
     mousePosX = pt.clientX;
     mousePosY = pt.clientY;
+    // Wake immediately from 10Hz idle sleep into silky 60/120Hz chase
+    if (idleTimer && enabled && !pageHidden) {
+      clearTimeout(idleTimer);
+      idleTimer = 0;
+      lastMoveTs = 0;
+      lastSpriteTs = 0;
+      scheduleTick();
+    }
   };
 
   const scheduleTick = () => {
-    if (rafId || !enabled || document.hidden) return;
+    if (rafId || idleTimer || !enabled || pageHidden) return;
     rafId = requestAnimationFrame(tick);
+  };
+
+  const scheduleIdleTick = () => {
+    if (rafId || idleTimer || !enabled || pageHidden) return;
+    idleTimer = setTimeout(() => {
+      idleTimer = 0;
+      if (!enabled || pageHidden) return;
+      const dist = Math.hypot(nekoPosX - mousePosX, nekoPosY - mousePosY);
+      if (dist >= 44) {
+        lastMoveTs = 0;
+        lastSpriteTs = 0;
+        scheduleTick();
+        return;
+      }
+      stepSprite();
+      scheduleIdleTick();
+    }, 100);
   };
 
   const tick = (ts) => {
     rafId = 0;
-    if (!enabled || document.hidden) return;
+    if (!enabled || pageHidden) return;
     if (!lastMoveTs) { lastMoveTs = ts; lastSpriteTs = ts; }
     const dt = Math.min(50, Math.max(0, ts - lastMoveTs));
     lastMoveTs = ts;
@@ -163,17 +195,38 @@ export function initOneko() {
       lastSpriteTs = ts;
       stepSprite();
     }
+    const dist = Math.hypot(nekoPosX - mousePosX, nekoPosY - mousePosY);
+    if (dist < 44) {
+      // Cat arrived & is idling/sleeping — drop to 10Hz timer so mobile GPU rests at 0 FPS
+      scheduleIdleTick();
+      return;
+    }
     rafId = requestAnimationFrame(tick);
   };
 
   const onVisibility = () => {
-    if (document.hidden) {
-      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+    pageHidden = Boolean(document.hidden);
+    if (pageHidden) {
+      stopLoops();
       return;
     }
     lastMoveTs = 0;
     lastSpriteTs = 0;
     scheduleTick();
+  };
+
+  const onPageHide = () => {
+    pageHidden = true;
+    stopLoops();
+  };
+
+  const onPageShow = () => {
+    pageHidden = Boolean(document.hidden);
+    if (!pageHidden) {
+      lastMoveTs = 0;
+      lastSpriteTs = 0;
+      scheduleTick();
+    }
   };
 
   applyPos();
@@ -184,6 +237,8 @@ export function initOneko() {
   document.addEventListener('touchstart', onMove, { passive: true });
   document.addEventListener('touchmove', onMove, { passive: true });
   document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
   window.addEventListener('resize', onResize, { passive: true });
   scheduleTick();
 
@@ -193,7 +248,7 @@ export function initOneko() {
     setSkin(next) {
       if (next === 'off') {
         enabled = false;
-        if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+        stopLoops();
         localStorage.setItem('ag_neko_v80', 'off');
         nekoEl.style.display = 'none';
         return;
@@ -220,9 +275,8 @@ export function initOneko() {
         lastMoveTs = 0;
         lastSpriteTs = 0;
         scheduleTick();
-      } else if (rafId) {
-        cancelAnimationFrame(rafId);
-        rafId = 0;
+      } else {
+        stopLoops();
       }
       return enabled;
     },

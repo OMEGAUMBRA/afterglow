@@ -5,8 +5,21 @@ const DB_VERSION = 2;
 const STORE = 'archives';
 const SHARD_STORE = 'msg_shards';
 const KEY = 'latest';
-const MAX_MEDIA_BYTES = 45 * 1024 * 1024; // 45 MB cap keeps mobile/browser quota safe
-const MAX_CACHED_SHARDS = 6;
+function isConstrainedDevice() {
+  try {
+    const devMem = Number(globalThis.navigator?.deviceMemory || 0);
+    if (devMem > 0 && devMem <= 4) return true;
+    const coarse = globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+    const small = typeof globalThis.innerWidth === 'number' && globalThis.innerWidth <= 860;
+    return Boolean(coarse || small);
+  } catch {
+    return false;
+  }
+}
+
+const LOW_MEM = isConstrainedDevice();
+const MAX_MEDIA_BYTES = (LOW_MEM ? 18 : 45) * 1024 * 1024; // tighter cap on phones/low-RAM avoids iOS Jetsam & Android OOM
+const MAX_CACHED_SHARDS = LOW_MEM ? 3 : 6;
 const shardCache = new Map();
 
 function openDb() {
@@ -323,6 +336,8 @@ export async function saveArchive(skeleton, messages = [], mediaIndex = null) {
       const record = await compressJson(grouped[ym]);
       await putShard(db, ym, record);
       savedMonths.push(ym);
+      // Yield between month shards so mobile UI never hits ANR/freeze on large archives
+      await new Promise((r) => setTimeout(r, 0));
     } catch {
       quotaHit = true;
     }

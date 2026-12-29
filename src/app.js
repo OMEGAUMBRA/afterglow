@@ -39,10 +39,10 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=272';
+} from './ai-engine.js?v=273';
 import { askOracle } from './oracle.js?v=184';
-import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=258';
-import { initOneko } from './oneko.js?v=245';
+import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
+import { initOneko } from './oneko.js?v=274';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { openWhatsAppTutorial } from './export-tutorial.js?v=257';
@@ -789,6 +789,7 @@ const state = {
   walkthroughBurst: false,
   walkthroughExpanded: {},
   timelineLimit: 25,
+  daysGridLimit: 60,
   monthFilter: 'all',
   modeOverride: 'auto',
   partnerFilter: 'all',
@@ -1371,7 +1372,8 @@ function spawnConfetti() {
     cafe:      ['#e07a5f', '#f2cc8f', '#81b29a', '#f7efe6', '#d4a373'],
   };
   const colors = palettes[state.theme] || palettes.bubblegum;
-  for (let i = 0; i < 42; i++) {
+  const confettiCount = (window.innerWidth || 800) < 640 ? 26 : 42;
+  for (let i = 0; i < confettiCount; i++) {
     const p = document.createElement('span');
     p.className = 'confetti-piece';
     p.style.left = `${(Math.random() * 96 + 2).toFixed(1)}vw`;
@@ -1427,10 +1429,21 @@ function jumpToDate(dateStr) {
 /* ---------- Day Line Graph SVG ---------- */
 function buildDayLineGraph(container, allDays) {
   if (!container || !allDays?.length) return;
-  const days = state.graphRange === '7' ? allDays.slice(-7)
+  const rawDays = state.graphRange === '7' ? allDays.slice(-7)
     : state.graphRange === '14' ? allDays.slice(-14)
     : state.graphRange === '30' ? allDays.slice(-30)
     : allDays;
+  // Cap SVG width/node count on long archives (prevents iOS Safari 16,384px tile crash)
+  const MAX_GRAPH_POINTS = 180;
+  let days = rawDays;
+  if (rawDays.length > MAX_GRAPH_POINTS) {
+    const keepIdx = new Set([0, rawDays.length - 1]);
+    const selPos = rawDays.findIndex((d) => d.date === state.selectedDate);
+    if (selPos >= 0) keepIdx.add(selPos);
+    const step = (rawDays.length - 1) / (MAX_GRAPH_POINTS - 1);
+    for (let k = 1; k < MAX_GRAPH_POINTS - 1; k++) keepIdx.add(Math.round(k * step));
+    days = [...keepIdx].sort((a, b) => a - b).map((i) => rawDays[i]);
+  }
   const H = 250;
   const PAD_L = 34;
   const PAD_R = 22;
@@ -1446,6 +1459,7 @@ function buildDayLineGraph(container, allDays) {
     if (diff > 1) { units.push(units[i - 1] + 2.0); gapIdx.push(i); }
     else units.push(units[i - 1] + 1);
   }
+  const gapSet = new Set(gapIdx);
 
   const STEP_PX = days.length < 15 ? 58 : 30;
   const maxUnit = Math.max(1, units[units.length - 1]);
@@ -1508,7 +1522,7 @@ function buildDayLineGraph(container, allDays) {
     seg = [];
   };
   for (let i = 0; i < days.length; i++) {
-    if (i > 0 && gapIdx.includes(i)) {
+    if (i > 0 && gapSet.has(i)) {
       flush();
       el('line', {
         x1: xAt(i - 1).toFixed(1), y1: yAt(days[i - 1].score).toFixed(1),
@@ -1822,6 +1836,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
   state.modeOverride = resolvedMode;
   state.partnerFilter = 'all';
   state.timelineLimit = 25;
+  state.daysGridLimit = 60;
   state.monthFilter = 'all';
   state.cachedReportKey = '';
   state.cachedEditorial = null;
@@ -2341,7 +2356,7 @@ function renderChatTryCarousel() {
               <button type="button" class="chat-try-card${c.video ? ' has-video' : ''}" data-chat-type="${c.id}" style="--card-bg:${c.bg};--ct-i:${idx}" aria-label="${esc(c.label)} — upload this chat">
                 <span class="ct-frame-wrap">
                   <img class="ct-frame-a" src="${c.img}" alt="${esc(c.alt)}" loading="lazy" decoding="async" draggable="false" />
-                  ${c.video ? `<video class="ct-video" src="${c.video}" poster="${c.img}" autoplay loop muted playsinline preload="metadata" aria-hidden="true"></video>` : ''}
+                  ${c.video ? `<video class="ct-video" data-src="${c.video}" poster="${c.img}" loop muted playsinline preload="none" aria-hidden="true"></video>` : ''}
                 </span>
                 <span class="chat-try-fx" aria-hidden="true">
                   ${(c.fx || []).map((em, fi) => `<span class="ct-float ct-f${fi}">${em}</span>`).join('')}
@@ -2423,21 +2438,69 @@ function initChatTryCarousel() {
     else if (e.key === 'ArrowLeft') { e.preventDefault(); move(-1); }
   });
 
-  // Pause off-screen card videos on phones/laptops to save battery and keep 60/120fps smooth
+  // Strict hardware-decoder pool for carousel videos (prevents iOS Safari / Android OOM crashes)
+  if (window.__agChatTryVidObs) { window.__agChatTryVidObs.disconnect(); window.__agChatTryVidObs = null; }
+  if (window.__agHeroVidObs) { window.__agHeroVidObs.disconnect(); window.__agHeroVidObs = null; }
   const cardVideos = [...track.querySelectorAll('.ct-video')];
   if (cardVideos.length) {
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const isPhone = window.matchMedia?.('(max-width: 860px), (hover: none) and (pointer: coarse)').matches;
+    const maxActive = isPhone ? 2 : 4;
+    const activeVids = new Set();
+
+    const releaseVideo = (v) => {
+      try { v.pause(); } catch {}
+      activeVids.delete(v);
+      if (isPhone && v.hasAttribute('src')) {
+        v.removeAttribute('src');
+        try { v.load(); } catch {}
+      }
+    };
+    const activateVideo = (v) => {
+      if (document.hidden || reduced) return;
+      if (!v.isConnected) return;
+      if (activeVids.size >= maxActive && !activeVids.has(v)) {
+        const oldest = activeVids.values().next().value;
+        if (oldest && oldest !== v) releaseVideo(oldest);
+      }
+      const wantSrc = v.dataset.src;
+      if (wantSrc && !v.getAttribute('src')) {
+        v.src = wantSrc;
+      }
+      activeVids.add(v);
+      v.play().catch(() => {});
+    };
+
     if (reduced) {
-      cardVideos.forEach((v) => { v.pause(); v.removeAttribute('autoplay'); });
+      cardVideos.forEach((v) => { releaseVideo(v); });
     } else if (typeof IntersectionObserver === 'function') {
       const vidObs = new IntersectionObserver((entries) => {
         for (const ent of entries) {
           const v = ent.target;
-          if (ent.isIntersecting) v.play().catch(() => {});
-          else v.pause();
+          if (ent.isIntersecting) activateVideo(v);
+          else releaseVideo(v);
         }
-      }, { root: viewport, threshold: 0.15 });
+      }, { root: viewport, threshold: 0.25 });
       cardVideos.forEach((v) => vidObs.observe(v));
+      window.__agChatTryVidObs = vidObs;
+    } else {
+      cardVideos.slice(0, maxActive).forEach(activateVideo);
+    }
+  }
+  const heroVidEl = document.getElementById('hero-preview-img');
+  if (heroVidEl?.tagName === 'VIDEO' && typeof IntersectionObserver === 'function') {
+    const heroReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (heroReduced) {
+      heroVidEl.pause();
+    } else {
+      const heroObs = new IntersectionObserver((entries) => {
+        for (const ent of entries) {
+          if (ent.isIntersecting && !document.hidden) heroVidEl.play?.().catch(() => {});
+          else heroVidEl.pause?.();
+        }
+      }, { threshold: 0.1 });
+      heroObs.observe(heroVidEl);
+      window.__agHeroVidObs = heroObs;
     }
   }
 
@@ -5583,7 +5646,7 @@ function renderAllDays() {
     ` : ''}
 
     <div class="days-grid">
-      ${filtered.map((d) => `
+      ${filtered.slice(0, state.daysGridLimit || 60).map((d) => `
         <button type="button" class="mini-day" data-tier="${scoreTier(d.score)}" data-jump="${d.date}">
           <div class="day-head" style="margin-bottom:0">
             <span class="mono">${d.date}</span>
@@ -5594,6 +5657,11 @@ function renderAllDays() {
         </button>
       `).join('')}
     </div>
+    ${filtered.length > (state.daysGridLimit || 60) ? `
+      <div class="load-more-wrap">
+        <button type="button" class="btn-primary" id="btn-load-more-days">Show next 60 days (${filtered.length - (state.daysGridLimit || 60)} left)</button>
+      </div>
+    ` : ''}
   `;
 }
 
@@ -6450,7 +6518,8 @@ function bindDashboardEvents() {
       jumpToDate(days[nextIdx].date);
     };
   });
-  appEl.querySelectorAll('[data-month]').forEach((btn) => { btn.onclick = () => { state.monthFilter = btn.dataset.month; render(); }; });
+  appEl.querySelectorAll('[data-month]').forEach((btn) => { btn.onclick = () => { state.monthFilter = btn.dataset.month; state.daysGridLimit = 60; render(); }; });
+  document.getElementById('btn-load-more-days')?.addEventListener('click', () => { state.daysGridLimit = (state.daysGridLimit || 60) + 60; render(); });
 
   const executeAiPolish = async (useLocalFallback = false) => {
     state.pendingAiAction = null;
@@ -7270,9 +7339,24 @@ function bindDashboardEvents() {
   hydrateLazyPhotos(appEl);
 }
 
+function releaseLandingMedia() {
+  if (window.__agChatTryVidObs) { window.__agChatTryVidObs.disconnect(); window.__agChatTryVidObs = null; }
+  if (window.__agHeroVidObs) { window.__agHeroVidObs.disconnect(); window.__agHeroVidObs = null; }
+  if (window.__agChatTryRO) { window.__agChatTryRO.disconnect(); window.__agChatTryRO = null; }
+  document.querySelectorAll('video.ct-video, #hero-preview-img').forEach((v) => {
+    if (v.tagName !== 'VIDEO') return;
+    try { v.pause(); } catch {}
+    if (v.classList.contains('ct-video') && v.hasAttribute('src')) {
+      v.removeAttribute('src');
+      try { v.load(); } catch {}
+    }
+  });
+}
+
 /* ---------- Main Render Loop ---------- */
 function render() {
   if (!state.skeleton || state.parsingBusy || state.scanError) return renderLanding();
+  releaseLandingMedia();
   const s = state.skeleton;
   shellEl?.classList.add('has-archive');
   dockNav?.classList.remove('hidden');
@@ -7568,7 +7652,21 @@ document.querySelectorAll('[data-tab]').forEach((b) => {
 
 document.addEventListener('visibilitychange', () => {
   document.body.classList.toggle('ag-tab-hidden', document.hidden);
-  if (document.hidden) cancelVerdictEffects();
+  if (document.hidden) {
+    cancelVerdictEffects();
+    document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
+  } else {
+    const heroVid = document.getElementById('hero-preview-img');
+    if (heroVid?.tagName === 'VIDEO' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      heroVid.play?.().catch(() => {});
+    }
+  }
+});
+
+window.addEventListener('pagehide', () => {
+  cancelVerdictEffects();
+  if (activeSparklerStop) { try { activeSparklerStop(); } catch {} }
+  document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
 });
 
 brandHome?.addEventListener('click', () => {

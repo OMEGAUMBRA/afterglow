@@ -4313,11 +4313,13 @@ button.stat-card:focus-visible,
 .heat-cube:hover::before, .heat-cube:focus-visible::before,
 .heat-cube:hover::after, .heat-cube:focus-visible::after { opacity: 1; }
 .heat-cube:active { transform: scale(.985); }
-.cube-wall-card:has(.heat-cube[data-tier="high"]:is(:hover,:focus-visible)) .tl-dot:nth-child(1),
-.cube-wall-card:has(.heat-cube[data-tier="mid"]:is(:hover,:focus-visible)) .tl-dot:nth-child(2),
-.cube-wall-card:has(.heat-cube[data-tier="low"]:is(:hover,:focus-visible)) .tl-dot:nth-child(3),
-.cube-wall-card:has(.heat-cube[data-tier="dip"]:is(:hover,:focus-visible)) .tl-dot:nth-child(4) {
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 32%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  .cube-wall-card:has(.heat-cube[data-tier="high"]:is(:hover,:focus-visible)) .tl-dot:nth-child(1),
+  .cube-wall-card:has(.heat-cube[data-tier="mid"]:is(:hover,:focus-visible)) .tl-dot:nth-child(2),
+  .cube-wall-card:has(.heat-cube[data-tier="low"]:is(:hover,:focus-visible)) .tl-dot:nth-child(3),
+  .cube-wall-card:has(.heat-cube[data-tier="dip"]:is(:hover,:focus-visible)) .tl-dot:nth-child(4) {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--c) 32%, transparent);
+  }
 }
 
 /* Story illustrations */
@@ -16102,5 +16104,135 @@ body.ag-tab-hidden .br-amb-stk {
   .ag-share-backdrop { padding: 10px; align-items: flex-end; }
   .ag-share-modal { border-radius: 24px 24px 18px 18px; padding: 16px; }
   .ag-share-preview-wrap { width: min(240px, 60vw); }
+}
+
+/* =====================================================================
+   v274 — Mobile iOS/Android Stability & Smoothness Guardrails
+   Preserves every feature, theme, video, and live sticker while cutting
+   offscreen GPU layers, stacked backdrop blurs, and scroll/tap jank.
+   ===================================================================== */
+button,
+[role="button"],
+a,
+summary {
+  touch-action: manipulation;
+}
+.chat-try-section,
+.quick-export-bar,
+.mr-section,
+.br-intro,
+.br-chapter,
+.day-entry,
+.days-grid .mini-day {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 260px;
+}
+.days-grid .mini-day {
+  contain-intrinsic-size: auto 118px;
+}
+.cube-wall .heat-cube {
+  contain: layout style paint;
+}
+body.ag-tab-hidden .ag-front-stickers .vc-stk-img,
+body.ag-tab-hidden .amb-stk-live .vc-stk-img,
+body.ag-tab-hidden .ct-float,
+body.ag-tab-hidden .preview-seal-sticker,
+body.ag-tab-hidden .hero-visual {
+  animation-play-state: paused !important;
+}
+@media (max-width: 860px), (hover: none) and (pointer: coarse) {
+  /* Smooth native momentum scrolling & prevent nested-scroll tab reloads on iOS */
+  .theme-popover,
+  .pv-card,
+  .ag-share-modal,
+  .ctx-modal-body,
+  .muse-body,
+  .chat-try-viewport,
+  .graph-scroll,
+  .month-strip {
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* Cap stacked overlay blurs to single light pass (keeps glass feel, saves 100s MB VRAM) */
+  .ag-tut-backdrop,
+  .ag-tut-backdrop.is-player,
+  .ag-share-backdrop,
+  .pv-backdrop,
+  .theme-popover {
+    backdrop-filter: blur(8px) saturate(1.12) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(1.12) !important;
+  }
+
+  /* Eliminate redundant nested blurs inside already-translucent/blurred cards */
+  .chat-try-pill,
+  .stamp-pick,
+  .stamp-tray,
+  .cube-preview-bar,
+  .tl-dot,
+  .tp-tile,
+  .ag-wiz-opt,
+  .filter-pill,
+  .seg-btn,
+  .splash-tag,
+  .ag-tut-top-pill,
+  .qeb-pill,
+  .kpi-cell {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  /* Keep modal/card glass crisp without multi-pass blur stalls */
+  .ag-tut-scr,
+  .ag-tut-info-scroll,
+  .chat-try-card,
+  .amb-stk,
+  .fp-stk,
+  .vc-stk-img,
+  .br-amb-stk,
+  .ag-tf,
+  .heat-cube,
+  .mini-day,
+  .wrapped-stat,
+  .verdict-poster-card,
+  .verdict-tilt-frame,
+  .mood-hero-banner {
+    will-change: auto !important;
+  }
+
+  /* Drop expensive per-frame filter dropshadows on animated sticker WebPs on phones */
+  .vc-stk-img,
+  .amb-stk-live .vc-stk-img,
+  .fp-stk .vc-stk-img,
+  .br-chapter-sticker,
+  .ag-tut-share-under {
+    filter: none !important;
+  }
+
+  /* Pure compositor fade+scale on mobile instead of blur-filter keyframes */
+  @keyframes storyZoomFade {
+    from { opacity: 0; transform: scale(0.975); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+  @keyframes verdictIris {
+    from { opacity: 0; transform: scale(0.96); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* Prevent full-page horizontal overflow jitter on Android Chrome & iOS Safari */
+  html, body {
+    overflow-x: clip;
+  }
+
+  /* Pause invisible decorative sheen/border background-position repaint loops on touch devices */
+  .stk-sheen,
+  .chat-try-sheen,
+  .ag-tut-ag-sparks i {
+    animation-duration: 5.5s;
+  }
+  .cube-wall-card {
+    backdrop-filter: blur(8px) saturate(1.15) !important;
+    -webkit-backdrop-filter: blur(8px) saturate(1.15) !important;
+  }
 }
 
