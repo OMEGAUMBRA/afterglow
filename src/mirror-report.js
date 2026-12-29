@@ -549,6 +549,7 @@ function analyzeInternal(messages = [], days = [], meta = {}, extraContext = '')
     reportFocus: String(meta?.reportFocus || 'balanced').trim(),
     reportLang: String(meta?.reportLang || 'auto').trim(),
     extraContext: String(extraContext ?? meta?.mirrorContext ?? '').trim().slice(0, 1200),
+    relationshipDetail: String(meta?.relationshipDetail || '').trim(),
   };
 }
 
@@ -571,6 +572,7 @@ export function buildMirrorEvidencePacket(messages = [], days = [], meta = {}, e
     reportFocus: a.reportFocus,
     reportLang: a.reportLang,
     extraContext: a.extraContext,
+    relationshipDetail: a.relationshipDetail || '',
     stats: a.stats,
     topWords: a.topWords,
     topBigrams: a.topBigrams,
@@ -1214,9 +1216,21 @@ export function buildMirrorAiPrompt(packet, voice = 'mirror') {
     ? `USER FOCUS: Emphasize "${packet.reportFocus}" in your reading without losing honesty or balance.`
     : '';
 
-  const extraBlock = packet?.extraContext
+  const detailKey = String(packet?.relationshipDetail || '').trim().toLowerCase();
+  const detailRule = detailKey === 'long-distance'
+    ? '\nDISTANCE/STAGE — LONG-DISTANCE: Account for time zones, high text volume replacing hangouts, missing each other, and visit plans — never confuse distance delays with disinterest.\n'
+    : detailKey === 'online-only'
+      ? '\nDISTANCE/STAGE — ONLINE-ONLY (NEVER MET YET): Read trust-building over text and whether real-life meeting plans are moving or stalling.\n'
+      : detailKey === 'talking-stage'
+        ? '\nDISTANCE/STAGE — TALKING STAGE / SITUATIONSHIP: Read mixed signals, effort balance, clarity vs ambiguity honestly.\n'
+        : detailKey === 'ex'
+          ? '\nDISTANCE/STAGE — EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, and boundaries honestly.\n'
+          : detailKey === 'in-person'
+            ? '\nDISTANCE/STAGE — SAME CITY / IN PERSON: Remember brief logistics texts sit between real offline hangouts.\n'
+            : '';
+  const extraBlock = (packet?.extraContext
     ? `\nOFF-CHAT CONTEXT (user-supplied, NOT inside chat logs — reference transparently as user context, never pretend it came from messages):\n"${clipText(packet.extraContext, 1000)}"\n`
-    : '';
+    : '') + detailRule;
 
   return [
     `You are writing Afterglow's "Mirror Report" — a deeply honest, razor-sharp reading of the conversation between "${packet?.youName || 'You'}" (You) and ${packet?.partnerName ? `"${packet.partnerName}"` : 'themselves (solo log)'}.`,

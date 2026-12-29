@@ -840,6 +840,7 @@ export async function generateVerdictAI(messages = [], days = [], meta = {}, { e
     '- Name the ONE quiet, unspoken truth neither person says out loud — strictly grounded in observable behavior from the chat (not generic horoscopes or guesses).',
     '- Be warm, sharp, human, and painfully accurate. Zero fluff, zero therapy-speak, zero robotic stat dumps.',
     `Relationship hint: ${relHint}${meta?.modeOverride === 'colleague' || meta?.mode === 'colleague' ? ' (Colleague/Batchmate — someone you aren\'t super close with yet; read politeness vs genuine warmth, favor-based vs friendly texting, reliability, and whether the vibe is opening up or staying guarded. Never force romance or best-friend intimacy!)' : ''}`,
+    formatRelationshipDetailRule(meta?.relationshipDetail),
     meta?.reportContext ? `Reader note (trust this context): "${String(meta.reportContext).slice(0, 240)}"` : '',
     'RULES:',
     ...AMPLIFIER_RULES,
@@ -1766,7 +1767,27 @@ function buildEraSessionDigest(pool, startIdx, endIdx, { maxChars = 28000 } = {}
   return blocks.join('\n\n');
 }
 
-function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {
+export function formatRelationshipDetailRule(detail = '') {
+  const key = String(detail || '').trim().toLowerCase();
+  if (key === 'long-distance') {
+    return 'DISTANCE / STAGE — LONG-DISTANCE: They live in different cities/countries or time zones! Account for delayed morning/night replies, higher texting volume (texting replaces hangouts), missing each other, video/call mentions, and visit/travel plans — do NOT misread distance gaps as coldness or lack of effort.';
+  }
+  if (key === 'online-only') {
+    return 'DISTANCE / STAGE — ONLINE-ONLY (NEVER MET YET): Read trust-building, comfort opening up over screens, imagination vs real-life follow-through, and whether concrete plans to meet are moving forward or stalling.';
+  }
+  if (key === 'talking-stage') {
+    return 'DISTANCE / STAGE — TALKING STAGE / SITUATIONSHIP: Still figuring things out — read mixed signals, effort balance, flirting vs pullback, clarity vs ambiguity, and whether the bond is moving toward something real or stalling.';
+  }
+  if (key === 'in-person') {
+    return 'DISTANCE / STAGE — SAME CITY / MEET IN PERSON: Texts are only the in-between-hangouts layer, so do not over-interpret brief logistics pings as emotional distance when they see each other offline.';
+  }
+  if (key === 'ex') {
+    return 'DISTANCE / STAGE — EX / PAST RELATIONSHIP: Read unresolved loops, nostalgia, closure attempts, boundaries, and honestly examine why contact continued or stopped.';
+  }
+  return '';
+}
+
+function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, relationshipDetail = '', readerConfirmed, reportTone = 'direct', reportContext = '', reportLang = 'auto' }) {
   const toneLine = reportTone === 'warm'
     ? '- TONE: Warm, caring, and honest — like a close friend telling the real story kindly.'
     : reportTone === 'funny'
@@ -1782,6 +1803,7 @@ function buildPerspectiveAndVoiceBlock({ youName, partnerName, relHint, readerCo
     `- NEVER flip who "you" is, even if "${partnerName}" sent more messages.`,
     '',
     `RELATIONSHIP CONTEXT: ${relHint}`,
+    formatRelationshipDetailRule(relationshipDetail),
     reportContext ? `EXTRA NOTE FROM READER: "${String(reportContext).slice(0, 240)}" (use this to understand the real story behind the texts).` : '',
     toneLine,
     formatReportLangRule(reportLang),
@@ -1836,6 +1858,7 @@ export async function generateEditorialReportAI(
     youName,
     partnerName,
     relHint,
+    relationshipDetail: meta?.relationshipDetail || '',
     readerConfirmed,
     reportTone: meta?.reportTone || 'direct',
     reportContext: meta?.reportContext || '',
@@ -2487,6 +2510,7 @@ export async function generateFreshQuizAI(
     `THIS ROUND'S GAME MODE: ${deck.emoji} ${deck.name} — ${deck.vibe}`,
     `QUESTION STYLE INSTRUCTION: ${deck.focus}`,
     `Relationship vibe: ${relHint}. (Match the tone honestly — funny & warm for friends/family/couples; playful yet honest if it's chaotic or complicated!)`,
+    formatRelationshipDetailRule(meta?.relationshipDetail),
     'RULES:',
     '- Create 8 BRAND-NEW, ultra-specific questions grounded ONLY in real lines, habits, jokes, reactions, people, and moments from the chat below.',
     '- NO boring "what date did X happen?" trivia, NO generic questions that could fit any random chat!',

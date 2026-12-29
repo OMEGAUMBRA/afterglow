@@ -41,7 +41,7 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=276';
+} from './ai-engine.js?v=278';
 import { askOracle } from './oracle.js?v=184';
 import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
 import { initOneko } from './oneko.js?v=274';
@@ -58,7 +58,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=276';
+} from './mirror-report.js?v=278';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -1718,6 +1718,14 @@ const SETUP_CHAT_TYPES = [
   { id: 'auto', mode: 'auto', emoji: '✨', title: 'Solo or Auto', sub: 'Notes to self, roommates, or let us detect…', tint: '#8b5cf6', bg: 'linear-gradient(135deg,#c4b5fd,#7c3aed)' },
 ];
 
+const ROMANTIC_DETAIL_OPTIONS = [
+  { id: 'long-distance', label: '🌍 Long-distance' },
+  { id: 'online-only', label: '💬 Online-only' },
+  { id: 'talking-stage', label: '✨ Talking stage' },
+  { id: 'in-person', label: '📍 Meet in person' },
+  { id: 'ex', label: '🥀 Ex / past' },
+];
+
 const SETUP_FOCUS_OPTIONS = [
   { id: 'all', emoji: '✨', title: 'Full story', sub: 'Balanced highlights, patterns & moments' },
   { id: 'warmth', emoji: '💛', title: 'Warmth & milestones', sub: 'Closest days, affection & turning points' },
@@ -1824,6 +1832,7 @@ function startSetupWizard() {
     dir: 1,
     chatTypeId: '',
     modeOverride: 'auto',
+    relationshipDetail: '',
     youOrig: topParts[0]?.name || 'You',
     youConfirmed: false,
     nameEdits,
@@ -1858,14 +1867,15 @@ function finishSetupWizard({ skip = false } = {}) {
   const youName = nameMap[rawYou] || rawYou;
   const partnerName = nameMap[rawPartner] || rawPartner;
   const modeOverride = skip ? 'auto' : (wiz.modeOverride || 'auto');
+  const relationshipDetail = (skip || modeOverride !== 'romantic') ? '' : (wiz.relationshipDetail || '');
   const focus = skip ? 'all' : (wiz.focus || 'all');
   const lang = skip ? 'auto' : (wiz.lang || 'auto');
   const youConfirmed = !skip && Boolean(wiz.youConfirmed);
   state.setup = null;
-  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, focus, lang, nameMap, avatars, youConfirmed });
+  finalizeSkeleton(youName, partnerName, { persist: true, modeOverride, relationshipDetail, focus, lang, nameMap, avatars, youConfirmed });
 }
 
-async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', focus = 'all', lang = 'auto', nameMap = null, avatars = null, youConfirmed = false } = {}) {
+async function finalizeSkeleton(youName, partnerName, { persist = true, modeOverride = 'auto', relationshipDetail = '', focus = 'all', lang = 'auto', nameMap = null, avatars = null, youConfirmed = false } = {}) {
   if (nameMap && Object.keys(nameMap).length && state.parsed?.messages?.length) {
     state.parsed.messages = state.parsed.messages.map((m) => (
       m && Object.prototype.hasOwnProperty.call(nameMap, m.sender)
@@ -1971,6 +1981,7 @@ async function finalizeSkeleton(youName, partnerName, { persist = true, modeOver
     if (state.skeleton?.meta) {
       state.skeleton.meta.reportFocus = focus;
       state.skeleton.meta.reportLang = lang;
+      state.skeleton.meta.relationshipDetail = relationshipDetail || '';
       state.skeleton.meta.readerPerspectiveConfirmed = Boolean(youConfirmed);
       if (avatars && Object.keys(avatars).length) {
         state.skeleton.meta.avatars = { ...(state.skeleton.meta.avatars || {}), ...avatars };
@@ -2662,6 +2673,17 @@ function renderSetupWizard() {
           </button>
         `).join('')}
       </div>
+      ${wiz.chatTypeId === 'romantic' ? `
+        <div class="ag-wiz-subopts" role="group" aria-label="Optional relationship detail">
+          <div class="ag-wiz-subopts-lbl">Quick context <span>(optional — helps read gaps &amp; tone better)</span></div>
+          <div class="ag-wiz-detail-pills">
+            ${ROMANTIC_DETAIL_OPTIONS.map((d) => `<button type="button" class="ag-wiz-detail-chip${wiz.relationshipDetail === d.id ? ' is-selected' : ''}" data-wiz-detail="${d.id}">${esc(d.label)}</button>`).join('')}
+          </div>
+          <div class="ag-wiz-actions" style="margin-top:14px">
+            <button type="button" class="btn-primary ag-wiz-cta" id="ag-wiz-step1-next">Continue →</button>
+          </div>
+        </div>
+      ` : ''}
     `;
   } else if (step === 2) {
     bodyHtml = `
@@ -2816,6 +2838,12 @@ function renderSetupWizard() {
       btn.addEventListener('click', () => {
         wiz.chatTypeId = btn.dataset.wizType;
         wiz.modeOverride = btn.dataset.wizMode;
+        if (wiz.chatTypeId === 'romantic') {
+          render();
+          appEl.querySelector('.ag-wiz-subopts')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          return;
+        }
+        wiz.relationshipDetail = '';
         btn.classList.add('is-selected');
         setTimeout(() => {
           if (state.setup !== wiz) return;
@@ -2824,6 +2852,18 @@ function renderSetupWizard() {
           render();
         }, 150);
       });
+    });
+    appEl.querySelectorAll('[data-wiz-detail]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const val = btn.dataset.wizDetail;
+        wiz.relationshipDetail = wiz.relationshipDetail === val ? '' : val;
+        appEl.querySelectorAll('[data-wiz-detail]').forEach((el) => el.classList.toggle('is-selected', el.dataset.wizDetail === wiz.relationshipDetail));
+      });
+    });
+    document.getElementById('ag-wiz-step1-next')?.addEventListener('click', () => {
+      wiz.dir = 1;
+      wiz.step = 2;
+      render();
     });
   } else if (step === 2) {
     if (!wiz.burstPlayed) {
@@ -6160,6 +6200,14 @@ function renderEditorialReportTab() {
             <div class="br-quiz-chips">
               ${relChoices.map(([id, lbl]) => `<button type="button" class="br-q-chip${curMode === id ? ' is-active' : ''}" data-rq-mode="${id}">${esc(lbl)}</button>`).join('')}
             </div>
+            ${curMode === 'romantic' ? `
+              <div class="br-quiz-subchips" role="group" aria-label="Distance or stage (optional)">
+                <div class="br-quiz-sublbl">Distance / stage <span style="opacity:.58;font-weight:500">(optional)</span></div>
+                <div class="br-quiz-chips">
+                  ${ROMANTIC_DETAIL_OPTIONS.map((d) => `<button type="button" class="br-q-chip br-q-subchip${(s?.meta?.relationshipDetail || '') === d.id ? ' is-active' : ''}" data-rq-detail="${d.id}">${esc(d.label)}</button>`).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
 
           <div class="br-quiz-group">
@@ -7136,8 +7184,17 @@ function bindDashboardEvents() {
       const m = btn.dataset.rqMode;
       state.skeleton.meta.modeOverride = m;
       if (m !== 'auto') state.skeleton.meta.mode = m;
+      if (m !== 'romantic') state.skeleton.meta.relationshipDetail = '';
       state.cachedReportKey = '';
-      appEl.querySelectorAll('[data-rq-mode]').forEach((b) => b.classList.toggle('is-active', b === btn));
+      render();
+    });
+  });
+  appEl.querySelectorAll('[data-rq-detail]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!state.skeleton?.meta) return;
+      const val = btn.dataset.rqDetail;
+      state.skeleton.meta.relationshipDetail = state.skeleton.meta.relationshipDetail === val ? '' : val;
+      appEl.querySelectorAll('[data-rq-detail]').forEach((b) => b.classList.toggle('is-active', b.dataset.rqDetail === state.skeleton.meta.relationshipDetail));
     });
   });
   appEl.querySelectorAll('[data-rq-tone]').forEach((btn) => {
