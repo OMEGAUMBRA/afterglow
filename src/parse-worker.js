@@ -1,4 +1,4 @@
-import { parseWhatsAppText, parseWhatsAppStream, buildSkeleton } from './parser.js?v=284';
+import { parseWhatsAppText, parseWhatsAppStream, buildSkeleton } from './parser.js?v=285';
 
 self.onmessage = async (e) => {
   const { id, task, file, text, dateOrder, messages, youName, partnerName, modeOverride, partnerFilter, phraseOverrides } = e.data || {};

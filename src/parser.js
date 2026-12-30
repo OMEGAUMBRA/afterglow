@@ -986,18 +986,19 @@ export async function parseUploadedFiles(fileList, JSZipLib, _depth = 0) {
   const zipEntry = classified.find((c) => c.kind === 'zip');
   const zipFile = zipEntry?.file;
   if (zipFile) {
-    const useStreamingZip = typeof zipFile.slice === 'function' && (zipFile.size > MAX_UPLOAD_BYTES || !JSZipLib);
-    if (!useStreamingZip && !JSZipLib) throw new Error('JSZip is required to read .zip archives.');
+    // Always stream zip central directory via file.slice() first — avoids loading 40–120 MB zips into JS RAM on phones.
+    const canStreamZip = typeof zipFile.slice === 'function';
+    if (!canStreamZip && !JSZipLib) throw new Error('JSZip is required to read .zip archives.');
     let zip;
-    if (useStreamingZip) {
-      zip = await readZipDirectory(zipFile);
-    } else {
+    if (canStreamZip) {
       try {
-        zip = await JSZipLib.loadAsync(zipFile);
+        zip = await readZipDirectory(zipFile);
       } catch (e) {
-        if (typeof zipFile.slice === 'function') zip = await readZipDirectory(zipFile);
+        if (JSZipLib && zipFile.size <= MAX_UPLOAD_BYTES) zip = await JSZipLib.loadAsync(zipFile);
         else throw e;
       }
+    } else {
+      zip = await JSZipLib.loadAsync(zipFile);
     }
     const zipNames = Object.keys(zip.files || {}).filter((p) => !isJunkPath(p));
     if (zipNames.length > MAX_ZIP_ENTRIES) {
@@ -1588,7 +1589,7 @@ export function runWorkerParseStream({ file, dateOrder = 'auto', onProgress = nu
   if (typeof globalThis.Worker !== 'function') return fallback();
   return new Promise((resolve, reject) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=284', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=285', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;
@@ -1617,7 +1618,7 @@ export function runWorkerBuild({ messages, youName, partnerName = 'Partner', mod
   }
   return new Promise((resolve) => {
     try {
-      const w = new globalThis.Worker(new URL('./parse-worker.js?v=284', import.meta.url), { type: 'module' });
+      const w = new globalThis.Worker(new URL('./parse-worker.js?v=285', import.meta.url), { type: 'module' });
       const id = ++workerSeq;
       w.onmessage = (e) => {
         if (e.data?.id !== id) return;

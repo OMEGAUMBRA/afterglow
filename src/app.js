@@ -25,7 +25,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=284';
+} from './parser.js?v=285';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=276';
 import {
   generateAfterglowAI,
@@ -46,12 +46,12 @@ import {
   runPrompt,
 } from './ai-engine.js?v=284';
 import { askOracle } from './oracle.js?v=284';
-import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=284';
+import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=285';
 import { initOneko } from './oneko.js?v=284';
 import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=284';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
 import { openWhatsAppTutorial } from './export-tutorial.js?v=284';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=284';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=285';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
 import { buildDeepReport } from './deep-patterns.js?v=284';
 import {
@@ -265,6 +265,11 @@ function themeStickerIcon(themeId) {
 
 function renderAmbientStickers(themeId) {
   if (!ambientStickersEl) return;
+  // .ambient-stickers is hidden on phones (<=860px) — never download/decode 8 animated 512px WebPs invisibly!
+  if (window.matchMedia?.('(max-width: 860px)').matches) {
+    ambientStickersEl.innerHTML = '';
+    return;
+  }
   const sideSets = {
     anime: [
       { code: '1f344', motion: 'stk-bob' },     // retro red mushroom (Mario vibe!)
@@ -302,7 +307,8 @@ function renderAmbientStickers(themeId) {
 }
 
 function renderFrontPageFunStickers() {
-  const picks = [
+  const isNarrow = window.matchMedia?.('(max-width: 780px)').matches;
+  const allPicks = [
     { code: '1f344', motion: 'stk-bob',     cls: 'fp-stk-1' }, // mushroom (power-up vibe!)
     { code: '1f47e', motion: 'stk-bob',     cls: 'fp-stk-2' }, // pixel arcade monster
     { code: '1f31f', motion: 'stk-flicker', cls: 'fp-stk-3' }, // super star
@@ -311,6 +317,8 @@ function renderFrontPageFunStickers() {
     { code: '1f9cb', motion: 'stk-wobble',  cls: 'fp-stk-7' }, // boba
     { code: '1fa90', motion: 'stk-spin-slow', cls: 'fp-stk-8' }, // ringed planet
   ];
+  // Skip the 4 stickers hidden on phones so iOS/Android don't decode hidden 512x512 animated WebPs
+  const picks = isNarrow ? allPicks.filter((p) => !['fp-stk-4', 'fp-stk-5', 'fp-stk-6', 'fp-stk-7'].includes(p.cls)) : allPicks;
   return `<div class="ag-front-stickers" aria-hidden="true">${picks.map((p) => `<span class="fp-stk ${p.cls}"><img class="vc-stk-img ${p.motion}" src="${esc(notoAnim(p.code))}" alt="" decoding="async" referrerpolicy="no-referrer" data-hide-on-error="1" /></span>`).join('')}</div>`;
 }
 
@@ -2583,14 +2591,23 @@ function initChatTryCarousel() {
       const vidObs = new IntersectionObserver((entries) => {
         for (const ent of entries) {
           const v = ent.target;
-          if (ent.isIntersecting) activateVideo(v);
-          else releaseVideo(v, false);
+          const card = v.closest('.chat-try-card');
+          if (ent.isIntersecting) {
+            card?.classList.add('is-ct-active');
+            activateVideo(v);
+          } else {
+            card?.classList.remove('is-ct-active');
+            releaseVideo(v, false);
+          }
         }
       }, { root: viewport, threshold: 0.25 });
       cardVideos.forEach((v) => vidObs.observe(v));
       window.__agChatTryVidObs = vidObs;
     } else {
-      cardVideos.slice(0, maxActive).forEach(activateVideo);
+      cardVideos.slice(0, maxActive).forEach((v) => {
+        v.closest('.chat-try-card')?.classList.add('is-ct-active');
+        activateVideo(v);
+      });
     }
   }
   const heroVidEl = document.getElementById('hero-preview-img');

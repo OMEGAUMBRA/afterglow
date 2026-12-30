@@ -245,8 +245,8 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
               ${cal.grids.length > 1 ? `<div class="wk-heat-year-lbl">${esc(grid.year)}</div>` : ''}
               <div class="wk-heat-scroll">
                 <div class="wk-heat-grid">
-                  ${grid.rows.map((row) => `
-                    <div class="wk-heat-row">
+                  ${grid.rows.map((row, ri) => `
+                    <div class="wk-heat-row" style="--rd:${Math.min(1800, ri * 95)}ms">
                       <span class="wk-heat-m">${row.letter}</span>
                       <div class="wk-heat-cells">
                         ${row.cells.map((c) => {
@@ -256,7 +256,7 @@ export function renderWalkthroughOverlay({ step, skeleton, editorial, messages, 
                           const tip = c.date
                             ? `${shortDate} · ${c.count.toLocaleString()} ${c.count === 1 ? 'msg' : 'msgs'}${scoreStr ? ` · ${scoreStr}/10` : ''}`
                             : '';
-                          return `<i class="wk-cell lvl-${c.lvl}" style="--d:${c.delay}ms" data-wk-cell="1" data-date="${esc(c.date)}" data-tip="${esc(tip)}" title="${esc(tip)}"${c.count > 0 ? ' role="button" tabindex="0"' : ''}></i>`;
+                          return `<i class="wk-cell lvl-${c.lvl}" data-wk-cell="1" data-date="${esc(c.date)}" data-tip="${esc(tip)}" title="${esc(tip)}"${c.count > 0 ? ' role="button" tabindex="0"' : ''}></i>`;
                         }).join('')}
                       </div>
                     </div>

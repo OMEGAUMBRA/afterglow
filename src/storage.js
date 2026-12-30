@@ -5,6 +5,7 @@ const DB_VERSION = 2;
 const STORE = 'archives';
 const SHARD_STORE = 'msg_shards';
 const KEY = 'latest';
+const MEDIA_KEY = 'media';
 function isConstrainedDevice() {
   try {
     const devMem = Number(globalThis.navigator?.deviceMemory || 0);
@@ -18,7 +19,7 @@ function isConstrainedDevice() {
 }
 
 const LOW_MEM = isConstrainedDevice();
-const MAX_MEDIA_BYTES = (LOW_MEM ? 18 : 45) * 1024 * 1024; // tighter cap on phones/low-RAM avoids iOS Jetsam & Android OOM
+const MAX_MEDIA_BYTES = (LOW_MEM ? 8 : 30) * 1024 * 1024; // tighter cap on phones/low-RAM avoids iOS Jetsam & Android OOM
 const MAX_CACHED_SHARDS = LOW_MEM ? 3 : 6;
 const shardCache = new Map();
 
@@ -334,25 +335,43 @@ export function saveArchive(skeleton, messages = [], mediaIndex = null) {
 
     let keptMedia = mediaBlobs;
     let archiveSaved = false;
+    // Keep media blobs under MEDIA_KEY so saveArchiveSkeleton never reads/rewrites MBs of images per checkpoint.
     try {
-      await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: keptMedia });
+      await putRecord({ version: 3, skeleton, months: monthKeys, hasMediaKey: keptMedia.length > 0 });
       archiveSaved = true;
     } catch {
-      keptMedia = [];
       try {
-        await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: [] });
-        archiveSaved = true;
+        await putRecord({ version: 3, skeleton, months: [], hasMediaKey: false });
+        return { saved: true, tier: 'summary' };
       } catch {
-        try {
-          await putRecord({ version: 3, skeleton, months: [], mediaBlobs: [] });
-          return { saved: true, tier: 'summary' };
-        } catch {
-          return { saved: false, tier: 'none' };
-        }
+        return { saved: false, tier: 'none' };
       }
     }
 
     if (!archiveSaved) return { saved: false, tier: 'none' };
+
+    if (keptMedia.length) {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).put(keptMedia, MEDIA_KEY);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch {
+        keptMedia = [];
+        try { await putRecord({ version: 3, skeleton, months: monthKeys, hasMediaKey: false }); } catch {}
+      }
+    } else {
+      try {
+        await new Promise((resolve) => {
+          const tx = db.transaction(STORE, 'readwrite');
+          tx.objectStore(STORE).delete(MEDIA_KEY);
+          tx.oncomplete = resolve;
+          tx.onerror = resolve;
+        });
+      } catch {}
+    }
 
     const validSet = new Set(monthKeys);
     await pruneStaleShards(db, validSet);
@@ -374,7 +393,7 @@ export function saveArchive(skeleton, messages = [], mediaIndex = null) {
 
     if (savedMonths.length !== monthKeys.length) {
       try {
-        await putRecord({ version: 3, skeleton, months: savedMonths, mediaBlobs: keptMedia });
+        await putRecord({ version: 3, skeleton, months: savedMonths, hasMediaKey: keptMedia.length > 0 });
       } catch {}
     }
 
@@ -420,6 +439,18 @@ export async function loadArchive() {
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
+    if (!raw) return null;
+    if (raw.hasMediaKey && !raw.mediaBlobs?.length) {
+      try {
+        const mediaBlobs = await new Promise((resolve) => {
+          const tx = db.transaction(STORE, 'readonly');
+          const req = tx.objectStore(STORE).get(MEDIA_KEY);
+          req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+          req.onerror = () => resolve([]);
+        });
+        return normalizeLoadedArchive({ ...raw, mediaBlobs });
+      } catch {}
+    }
     return normalizeLoadedArchive(raw);
   } catch {
     return null;
@@ -434,7 +465,9 @@ export function clearArchive() {
       await new Promise((resolve, reject) => {
         const stores = db.objectStoreNames.contains(SHARD_STORE) ? [STORE, SHARD_STORE] : [STORE];
         const tx = db.transaction(stores, 'readwrite');
-        tx.objectStore(STORE).delete(KEY);
+        const st = tx.objectStore(STORE);
+        st.delete(KEY);
+        st.delete(MEDIA_KEY);
         if (db.objectStoreNames.contains(SHARD_STORE)) {
           tx.objectStore(SHARD_STORE).clear();
         }
