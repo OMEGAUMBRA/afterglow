@@ -64,6 +64,7 @@ function syncTabGlide(navEl) {
       { transform: `translate3d(${targetX}px, 0, 0)`, width: `${targetW}px` },
     ], { duration: 420, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' });
   } else {
+    pill.getAnimations().forEach((a) => a.cancel());
     pill.style.transform = `translate3d(${targetX}px, 0, 0)`;
     pill.style.width = `${targetW}px`;
   }
@@ -200,7 +201,7 @@ function mountQuickSearch({ onSubmit }) {
   });
 
   document.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    if ((e.metaKey || e.ctrlKey) && e.key?.toLowerCase() === 'k') {
       if (wrap.classList.contains('hidden')) return;
       e.preventDefault();
       open();

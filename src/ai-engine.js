@@ -2519,7 +2519,7 @@ export async function generateFreshQuizAI(
   const cleanAll = (messages || []).filter((m) => isUsableConversationMessage(m) && cleanTextForPrompt(m.text, 200).length >= 3);
   if (cleanAll.length < 4) return null;
 
-  const deck = QUIZ_ROUND_DECKS[Math.abs(Number(round) || 0) % QUIZ_ROUND_DECKS.length];
+  const deck = QUIZ_ROUND_DECKS[(Math.max(1, Number(round) || 1) - 1) % QUIZ_ROUND_DECKS.length];
   const youName = meta?.youName || 'You';
   const partnerName = meta?.partnerName || 'Partner';
   const relHint = (meta?.modeOverride && meta.modeOverride !== 'auto')

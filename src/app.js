@@ -9,7 +9,7 @@ import {
 import { runLocalReadings } from './local-reading-runner.js?v=184';
 import { addIllustrativeStoryReading } from './story-example-reading.js?v=183';
 import { SCENE_VERSION, describeDailyScene, describePersonScene } from './daily-scenes.js?v=183';
-import { buildDailySceneReading } from './reader.js?v=183';
+import { buildDailySceneReading } from './reader.js?v=284';
 import { recoverInstagramNames, isInstagramPlaceholder } from './instagram-names.js?v=154';
 import { buildConversationChapters, CHAPTERS_VERSION } from './conversation-chapters.js';
 import {
@@ -25,7 +25,7 @@ import {
   runWorkerParseStream,
   createSampleArchive,
   createLazyMediaIndex,
-} from './parser.js?v=259';
+} from './parser.js?v=284';
 import { buildArchivePsychology, buildChatQuiz, buildVerdict, detectChatMode, FAMILY_STRONG_NAME_RE, VERDICT_VERSION } from './psych-engine.js?v=276';
 import {
   generateAfterglowAI,
@@ -44,16 +44,16 @@ import {
   describeProvider,
   validateWorkerUrl,
   runPrompt,
-} from './ai-engine.js?v=283';
-import { askOracle } from './oracle.js?v=184';
-import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=274';
-import { initOneko } from './oneko.js?v=274';
-import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=150';
+} from './ai-engine.js?v=284';
+import { askOracle } from './oracle.js?v=284';
+import { saveArchive, saveArchiveSkeleton, loadArchive, clearArchive, exportPortableHtml } from './storage.js?v=284';
+import { initOneko } from './oneko.js?v=284';
+import { bindMicroInteractions, liquidHeartHtml } from './micro-interactions.js?v=284';
 import { buildEditorialChapters, odometerHtml } from './editorial-chapters.js?v=183';
-import { openWhatsAppTutorial } from './export-tutorial.js?v=257';
-import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=282';
+import { openWhatsAppTutorial } from './export-tutorial.js?v=284';
+import { renderWalkthroughOverlay, enhanceWalkthroughOverlay, triggerWalkthroughBurst } from './story-walkthrough.js?v=284';
 import { buildContextModalController, findAnchorMessageIndex, sliceContextWindow } from './context-viewer.js?v=169';
-import { buildDeepReport } from './deep-patterns.js?v=183';
+import { buildDeepReport } from './deep-patterns.js?v=284';
 import {
   buildMirrorEvidencePacket,
   buildLocalMirrorReport,
@@ -61,7 +61,7 @@ import {
   generateMirrorReportAI,
   parsePastedMirrorReport,
   verifyMirrorReportQuotes,
-} from './mirror-report.js?v=281';
+} from './mirror-report.js?v=284';
 
 /* ---------- DOM Handles ---------- */
 const shellEl = document.getElementById('shell');
@@ -839,6 +839,8 @@ const state = {
   timelineLimit: 25,
   daysGridLimit: 60,
   monthFilter: 'all',
+  _archiveGen: 0,
+  _quizDealTimer: 0,
   modeOverride: 'auto',
   partnerFilter: 'all',
   phraseOverrides: (() => { try { return JSON.parse(localStorage.getItem('ag_phrase_overrides') || '{}'); } catch { return {}; } })(),
@@ -1180,7 +1182,10 @@ function setTheme(theme, { persistBase = true } = {}) {
         heroVid.poster = wantPoster;
         heroVid.src = wantMp4;
         heroVid.load();
-        heroVid.play?.().catch(() => {});
+        const heroReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        if (!document.hidden && !heroReduced && window.__agHeroVisible !== false) {
+          heroVid.play?.().catch(() => {});
+        }
       }
     } else if (!heroVid.src.endsWith(wantPoster)) {
       heroVid.src = wantPoster;
@@ -1502,15 +1507,20 @@ function buildDayLineGraph(container, allDays) {
 
   const units = [0];
   const gapIdx = [];
+  const gapThreshold = rawDays.length > MAX_GRAPH_POINTS
+    ? Math.max(2, Math.ceil(((rawDays.length - 1) / (MAX_GRAPH_POINTS - 1)) * 1.5))
+    : 1;
   for (let i = 1; i < days.length; i++) {
     const diff = dayNum(days[i].date) - dayNum(days[i - 1].date);
-    if (diff > 1) { units.push(units[i - 1] + 2.0); gapIdx.push(i); }
+    if (diff > gapThreshold) { units.push(units[i - 1] + 2.0); gapIdx.push(i); }
     else units.push(units[i - 1] + 1);
   }
   const gapSet = new Set(gapIdx);
 
-  const STEP_PX = days.length < 15 ? 58 : 30;
+  const baseStepPx = days.length < 15 ? 58 : 30;
   const maxUnit = Math.max(1, units[units.length - 1]);
+  // Stay well under iOS/Chromium 16,384 physical px SVG tile cap even at DPR 3 (<= ~4,800 CSS px plot)
+  const STEP_PX = Math.max(18, Math.min(baseStepPx, Math.floor(4800 / maxUnit)));
   const availW = Math.max(240, (container.clientWidth || 720) - PAD_L - PAD_R);
   const stepX = days.length <= 20 ? Math.max(STEP_PX, availW / maxUnit) : STEP_PX;
   const W = Math.max(container.clientWidth || 720, PAD_L + PAD_R + maxUnit * stepX);
@@ -2518,38 +2528,63 @@ function initChatTryCarousel() {
     const isPhone = window.matchMedia?.('(max-width: 860px), (hover: none) and (pointer: coarse)').matches;
     const maxActive = isPhone ? 2 : 4;
     const activeVids = new Set();
+    const visibleVids = new Set();
+    const markReady = (v) => v.classList.add('is-ready');
+    cardVideos.forEach((v) => {
+      v.addEventListener('playing', () => markReady(v));
+      v.addEventListener('canplay', () => markReady(v));
+    });
 
-    const releaseVideo = (v) => {
+    const releaseVideo = (v, immediate = false) => {
+      if (v.__agRelTimer) { clearTimeout(v.__agRelTimer); v.__agRelTimer = 0; }
       try { v.pause(); } catch {}
+      visibleVids.delete(v);
       activeVids.delete(v);
       if (isPhone && v.hasAttribute('src')) {
-        v.removeAttribute('src');
-        try { v.load(); } catch {}
+        const dropSrc = () => {
+          v.__agRelTimer = 0;
+          if (visibleVids.has(v)) return;
+          v.classList.remove('is-ready');
+          v.removeAttribute('src');
+          try { v.load(); } catch {}
+        };
+        if (immediate) dropSrc();
+        else v.__agRelTimer = setTimeout(dropSrc, 400);
       }
     };
     const activateVideo = (v) => {
+      if (v.__agRelTimer) { clearTimeout(v.__agRelTimer); v.__agRelTimer = 0; }
       if (document.hidden || reduced) return;
       if (!v.isConnected) return;
+      visibleVids.add(v);
       if (activeVids.size >= maxActive && !activeVids.has(v)) {
-        const oldest = activeVids.values().next().value;
-        if (oldest && oldest !== v) releaseVideo(oldest);
+        const offscreen = [...activeVids].find((cand) => cand !== v && !visibleVids.has(cand));
+        const victim = offscreen || activeVids.values().next().value;
+        if (victim && victim !== v) releaseVideo(victim, true);
       }
       const wantSrc = v.dataset.src;
       if (wantSrc && !v.getAttribute('src')) {
+        v.classList.remove('is-ready');
         v.src = wantSrc;
+      } else if (v.readyState >= 3) {
+        markReady(v);
       }
       activeVids.add(v);
       v.play().catch(() => {});
     };
+    window.__agResumeVisibleCarouselVideos = () => {
+      if (document.hidden || reduced) return;
+      visibleVids.forEach((v) => { if (v.isConnected) activateVideo(v); });
+    };
 
     if (reduced) {
-      cardVideos.forEach((v) => { releaseVideo(v); });
+      cardVideos.forEach((v) => { releaseVideo(v, true); });
     } else if (typeof IntersectionObserver === 'function') {
       const vidObs = new IntersectionObserver((entries) => {
         for (const ent of entries) {
           const v = ent.target;
           if (ent.isIntersecting) activateVideo(v);
-          else releaseVideo(v);
+          else releaseVideo(v, false);
         }
       }, { root: viewport, threshold: 0.25 });
       cardVideos.forEach((v) => vidObs.observe(v));
@@ -2562,10 +2597,12 @@ function initChatTryCarousel() {
   if (heroVidEl?.tagName === 'VIDEO' && typeof IntersectionObserver === 'function') {
     const heroReduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     if (heroReduced) {
+      window.__agHeroVisible = false;
       heroVidEl.pause();
     } else {
       const heroObs = new IntersectionObserver((entries) => {
         for (const ent of entries) {
+          window.__agHeroVisible = Boolean(ent.isIntersecting);
           if (ent.isIntersecting && !document.hidden) heroVidEl.play?.().catch(() => {});
           else heroVidEl.pause?.();
         }
@@ -3708,6 +3745,9 @@ function renderAgLensScanner({ titleHtml, sub, badgeText = '', badgeTone = 'mid'
     const beforeCat = state.savedArchive.skeleton?.verdict?.category;
     const beforeVer = state.savedArchive.skeleton?.verdict?.version;
     state.skeleton = hydrateArchive(state.savedArchive.skeleton, rawMsgs);
+    state.daysGridLimit = 60;
+    state.monthFilter = 'all';
+    state._archiveGen += 1;
     state.modeOverride = state.skeleton.meta?.modeOverride || 'auto';
     state.partnerFilter = state.skeleton.meta?.partnerFilter || 'all';
     state.parsed = {
@@ -3828,10 +3868,10 @@ const STAMP_3D_MAP = {
   '☕': { url: notoAnim('2615'), fallback: fluent3d('Hot beverage', 'hot_beverage_3d.png'), label: 'Coffee', motion: 'stk-wobble' },
   '🔥': { url: notoAnim('1f525'), fallback: fluent3d('Fire', 'fire_3d.png'), label: 'Peak', motion: 'stk-flicker' },
   '🌙': { url: notoAnim('1f31d'), fallback: fluent3d('Crescent moon', 'crescent_moon_3d.png'), label: 'Late night', motion: 'stk-bob' },
-  '✨': { url: notoAnim('2728'), fallback: fluent3d('Sparkles', 'sparkles_3d.png'), label: 'Magic', motion: 'stk-spin-slow' },
-  '🌱': { url: notoAnim('1f331'), fallback: fluent3d('Seedling', 'seedling_3d.png'), label: 'Growth', motion: 'stk-bob' },
+  '✨': { url: fluent3d('Sparkles', 'sparkles_3d.png'), fallback: notoAnim('2728'), label: 'Magic', motion: 'stk-spin-slow' },
+  '🌱': { url: fluent3d('Seedling', 'seedling_3d.png'), fallback: notoAnim('1f331'), label: 'Growth', motion: 'stk-bob' },
   '🌸': { url: notoAnim('1f338'), fallback: fluent3d('Cherry blossom', 'cherry_blossom_3d.png'), label: 'Blossom', motion: 'stk-bob' },
-  '🦋': { url: notoAnim('1f98b'), fallback: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), label: 'Vibe', motion: 'stk-bob' },
+  '🦋': { url: fluent3d('Sparkling heart', 'sparkling_heart_3d.png'), fallback: notoAnim('1f98b'), label: 'Vibe', motion: 'stk-bob' },
   '🧋': { url: notoAnim('1f9cb'), fallback: fluent3d('Teacup without handle', 'teacup_without_handle_3d.png'), label: 'Boba', motion: 'stk-wobble' },
   '🍀': { url: notoAnim('1f340'), fallback: fluent3d('Seedling', 'seedling_3d.png'), label: 'Lucky', motion: 'stk-wobble' },
   '👑': { url: notoAnim('1f451'), fallback: fluent3d('Crown', 'crown_3d.png'), label: 'Iconic', motion: 'stk-wobble' },
@@ -7027,6 +7067,7 @@ function bindDashboardEvents() {
       const v = state.skeleton?.verdict;
       if (v?.themeId) setTheme(v.themeId, { persistBase: false });
       render();
+      window.scrollTo({ top: 0, behavior: 'auto' });
       spawnSparklers(appEl.querySelector('.verdict-crest-lg') || appEl.querySelector('.verdict-poster-card'));
       verdictPopTimer = setTimeout(() => { state.verdictJustRevealed = false; }, 1150);
     };
@@ -7067,25 +7108,29 @@ function bindDashboardEvents() {
     };
 
     if (canRunLiveAi) {
+      const targetSk = state.skeleton;
+      const runGen = state._archiveGen;
       const ac = new AbortController();
       const timeoutId = setTimeout(() => ac.abort(), 24000);
-      generateVerdictAI(rawMsgs, state.skeleton?.days || [], state.skeleton?.meta || {}, {
+      generateVerdictAI(rawMsgs, targetSk?.days || [], targetSk?.meta || {}, {
         engine: state.engine || 'auto',
         workerUrl: state.workerUrl,
         geminiKey: state.geminiKey,
         signal: ac.signal,
       }).then(async (fresh) => {
-        if (fresh && state.skeleton?.meta) {
-          state.skeleton.meta.aiExtras = {
-            ...(state.skeleton.meta.aiExtras || {}),
+        if (runGen !== state._archiveGen || state.skeleton !== targetSk) return;
+        if (fresh && targetSk?.meta) {
+          targetSk.meta.aiExtras = {
+            ...(targetSk.meta.aiExtras || {}),
             verdict_override: fresh,
           };
-          await saveArchive(state.skeleton, rawMsgs, state.parsed?.mediaIndex);
+          await saveArchiveSkeleton(targetSk);
         }
       }).catch((e) => {
-        console.warn('Live verdict fallback:', e?.message || e);
+        if (e?.name !== 'AbortError') console.warn('Live verdict fallback:', e?.message || e);
       }).finally(() => {
         clearTimeout(timeoutId);
+        if (runGen !== state._archiveGen || state.skeleton !== targetSk) return;
         aiDone = true;
         maybeFinish();
       });
@@ -7165,63 +7210,78 @@ function bindDashboardEvents() {
   });
   const runEditorialGeneration = async ({ resume = false } = {}) => {
     if (state.editorialBusy || !state.skeleton) return;
+    const targetSk = state.skeleton;
+    const runGen = state._archiveGen;
+    const ac = new AbortController();
+    state.aiAbort?.abort?.();
+    state.aiAbort = ac;
     state.editorialBusy = true;
     state.editorialPct = 5;
     state.editorialStatus = resume ? 'Picking up the remaining chapters…' : 'Reading your full timeline and planning chapters…';
     render();
     try {
       const rawMsgs = await ensureMessagesLoaded();
-      const prevRep = resume && state.skeleton.meta?.editorialReport?.incomplete
-        ? state.skeleton.meta.editorialReport
+      if (runGen !== state._archiveGen || state.skeleton !== targetSk || ac.signal.aborted) return;
+      const prevRep = resume && targetSk.meta?.editorialReport?.incomplete
+        ? targetSk.meta.editorialReport
         : null;
       let lastRenderedChapterCount = prevRep?.chapters?.length || 0;
+      let lastRenderedOutlineCount = prevRep?.outline?.length || 0;
       let checkpointChain = Promise.resolve();
-      const edRep = await generateEditorialReportAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
+      const edRep = await generateEditorialReportAI(rawMsgs, targetSk.days || [], targetSk.meta || {}, {
         engine: state.engine || 'auto',
         workerUrl: state.workerUrl || DEFAULT_WORKER_URL,
         geminiKey: state.geminiKey,
+        signal: ac.signal,
         resumeFrom: prevRep,
         onProgress: (label, pct, partial) => {
+          if (runGen !== state._archiveGen || state.skeleton !== targetSk || ac.signal.aborted) return;
           state.editorialStatus = label || '';
           state.editorialPct = Number(pct) || 0;
-          if (partial && state.skeleton?.meta) state.skeleton.meta.editorialReport = partial;
+          if (partial && targetSk.meta) targetSk.meta.editorialReport = partial;
+          if (state.tab !== 'oracle') return;
           const nextCount = partial?.chapters?.length || 0;
-          // Patch progress text & bar in place when no new chapter arrived (stops full DOM teardown + sticker flicker!)
+          const nextOutline = partial?.outline?.length || 0;
           const bar = appEl.querySelector('.br-progress-bar > i');
-          const lblEl = appEl.querySelector('.br-progress-txt, .br-gen-status, .br-hero-sub');
-          if (bar && nextCount === lastRenderedChapterCount) {
+          const lblEl = appEl.querySelector('.br-progress-txt');
+          if (bar && nextCount === lastRenderedChapterCount && nextOutline === lastRenderedOutlineCount) {
             bar.style.width = `${Math.max(4, Math.min(100, Number(pct) || 0))}%`;
             if (lblEl && label) lblEl.textContent = label;
             return;
           }
           lastRenderedChapterCount = nextCount;
+          lastRenderedOutlineCount = nextOutline;
           render();
         },
         onCheckpoint: (partial) => {
-          if (!state.skeleton?.meta) return Promise.resolve();
-          state.skeleton.meta.editorialReport = partial;
-          // Lightweight skeleton-only write (never re-gzips all raw messages/media!) coalesced off the critical path
+          if (runGen !== state._archiveGen || state.skeleton !== targetSk || !targetSk.meta) return Promise.resolve();
+          targetSk.meta.editorialReport = partial;
           checkpointChain = checkpointChain
-            .then(() => saveArchiveSkeleton(state.skeleton))
+            .then(() => (runGen === state._archiveGen && state.skeleton === targetSk ? saveArchiveSkeleton(targetSk) : undefined))
             .catch(() => {});
           return checkpointChain;
         },
       });
       await checkpointChain;
-      if (edRep && state.skeleton?.meta) {
-        state.skeleton.meta.editorialReport = edRep;
+      if (runGen !== state._archiveGen || state.skeleton !== targetSk || ac.signal.aborted) return;
+      if (edRep && targetSk.meta) {
+        targetSk.meta.editorialReport = edRep;
         state.editorialStatus = edRep.incomplete ? (edRep.lastError || '') : '';
         showToast(edRep.incomplete ? `Saved ${edRep.chapters.length} of ${edRep.outline.length} chapters — tap Finish remaining anytime.` : 'Your full book report is ready.');
       } else {
         showToast('Need more text messages to write the full essay.', 'error');
       }
     } catch (e) {
+      if (e?.name === 'AbortError' || runGen !== state._archiveGen || state.skeleton !== targetSk) return;
       state.editorialStatus = e?.message || 'Could not write report right now.';
       showToast(e?.message || 'Could not write report right now.', 'error');
     } finally {
-      state.editorialBusy = false;
-      state.editorialPct = 0;
-      render();
+      if (state.aiAbort === ac) state.aiAbort = null;
+      if (runGen === state._archiveGen) {
+        state.editorialBusy = false;
+        state.editorialPct = 0;
+        if (state.tab === 'oracle') render();
+      }
     }
   };
   document.getElementById('btn-goto-report')?.addEventListener('click', () => {
@@ -7542,13 +7602,37 @@ function bindDashboardEvents() {
     appEl.querySelector('.quiz-score-poster')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
 
+  const shuffleLocalQuizDeck = (sk, nextRound) => {
+    const rotDeck = QUIZ_ROUND_DECKS[(Math.max(1, nextRound) - 1) % QUIZ_ROUND_DECKS.length];
+    const extras = sk.meta?.aiExtras || {};
+    const srcKey = Array.isArray(extras.quiz_questions) && extras.quiz_questions.length
+      ? 'quiz_questions'
+      : (Array.isArray(extras.quiz_moments) && extras.quiz_moments.length ? 'quiz_moments' : null);
+    const patch = { quiz_deck: { ...rotDeck, round: nextRound } };
+    if (srcKey) {
+      const curQs = [...extras[srcKey]];
+      for (let i = curQs.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [curQs[i], curQs[j]] = [curQs[j], curQs[i]];
+      }
+      patch[srcKey] = curQs;
+    }
+    sk.meta.aiExtras = { ...extras, ...patch };
+    saveArchiveSkeleton(sk).catch(() => {});
+  };
+  const scheduleQuizDealClear = () => {
+    if (state._quizDealTimer) { clearTimeout(state._quizDealTimer); state._quizDealTimer = 0; }
+    state._quizDealTimer = setTimeout(() => { state._quizDealTimer = 0; state.quizJustShuffled = false; }, 900);
+  };
   const reshuffleQuizDeck = async () => {
     if (state.quizBusy || !state.skeleton) return;
-    const prevList = state.skeleton.meta?.aiExtras?.quiz_questions || [];
+    const targetSk = state.skeleton;
+    const runGen = state._archiveGen;
+    const prevList = targetSk.meta?.aiExtras?.quiz_questions || [];
     const curPrompts = prevList.map((q) => String(q?.prompt || '').trim()).filter(Boolean);
     const seen = [...new Set([...(state.quizSeenPrompts || []), ...curPrompts])].slice(-40);
     state.quizSeenPrompts = seen;
-    const nextRound = (state.skeleton.meta?.aiExtras?.quiz_deck?.round || state.quizRound || 1) + 1;
+    const nextRound = (targetSk.meta?.aiExtras?.quiz_deck?.round || state.quizRound || 1) + 1;
     state.quizRound = nextRound;
     state.quizAnswers = {};
     state.quizSubmitted = false;
@@ -7562,65 +7646,50 @@ function bindDashboardEvents() {
       appEl.querySelector('.quiz-deck-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       try {
         const rawMsgs = await ensureMessagesLoaded();
-        const fresh = await generateFreshQuizAI(rawMsgs, state.skeleton.days || [], state.skeleton.meta || {}, {
+        if (runGen !== state._archiveGen || state.skeleton !== targetSk) return;
+        const fresh = await generateFreshQuizAI(rawMsgs, targetSk.days || [], targetSk.meta || {}, {
           round: nextRound,
           previousPrompts: seen,
           engine: state.engine,
           workerUrl: state.workerUrl,
           geminiKey: state.geminiKey,
         });
+        if (runGen !== state._archiveGen || state.skeleton !== targetSk) return;
         if (fresh?.questions?.length) {
-          state.skeleton.meta.aiExtras = {
-            ...(state.skeleton.meta.aiExtras || {}),
+          targetSk.meta.aiExtras = {
+            ...(targetSk.meta.aiExtras || {}),
             quiz_questions: fresh.questions,
             quiz_deck: fresh.deck,
             ...(fresh.reflection_prompt ? { reflection_prompt: fresh.reflection_prompt } : {}),
           };
           state.quizJustShuffled = true;
-          saveArchiveSkeleton(state.skeleton).catch(() => {});
+          saveArchiveSkeleton(targetSk).catch(() => {});
           showToast(`Round ${fresh.deck.round}: ${fresh.deck.emoji} ${fresh.deck.name}!`);
         } else {
-          // Graceful fallback: rotate local deck order & options so retake still feels new
-          const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
-          const curQs = [...(state.skeleton.meta?.aiExtras?.quiz_questions || [])];
-          for (let i = curQs.length - 1; i > 0; i--) {
-            const j = Math.floor(Math.random() * (i + 1));
-            [curQs[i], curQs[j]] = [curQs[j], curQs[i]];
-          }
-          state.skeleton.meta.aiExtras = {
-            ...(state.skeleton.meta.aiExtras || {}),
-            ...(curQs.length ? { quiz_questions: curQs } : {}),
-            quiz_deck: { ...rotDeck, round: nextRound },
-          };
+          shuffleLocalQuizDeck(targetSk, nextRound);
           state.quizJustShuffled = true;
           showToast('Shuffled a fresh round for you.');
         }
       } catch {
-        const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
-        state.skeleton.meta.aiExtras = {
-          ...(state.skeleton.meta.aiExtras || {}),
-          quiz_deck: { ...rotDeck, round: nextRound },
-        };
+        if (runGen !== state._archiveGen || state.skeleton !== targetSk) return;
+        shuffleLocalQuizDeck(targetSk, nextRound);
         state.quizJustShuffled = true;
         showToast('Couldn’t reach the generator — shuffled your deck for now.');
       } finally {
-        state.quizBusy = false;
-        render();
-        setTimeout(() => { state.quizJustShuffled = false; }, 900);
+        if (runGen === state._archiveGen) {
+          state.quizBusy = false;
+          if (state.tab === 'quiz') render();
+          scheduleQuizDealClear();
+        }
       }
       return;
     }
 
-    // Offline mode: shuffle existing questions/order cleanly & advance deck badge
-    const rotDeck = QUIZ_ROUND_DECKS[(nextRound - 1) % QUIZ_ROUND_DECKS.length];
-    state.skeleton.meta.aiExtras = {
-      ...(state.skeleton.meta.aiExtras || {}),
-      quiz_deck: { ...rotDeck, round: nextRound },
-    };
+    shuffleLocalQuizDeck(targetSk, nextRound);
     state.quizJustShuffled = true;
     render();
     appEl.querySelector('.quiz-deck-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => { state.quizJustShuffled = false; }, 900);
+    scheduleQuizDealClear();
   };
   document.getElementById('btn-reset-quiz')?.addEventListener('click', reshuffleQuizDeck);
   document.getElementById('btn-shuffle-quiz')?.addEventListener('click', reshuffleQuizDeck);
@@ -7796,7 +7865,8 @@ function render() {
       }
       state._wkAdvancing = true;
       stepEl.classList.add('is-exiting');
-      setTimeout(() => {
+      state._wkTimer = setTimeout(() => {
+        state._wkTimer = null;
         state._wkAdvancing = false;
         if (state.walkthroughStep <= 0) return;
         state.walkthroughStep = nextStep;
@@ -7843,14 +7913,16 @@ function render() {
           triggerWalkthroughBurst(appEl.querySelector('.wk-overlay'), () => closeWalkthrough(true));
         };
 
+        const targetSk = state.skeleton;
+        const runGen = state._archiveGen;
         const canAi = state.engine !== 'local' && Boolean(state.workerUrl || state.geminiKey || (typeof globalThis !== 'undefined' && (globalThis.LanguageModel || globalThis.ai?.languageModel)));
-        const hasFramed = Array.isArray(state.skeleton?.meta?.aiExtras?.framed_lines) && state.skeleton.meta.aiExtras.framed_lines.length >= 2;
+        const hasFramed = Array.isArray(targetSk?.meta?.aiExtras?.framed_lines) && targetSk.meta.aiExtras.framed_lines.length >= 2;
 
-        if (!hasFramed && canAi && state.skeleton) {
+        if (!hasFramed && canAi && targetSk) {
           let settled = false;
           // Hard ceiling so nobody ever hangs if network drops
           state._wkTimer = setTimeout(() => {
-            if (!settled) {
+            if (!settled && runGen === state._archiveGen && state.skeleton === targetSk) {
               settled = true;
               state._wkTimer = null;
               finishThinking();
@@ -7860,29 +7932,39 @@ function render() {
             try {
               setThinkSub('Scanning your full chat for lines worth framing…');
               const msgsForFrame = await ensureMessagesLoaded();
+              if (runGen !== state._archiveGen || state.skeleton !== targetSk || state.walkthroughStep !== 8) {
+                settled = true;
+                clearWkTimer();
+                return;
+              }
               setThinkSub('Checking context & verifying every quote…');
-              const curated = await generateFramedLinesAI(msgsForFrame, state.skeleton.days || [], state.skeleton.meta || {}, {
+              const curated = await generateFramedLinesAI(msgsForFrame, targetSk.days || [], targetSk.meta || {}, {
                 engine: state.engine,
                 workerUrl: state.workerUrl,
                 geminiKey: state.geminiKey,
               });
-              if (curated?.length && state.skeleton?.meta) {
-                state.skeleton.meta.aiExtras = {
-                  ...(state.skeleton.meta.aiExtras || {}),
+              if (runGen !== state._archiveGen || state.skeleton !== targetSk) {
+                settled = true;
+                clearWkTimer();
+                return;
+              }
+              if (curated?.length && targetSk.meta) {
+                targetSk.meta.aiExtras = {
+                  ...(targetSk.meta.aiExtras || {}),
                   framed_lines: curated,
                 };
-                saveArchiveSkeleton(state.skeleton).catch(() => {});
+                saveArchiveSkeleton(targetSk).catch(() => {});
               }
             } catch {
               // Fall back cleanly to smart local quote filter
             } finally {
-              if (!settled) {
+              if (!settled && runGen === state._archiveGen && state.skeleton === targetSk && state.walkthroughStep === 8) {
                 settled = true;
                 clearWkTimer();
                 const waitMore = Math.max(0, 1200 - (Date.now() - startedAt));
                 state._wkTimer = setTimeout(() => {
                   state._wkTimer = null;
-                  finishThinking();
+                  if (runGen === state._archiveGen && state.skeleton === targetSk) finishThinking();
                 }, waitMore);
               }
             }
@@ -8034,7 +8116,7 @@ document.querySelectorAll('[data-tab]').forEach((b) => {
     cancelVerdictEffects();
     state.tab = b.dataset.tab;
     render();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: 'auto' });
   };
 });
 
@@ -8045,9 +8127,10 @@ document.addEventListener('visibilitychange', () => {
     document.querySelectorAll('video').forEach((v) => { try { v.pause(); } catch {} });
   } else {
     const heroVid = document.getElementById('hero-preview-img');
-    if (heroVid?.tagName === 'VIDEO' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (heroVid?.tagName === 'VIDEO' && window.__agHeroVisible !== false && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       heroVid.play?.().catch(() => {});
     }
+    window.__agResumeVisibleCarouselVideos?.();
   }
 });
 
@@ -8088,11 +8171,19 @@ document.addEventListener('click', (e) => {
 // Save HTML & New chat (protected by 750ms Hold-to-Confirm micro-interaction)
 btnExport?.addEventListener('click', () => state.skeleton && exportPortableHtml(state.skeleton));
 async function performNewChatReset() {
+  state._archiveGen += 1;
+  state.aiAbort?.abort?.();
+  state.aiAbort = null;
   state.localReadingAbort?.abort();
+  if (state._quizDealTimer) { clearTimeout(state._quizDealTimer); state._quizDealTimer = 0; }
+  if (state._wkTimer) { clearTimeout(state._wkTimer); state._wkTimer = null; }
   state.parsed?.mediaIndex?.revokeAll?.();
   state.parsed = null;
   state.skeleton = null;
   state.selectedDate = null;
+  state.editorialBusy = false;
+  state.editorialPct = 0;
+  state.editorialStatus = '';
   state.verdictRevealed = false;
   state.quizAnswers = {};
   state.quizSubmitted = false;
@@ -8265,7 +8356,11 @@ const syncMicro = () => {
   lastMiTab = state.skeleton ? state.tab : null;
   microUi.refresh({ hasArchive: Boolean(state.skeleton), parsingBusy: state.parsingBusy, tabChanged });
 };
-new MutationObserver(() => requestAnimationFrame(syncMicro)).observe(appEl, { childList: true });
+let miRaf = 0;
+new MutationObserver(() => {
+  if (miRaf) return;
+  miRaf = requestAnimationFrame(() => { miRaf = 0; syncMicro(); });
+}).observe(appEl, { childList: true });
 dockNav?.addEventListener('click', () => requestAnimationFrame(() => microUi.syncTabGlide(dockNav)));
 
 /* ---------- Boot ---------- */

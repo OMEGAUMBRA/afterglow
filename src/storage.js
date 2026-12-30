@@ -22,8 +22,12 @@ const MAX_MEDIA_BYTES = (LOW_MEM ? 18 : 45) * 1024 * 1024; // tighter cap on pho
 const MAX_CACHED_SHARDS = LOW_MEM ? 3 : 6;
 const shardCache = new Map();
 
+let dbPromise = null;
+let dbWriteQueue = Promise.resolve();
+
 function openDb() {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) return reject(new Error('IndexedDB unavailable'));
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
@@ -31,9 +35,33 @@ function openDb() {
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
       if (!db.objectStoreNames.contains(SHARD_STORE)) db.createObjectStore(SHARD_STORE);
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+    req.onsuccess = () => {
+      const db = req.result;
+      const drop = () => { dbPromise = null; };
+      db.onclose = drop;
+      db.onversionchange = () => {
+        drop();
+        try { db.close(); } catch {}
+      };
+      resolve(db);
+    };
+    req.onerror = () => {
+      dbPromise = null;
+      reject(req.error);
+    };
+    req.onblocked = () => {
+      dbPromise = null;
+      reject(new Error('IndexedDB blocked'));
+    };
   });
+  return dbPromise;
+}
+
+// Serialize all mutating IndexedDB calls so saves, skeleton patches, and clears can never race.
+function withDbWrite(fn) {
+  const run = dbWriteQueue.then(fn, fn);
+  dbWriteQueue = run.catch(() => {});
+  return run;
 }
 
 export function groupMessagesByMonth(messages = []) {
@@ -286,92 +314,101 @@ export function normalizeLoadedArchive(raw) {
   return null;
 }
 
-export async function saveArchive(skeleton, messages = [], mediaIndex = null) {
-  try {
-    globalThis.navigator?.storage?.persist?.().catch(() => {});
-  } catch {}
-
-  const mediaBlobs = await collectMediaBlobs(mediaIndex);
-  const grouped = groupMessagesByMonth(messages);
-  const monthKeys = Object.keys(grouped);
-  shardCache.clear();
-
-  let db;
-  try {
-    db = await openDb();
-  } catch {
-    return { saved: false, tier: 'none' };
-  }
-
-  let keptMedia = mediaBlobs;
-  let archiveSaved = false;
-  try {
-    await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: keptMedia });
-    archiveSaved = true;
-  } catch {
-    keptMedia = [];
+export function saveArchive(skeleton, messages = [], mediaIndex = null) {
+  return withDbWrite(async () => {
     try {
-      await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: [] });
+      globalThis.navigator?.storage?.persist?.().catch(() => {});
+    } catch {}
+
+    const mediaBlobs = await collectMediaBlobs(mediaIndex);
+    const grouped = groupMessagesByMonth(messages);
+    const monthKeys = Object.keys(grouped);
+    shardCache.clear();
+
+    let db;
+    try {
+      db = await openDb();
+    } catch {
+      return { saved: false, tier: 'none' };
+    }
+
+    let keptMedia = mediaBlobs;
+    let archiveSaved = false;
+    try {
+      await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: keptMedia });
       archiveSaved = true;
     } catch {
+      keptMedia = [];
       try {
-        await putRecord({ version: 3, skeleton, months: [], mediaBlobs: [] });
-        return { saved: true, tier: 'summary' };
+        await putRecord({ version: 3, skeleton, months: monthKeys, mediaBlobs: [] });
+        archiveSaved = true;
       } catch {
-        return { saved: false, tier: 'none' };
+        try {
+          await putRecord({ version: 3, skeleton, months: [], mediaBlobs: [] });
+          return { saved: true, tier: 'summary' };
+        } catch {
+          return { saved: false, tier: 'none' };
+        }
       }
     }
-  }
 
-  if (!archiveSaved) return { saved: false, tier: 'none' };
+    if (!archiveSaved) return { saved: false, tier: 'none' };
 
-  const validSet = new Set(monthKeys);
-  await pruneStaleShards(db, validSet);
+    const validSet = new Set(monthKeys);
+    await pruneStaleShards(db, validSet);
 
-  const savedMonths = [];
-  let quotaHit = false;
-  for (const ym of monthKeys) {
-    if (quotaHit) break;
-    try {
-      const record = await compressJson(grouped[ym]);
-      await putShard(db, ym, record);
-      savedMonths.push(ym);
-      // Yield between month shards so mobile UI never hits ANR/freeze on large archives
-      await new Promise((r) => setTimeout(r, 0));
-    } catch {
-      quotaHit = true;
+    const savedMonths = [];
+    let quotaHit = false;
+    for (const ym of monthKeys) {
+      if (quotaHit) break;
+      try {
+        const record = await compressJson(grouped[ym]);
+        await putShard(db, ym, record);
+        savedMonths.push(ym);
+        // Yield between month shards so mobile UI never hits ANR/freeze on large archives
+        await new Promise((r) => setTimeout(r, 0));
+      } catch {
+        quotaHit = true;
+      }
     }
-  }
 
-  if (savedMonths.length !== monthKeys.length) {
-    try {
-      await putRecord({ version: 3, skeleton, months: savedMonths, mediaBlobs: keptMedia });
-    } catch {}
-  }
+    if (savedMonths.length !== monthKeys.length) {
+      try {
+        await putRecord({ version: 3, skeleton, months: savedMonths, mediaBlobs: keptMedia });
+      } catch {}
+    }
 
-  if (savedMonths.length === 0 && monthKeys.length > 0) {
-    return { saved: true, tier: 'summary' };
-  }
-  return { saved: true, tier: keptMedia.length ? 'full' : 'messages' };
+    if (savedMonths.length === 0 && monthKeys.length > 0) {
+      return { saved: true, tier: 'summary' };
+    }
+    return { saved: true, tier: keptMedia.length ? 'full' : 'messages' };
+  });
 }
 
-export async function saveArchiveSkeleton(skeleton) {
-  if (!skeleton?.days?.length) return { saved: false };
-  try {
-    const db = await openDb();
-    const raw = await new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE, 'readonly');
-      const req = tx.objectStore(STORE).get(KEY);
-      req.onsuccess = () => resolve(req.result || null);
-      req.onerror = () => reject(req.error);
-    });
-    if (!raw) return { saved: false };
-    const next = { ...raw, skeleton };
-    await putRecord(next);
-    return { saved: true, tier: raw.version === 3 ? 'v3-skeleton' : 'v2-skeleton' };
-  } catch {
-    return { saved: false };
-  }
+export function saveArchiveSkeleton(skeleton) {
+  if (!skeleton?.days?.length) return Promise.resolve({ saved: false });
+  return withDbWrite(async () => {
+    try {
+      const db = await openDb();
+      return await new Promise((resolve) => {
+        const tx = db.transaction(STORE, 'readwrite');
+        const store = tx.objectStore(STORE);
+        const req = store.get(KEY);
+        let result = { saved: false };
+        req.onsuccess = () => {
+          const raw = req.result || null;
+          if (!raw) return;
+          result = { saved: true, tier: raw.version === 3 ? 'v3-skeleton' : 'v2-skeleton' };
+          store.put({ ...raw, skeleton }, KEY);
+        };
+        req.onerror = () => resolve({ saved: false });
+        tx.oncomplete = () => resolve(result);
+        tx.onerror = () => resolve({ saved: false });
+      });
+    } catch {
+      return { saved: false };
+    }
+  });
 }
 
 export async function loadArchive() {
@@ -389,21 +426,23 @@ export async function loadArchive() {
   }
 }
 
-export async function clearArchive() {
-  shardCache.clear();
-  try {
-    const db = await openDb();
-    await new Promise((resolve, reject) => {
-      const stores = db.objectStoreNames.contains(SHARD_STORE) ? [STORE, SHARD_STORE] : [STORE];
-      const tx = db.transaction(stores, 'readwrite');
-      tx.objectStore(STORE).delete(KEY);
-      if (db.objectStoreNames.contains(SHARD_STORE)) {
-        tx.objectStore(SHARD_STORE).clear();
-      }
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-  } catch {}
+export function clearArchive() {
+  return withDbWrite(async () => {
+    shardCache.clear();
+    try {
+      const db = await openDb();
+      await new Promise((resolve, reject) => {
+        const stores = db.objectStoreNames.contains(SHARD_STORE) ? [STORE, SHARD_STORE] : [STORE];
+        const tx = db.transaction(stores, 'readwrite');
+        tx.objectStore(STORE).delete(KEY);
+        if (db.objectStoreNames.contains(SHARD_STORE)) {
+          tx.objectStore(SHARD_STORE).clear();
+        }
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {}
+  });
 }
 
 function escHtml(value) {

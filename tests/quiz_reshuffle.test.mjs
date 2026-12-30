@@ -50,7 +50,7 @@ test('generateFreshQuizAI rotates deck mode, excludes previous prompts, and uses
 
   try {
     const res = await generateFreshQuizAI(messages, days, { youName: 'Aryan', partnerName: 'Sam', mode: 'friends' }, {
-      round: 1,
+      round: 2,
       previousPrompts: ['Old question already asked?'],
       engine: 'worker',
       workerUrl: 'https://afterglow-ai-worker.afterglow-web.workers.dev',

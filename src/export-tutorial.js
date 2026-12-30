@@ -686,6 +686,7 @@ function mountPlayerShell() {
   // Natural swipe navigation inside the phone mockup
   let touchX = null;
   playerRefs.phone.addEventListener('pointerdown', (e) => { touchX = e.clientX; });
+  playerRefs.phone.addEventListener('pointercancel', () => { touchX = null; });
   playerRefs.phone.addEventListener('pointerup', (e) => {
     if (touchX == null) return;
     const dx = e.clientX - touchX;

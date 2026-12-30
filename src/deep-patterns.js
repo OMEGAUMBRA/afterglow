@@ -2,7 +2,7 @@
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
 import { conversationTopics, summarizeConversationTopics } from './conversation-semantics.js?v=183';
-import { detectChatMode } from './psych-engine.js?v=183';
+import { detectChatMode } from './psych-engine.js?v=276';
 
 export const DEEP_PATTERNS_VERSION = 1;
 

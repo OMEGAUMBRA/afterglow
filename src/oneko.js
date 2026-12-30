@@ -152,13 +152,16 @@ export function initOneko() {
     if (typeof pt.clientX !== 'number' || typeof pt.clientY !== 'number') return;
     mousePosX = pt.clientX;
     mousePosY = pt.clientY;
-    // Wake immediately from 10Hz idle sleep into silky 60/120Hz chase
+    // Wake immediately from 10Hz idle sleep only when pointer actually leaves the 44px idle radius
     if (idleTimer && enabled && !pageHidden) {
-      clearTimeout(idleTimer);
-      idleTimer = 0;
-      lastMoveTs = 0;
-      lastSpriteTs = 0;
-      scheduleTick();
+      const dist = Math.hypot(nekoPosX - mousePosX, nekoPosY - mousePosY);
+      if (dist >= 44) {
+        clearTimeout(idleTimer);
+        idleTimer = 0;
+        lastMoveTs = 0;
+        lastSpriteTs = 0;
+        scheduleTick();
+      }
     }
   };
 

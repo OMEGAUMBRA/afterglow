@@ -527,7 +527,10 @@ export function triggerWalkthroughBurst(overlay, onFinish) {
   }
 }
 
+let activeStep1Io = null;
+
 export function enhanceWalkthroughOverlay(overlay, { step, burst, onJumpDate } = {}) {
+  if (activeStep1Io) { activeStep1Io.disconnect(); activeStep1Io = null; }
   if (!overlay || typeof window === 'undefined') return;
   const reduced = prefersReducedMotion();
 
@@ -542,8 +545,10 @@ export function enhanceWalkthroughOverlay(overlay, { step, burst, onJumpDate } =
           if (entries.some((e) => e.isIntersecting)) {
             triggerWave();
             io.disconnect();
+            if (activeStep1Io === io) activeStep1Io = null;
           }
         }, { threshold: 0.1 });
+        activeStep1Io = io;
         io.observe(heatCard);
         // Ensure wave runs promptly when step 1 is already visible inside overlay
         requestAnimationFrame(() => {

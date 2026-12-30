@@ -1,12 +1,12 @@
 // Afterglow Mirror Report — 100% free, zero-server, anti-hallucination relationship/chat reflection engine.
 // Supports instant offline forensic synthesis, 3 distinct voices (mirror, warmth, coach),
 // full-timeline stratified AI packets, copy-paste JSON import, and verbatim quote verification.
-import { runPrompt, extractJson, describeProvider } from './ai-engine.js';
-import { buildDeepReport } from './deep-patterns.js?v=183';
+import { runPrompt, extractJson, describeProvider } from './ai-engine.js?v=284';
+import { buildDeepReport } from './deep-patterns.js?v=284';
 import { summarizeConversationTopics } from './conversation-semantics.js?v=183';
 import { stripUrls, isLinkOnlyText } from './url-utils.js';
 import { isMetaNoiseText, FILLER_RE } from './daily-scenes.js?v=183';
-import { detectChatMode } from './psych-engine.js?v=183';
+import { detectChatMode } from './psych-engine.js?v=276';
 import { AMPLIFIER_RULES } from './ai-amplifier.js?v=242';
 
 export const MIRROR_REPORT_VERSION = 1;
